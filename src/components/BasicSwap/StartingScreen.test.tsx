@@ -1,0 +1,126 @@
+import React from 'react';
+import {Alert} from 'react-native';
+import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
+import {Provider} from 'react-redux';
+import {configureStore} from '@reduxjs/toolkit';
+
+import {belongsToAnotherSeed, clearMbsxData} from '../../services/basicswap';
+import mbsxReducer, {
+  setConsentDue,
+  setError,
+  setRunning,
+  setStartupStep,
+} from '../../reducers/basicswap';
+import StartingScreen from './StartingScreen';
+
+jest.mock('../../services/basicswap', () => ({
+  belongsToAnotherSeed: jest.fn(() => Promise.resolve(false)),
+  clearMbsxData: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('../../services/basicswap/consent', () => ({
+  acceptTerms: jest.fn(() => Promise.resolve()),
+}));
+
+const renderScreen = (onRetry = jest.fn()) => {
+  const store = configureStore({reducer: {mbsx: mbsxReducer}});
+  const view = render(
+    <Provider store={store}>
+      <StartingScreen onRetry={onRetry} />
+    </Provider>,
+  );
+  return {store, view, onRetry};
+};
+
+describe('StartingScreen', () => {
+  it('asks for consent first, even with the core running, then retries', async () => {
+    const {store, view, onRetry} = renderScreen();
+    act(() => {
+      store.dispatch(setRunning(true));
+      store.dispatch(setConsentDue(true));
+    });
+    fireEvent.press(view.getByTestId('mbsx-consent-accept'));
+    await waitFor(() => expect(onRetry).toHaveBeenCalledTimes(1));
+    expect(store.getState().mbsx.consentDue).toBe(false);
+    expect(view.queryByTestId('mbsx-consent')).toBeNull();
+  });
+
+  it('names the step the module is on', () => {
+    const {store, view} = renderScreen();
+    expect(view.getByText('Starting BasicSwap')).toBeTruthy();
+    expect(view.queryByTestId('mbsx-starting-step')).toBeNull();
+
+    act(() => {
+      store.dispatch(setStartupStep('key'));
+    });
+    expect(view.getByText('Deriving the swap key')).toBeTruthy();
+    act(() => {
+      store.dispatch(setStartupStep('servers'));
+    });
+    expect(view.getByText('Connecting to servers')).toBeTruthy();
+  });
+
+  it('shows a failed start with a retry', () => {
+    const {store, view, onRetry} = renderScreen();
+    act(() => {
+      store.dispatch(setError('mbsx failed to initialise'));
+    });
+    expect(view.getByText('Swaps Did Not Start')).toBeTruthy();
+    expect(view.getByText('mbsx failed to initialise')).toBeTruthy();
+    fireEvent.press(view.getByTestId('mbsx-starting-retry'));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers to clear only another seed's swap data", async () => {
+    const {store, view} = renderScreen();
+    await act(async () => {
+      store.dispatch(setError('mbsx failed to initialise'));
+    });
+    expect(view.queryByTestId('mbsx-starting-clear')).toBeNull();
+
+    (belongsToAnotherSeed as jest.Mock).mockResolvedValueOnce(true);
+    await act(async () => {
+      store.dispatch(setError('The mbsx data belongs to another seed phrase'));
+    });
+    expect(view.getByTestId('mbsx-starting-clear')).toBeTruthy();
+  });
+
+  it('clears the data and retries once confirmed', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    (belongsToAnotherSeed as jest.Mock).mockResolvedValueOnce(true);
+    const {store, view, onRetry} = renderScreen();
+    await act(async () => {
+      store.dispatch(setError('The mbsx data belongs to another seed phrase'));
+    });
+    fireEvent.press(view.getByTestId('mbsx-starting-clear'));
+    expect(clearMbsxData).not.toHaveBeenCalled();
+
+    const buttons = alert.mock.calls[0][2]!;
+    await act(async () => {
+      buttons.find(button => button.text === 'Clear')!.onPress!();
+    });
+    expect(clearMbsxData).toHaveBeenCalledTimes(1);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    alert.mockRestore();
+  });
+
+  it('stays up while the swap server connects', () => {
+    const {store, view} = renderScreen();
+    act(() => {
+      store.dispatch(setStartupStep('bridge'));
+      store.dispatch(setRunning(true));
+    });
+    expect(view.getByText('Connecting to the swap server')).toBeTruthy();
+    act(() => {
+      store.dispatch(setStartupStep('ready'));
+    });
+    expect(view.queryByTestId('mbsx-starting')).toBeNull();
+  });
+
+  it('is gone once the module is running', () => {
+    const {store, view} = renderScreen();
+    act(() => {
+      store.dispatch(setRunning(true));
+    });
+    expect(view.queryByTestId('mbsx-starting')).toBeNull();
+  });
+});
