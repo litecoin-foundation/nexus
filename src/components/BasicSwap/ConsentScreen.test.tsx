@@ -5,6 +5,7 @@ import {ScreenSizeContext} from '../../context/screenSize';
 import ConsentScreen from './ConsentScreen';
 import {PRIVACY_TEXT, TERMS_TEXT} from '../../assets/basicswap/legalTexts';
 
+jest.mock('../../services/basicswap/rates', () => ({refreshRates: jest.fn()}));
 jest.mock('../../services/basicswap/consent', () => ({
   acceptTerms: jest.fn(() => Promise.resolve()),
 }));

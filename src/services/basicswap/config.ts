@@ -285,6 +285,7 @@ export const defaultConfig = (): MbsxConfig => {
 const OLD_LTC_DEFAULT = 'ssl://backup.electrum-ltc.org:443';
 // The only mainnet btc server before version 5.
 const OLD_BTC_DEFAULT = 'ssl://electrum.bitaroo.net:50002';
+const OLD_BRIDGE_DEFAULT = 'wss://glue.basicswapdex.com:9002';
 
 // Gives the default servers their verify mode and pin, and lists the ones made strict
 const adoptServerIdentity = (config: MbsxConfig) => {
@@ -378,7 +379,14 @@ export const migrateConfig = (config: MbsxConfig): boolean => {
       JSON.stringify(DEFAULTS.mainnet.coins.btc.electrumx),
     );
   }
-  if (version < 6 && config.chain === 'mainnet') {
+  if (
+    version < 6 &&
+    config.chain === 'mainnet' &&
+    config.bridge_host === OLD_BRIDGE_DEFAULT &&
+    config.bridge_pubkey === DEFAULTS.mainnet.bridge_pubkey &&
+    config.bridge_cert_sha256 === undefined &&
+    config.bridge_port === undefined
+  ) {
     config.bridge_host = DEFAULTS.mainnet.bridge_host;
   }
   if (version < 7 && config.chain === 'mainnet') {

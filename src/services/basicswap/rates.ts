@@ -2,6 +2,7 @@ import type {AppDispatch} from '../../store';
 import {getItem, setItem} from '../../utils/keychain';
 import {getTor, isTorReady} from '../../utils/tor';
 import {readConfig} from './config';
+import {consentDue} from './consent';
 import {ratesCleared, ratesFetched} from '../../reducers/basicswap';
 import {getNetwork} from './network';
 
@@ -68,23 +69,22 @@ const TIMEOUT_MS = 30 * 1000;
 const KEYCHAIN_ITEM = 'mbsx_rate_services';
 
 export const readRateServices = async (): Promise<RateServices> => {
-  try {
-    const raw = await getItem(KEYCHAIN_ITEM);
-    if (!raw) {
-      return DEFAULT_RATE_SERVICES;
-    }
-    const stored = JSON.parse(raw);
-    return {
-      enabled: stored.enabled !== false,
-      coingecko: {
-        key: String(stored.coingecko?.key ?? ''),
-        plan: stored.coingecko?.plan === 'pro' ? 'pro' : 'demo',
-      },
-      coinpaprika: {key: String(stored.coinpaprika?.key ?? '')},
-    };
-  } catch {
+  const raw = await getItem(KEYCHAIN_ITEM);
+  if (raw === null) {
     return DEFAULT_RATE_SERVICES;
   }
+  const stored = JSON.parse(raw);
+  if (typeof stored?.enabled !== 'boolean') {
+    throw new Error('Could not read the saved coin rate preference');
+  }
+  return {
+    enabled: stored.enabled,
+    coingecko: {
+      key: String(stored.coingecko?.key ?? ''),
+      plan: stored.coingecko?.plan === 'pro' ? 'pro' : 'demo',
+    },
+    coinpaprika: {key: String(stored.coinpaprika?.key ?? '')},
+  };
 };
 
 export const writeRateServices = (services: RateServices): Promise<void> =>
@@ -348,6 +348,9 @@ export const startRateFetcher = (
     }
     busy = true;
     try {
+      if (await consentDue()) {
+        return;
+      }
       const services = await readRateServices();
       if (stopped) {
         return;
@@ -356,8 +359,12 @@ export const startRateFetcher = (
         dispatch(ratesCleared());
         return;
       }
+      const coins = await fetchedCoins();
+      if (stopped) {
+        return;
+      }
       const rv = await fetchRates(
-        await fetchedCoins(),
+        coins,
         services,
         torEnabled(),
         backoff,

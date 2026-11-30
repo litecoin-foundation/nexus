@@ -28,10 +28,8 @@ import {
   onMessage,
   onStartup,
   reconcileNow,
-  revokeOpenRequests,
-  setSectionMounted,
+  mountSection,
   start,
-  stopIfIdle,
   swapInProgress,
 } from '../services/basicswap';
 import {readConfig} from '../services/basicswap/config';
@@ -72,21 +70,6 @@ import {PrivacyPolicy, TermsOfService} from '../components/BasicSwap/LegalPage';
 import type {MbsxDrawerParamList} from './types';
 
 const Drawer = createDrawerNavigator<MbsxDrawerParamList>();
-
-const revokeOnExit = async () => {
-  const config = await readConfig();
-  if (!config?.revoke_open_requests_on_exit) {
-    return;
-  }
-  try {
-    const revoked = await revokeOpenRequests();
-    if (revoked.length > 0) {
-      console.log(`mbsx revoked ${revoked.length} open request(s) on exit`);
-    }
-  } catch (e) {
-    console.warn('mbsx could not revoke open requests:', (e as Error).message);
-  }
-};
 
 // Detail screens are reachable only from their list, so they stay out of the
 // drawer itself.
@@ -256,19 +239,7 @@ const MbsxNavigator: React.FC = () => {
   useEffect(() => {
     let left = false;
     menuChoiceMade = false;
-    setSectionMounted(true);
-
-    // Revoked first: the requests' coins are what would keep the core up.
-    const leave = () => {
-      setSectionMounted(false);
-      revokeOnExit()
-        .then(stopIfIdle)
-        .then(stopped => {
-          if (stopped) {
-            dispatch(setRunning(false));
-          }
-        });
-    };
+    const unmountSection = mountSection();
 
     const begin = async () => {
       const tor = torRef.current;
@@ -276,35 +247,51 @@ const MbsxNavigator: React.FC = () => {
       dispatch(setStartupStep(null));
       dispatch(setTorApplied(null));
       dispatch(setFirstStart(null));
-      if (await consentDue().catch(() => true)) {
+      const needsConsent = await consentDue().catch(() => true);
+      if (left) {
+        return;
+      }
+      if (needsConsent) {
         dispatch(setConsentDue(true));
         return;
       }
-      const due = await firstStartDue().catch(() => null);
+      const due = await firstStartDue();
+      if (left) {
+        return;
+      }
       if (due) {
         dispatch(setFirstStart(due));
         return;
       }
-      start(tor)
-        .then(() => {
-          dispatch(setTorApplied(tor));
-          dispatch(setRunning(true));
-          // Unmounted while starting: nothing else will call this now.
-          if (left) {
-            leave();
-            return;
-          }
-          // A wake may have ended a swap with lnd down; its leases wait for this.
-          void reconcileNow();
-        })
-        .catch((error: Error) => dispatch(setError(error.message)));
+      await start(tor);
+      if (!left) {
+        dispatch(setTorApplied(tor));
+        dispatch(setRunning(true));
+        // A wake may have ended a swap with LND down.
+        await reconcileNow();
+      }
     };
-    retryStart = begin;
-    begin();
+    const run = () => {
+      begin().catch((error: Error) => {
+        if (!left) {
+          dispatch(setError(error.message));
+        }
+      });
+    };
+    retryStart = run;
+    run();
 
     return () => {
       left = true;
-      leave();
+      unmountSection()
+        .then(stopped => {
+          if (stopped) {
+            dispatch(setRunning(false));
+          }
+        })
+        .catch(error =>
+          console.warn('Could not close the swap section', error),
+        );
     };
   }, [dispatch]);
 
@@ -463,12 +450,19 @@ const contentLayout = {flex: 1} as const;
 
 let retryStart = () => {};
 
-const ScreenLayout = ({children}: {children: React.ReactNode}) => (
-  <View style={contentLayout}>
-    {children}
-    <StartingScreen onRetry={() => retryStart()} />
-  </View>
-);
+const ScreenLayout = ({children}: {children: React.ReactNode}) => {
+  // Settings and other screens can open SQLite on mount. Let setup establish
+  // the owner first, while keeping settings available after a startup error.
+  const showScreen = useAppSelector(
+    state => state.mbsx.running || !!state.mbsx.error,
+  );
+  return (
+    <View style={contentLayout}>
+      {showScreen ? children : null}
+      <StartingScreen onRetry={() => retryStart()} />
+    </View>
+  );
+};
 
 const MbsxScreenHeader = ({layout, options, route}: DrawerHeaderProps) => {
   const headerOptions = {...options};

@@ -60,6 +60,34 @@ describe('offerWarning', () => {
 });
 
 describe('useSwapAmounts', () => {
+  it('keeps the send amount when fees update after switching the receive coin', () => {
+    const {result, rerender} = renderHook(
+      ({to, fee}: {to: string; fee: number}) => useSwapAmounts('100', to, fee),
+      {initialProps: {to: '50000', fee: 0.01}},
+    );
+    act(() => result.current.setAmount('to', 'coin', '0.001'));
+    const sent = result.current.amounts.fromCoin;
+    act(() => result.current.recalculate('100', '1', true));
+    rerender({to: '1', fee: 0.02});
+    expect(result.current.amounts.fromCoin).toBe(sent);
+    expect(Number(result.current.amounts.toCoin)).toBeCloseTo(
+      Number(sent) * 98,
+    );
+  });
+
+  it('keeps coin units after a fiat currency change followed by a fee refresh', () => {
+    const {result, rerender} = renderHook(
+      ({p, currency, fee}: {p: string; currency: string; fee: number}) =>
+        useSwapAmounts(p, '200', fee, currency),
+      {initialProps: {p: '50', currency: 'EUR', fee: 0.01}},
+    );
+    act(() => result.current.setAmount('from', 'usd', '100'));
+    rerender({p: '100', currency: 'USD', fee: 0.01});
+    rerender({p: '100', currency: 'USD', fee: 0.02});
+    expect(result.current.amounts.fromCoin).toBe('2');
+    expect(result.current.amounts.fromUsd).toBe('200.00');
+  });
+
   it('reprices the fiat twins when their currency changes, not on every price', () => {
     const {result, rerender} = renderHook(
       ({from, to, currency}: {from: string; to: string; currency: string}) =>

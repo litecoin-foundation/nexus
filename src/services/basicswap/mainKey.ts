@@ -82,39 +82,46 @@ const withMainNode = async <T>(
   }
 };
 
+const nodeKeyId = (node: BIP32Interface): string =>
+  Buffer.from(node.identifier).toString('hex');
+
 /**
  * The module's main extended key, derived from the same seed phrase the wallet
  * recovers from. Nothing about mbsx needs backing up separately as a result.
  */
-export const deriveMainExtkey = async (): Promise<string> => {
+export const deriveMainExtkey = async (
+  expectedKeyId: string,
+): Promise<string> => {
   const stored = await getItem('SEEDPHRASE');
   if (!stored) {
     throw new Error('No seed phrase, cannot derive the mbsx key');
   }
-  return withMainNode(stored.split(','), serialiseExtkey);
+  return withMainNode(stored.split(','), node => {
+    if (nodeKeyId(node) !== expectedKeyId) {
+      throw new Error('The wallet seed changed while starting BasicSwap');
+    }
+    return serialiseExtkey(node);
+  });
 };
 
 export const mainKeyId = (words: string[]): Promise<string> =>
-  withMainNode(words, node => Buffer.from(node.identifier).toString('hex'));
+  withMainNode(words, nodeKeyId);
 
 export const storedSeedKeyId = async (): Promise<string | null> => {
   const stored = await getItem('SEEDPHRASE');
   return stored ? mainKeyId(stored.split(',')) : null;
 };
 
-// No swap or pay-in with any key predates it
-const RESTORE_FLOOR = '2026-11-18';
 // An aezeed birthday counts whole days from Bitcoin's genesis block
 const BITCOIN_GENESIS_SECONDS = 1231006505;
 
 const utcDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 export const birthdayFrom = (aezeedDays: number | null, nowMs: number) => {
-  const made =
-    aezeedDays === null
-      ? RESTORE_FLOOR
-      : utcDate((BITCOIN_GENESIS_SECONDS + aezeedDays * 86400) * 1000);
-  const birthday = made > RESTORE_FLOOR ? made : RESTORE_FLOOR;
+  // Unknown birthdays must include activity from early mainnet builds, too.
+  const birthday = utcDate(
+    (BITCOIN_GENESIS_SECONDS + (aezeedDays ?? 0) * 86400) * 1000,
+  );
   const today = utcDate(nowMs);
   return birthday < today ? birthday : today;
 };

@@ -1,10 +1,13 @@
 import React from 'react';
-import {fireEvent, render, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
 import {Provider} from 'react-redux';
 import {configureStore} from '@reduxjs/toolkit';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import PayInDetail from './PayInDetail';
+import PinModalContent from '../../components/Modals/PinModalContent';
+
+jest.mock('../../components/Modals/PinModalContent', () => () => null);
 import type {Deposit} from '../../services/basicswap/types';
 
 jest.mock('../../utils/haptic', () => ({
@@ -111,6 +114,69 @@ const renderScreen = (shown: Deposit, rates = {}) => {
 };
 
 describe('PayInDetail', () => {
+  it('returns a funded deposit only after approval of its current refund terms', async () => {
+    const adapter = jest.requireMock('../../services/basicswap');
+    adapter.cancelDeposit.mockClear();
+    const funded = deposit({
+      state: 'RECEIVED',
+      payable: false,
+      received: '0.01',
+      remaining: '0',
+      expire_at: BigInt(Math.floor(Date.now() / 1000) + 3600),
+    });
+    const shown = renderScreen(funded);
+    fireEvent.press(await shown.findByTestId('mbsx-payin-cancel'));
+    fireEvent.press(shown.getByTestId('mbsx-payin-cancel-confirm-button'));
+    expect(adapter.cancelDeposit).not.toHaveBeenCalled();
+    adapter.listDeposits.mockReturnValue([
+      {...funded, refund_address: 'new-refund'},
+    ]);
+    await act(async () =>
+      shown.UNSAFE_getByType(PinModalContent).props.handleValidationSuccess(),
+    );
+    expect(adapter.cancelDeposit).not.toHaveBeenCalled();
+    expect(shown.getByTestId('mbsx-payin-error')).toHaveTextContent(
+      /payment changed/,
+    );
+    fireEvent.press(shown.getByTestId('mbsx-payin-cancel-confirm-button'));
+    await act(async () =>
+      shown.UNSAFE_getByType(PinModalContent).props.handleValidationSuccess(),
+    );
+    expect(adapter.cancelDeposit).toHaveBeenCalledWith('d1');
+  });
+
+  it('requires fresh approval when an apparently empty pay-in receives an unconfirmed payment', async () => {
+    const adapter = jest.requireMock('../../services/basicswap');
+    adapter.cancelDeposit.mockClear();
+    const empty = deposit({
+      expire_at: BigInt(Math.floor(Date.now() / 1000) + 3600),
+    });
+    const shown = renderScreen(empty);
+    fireEvent.press(await shown.findByTestId('mbsx-payin-cancel'));
+    expect(adapter.cancelDeposit).not.toHaveBeenCalled();
+    const confirm = () => shown.getByTestId('mbsx-payin-cancel-confirm');
+    const confirmButton = () =>
+      shown.getByTestId('mbsx-payin-cancel-confirm-button');
+    expect(confirm()).toHaveTextContent(/already sent.*bcrt1qrefund/);
+    fireEvent.press(confirmButton());
+    expect(adapter.cancelDeposit).not.toHaveBeenCalled();
+    adapter.listDeposits.mockReturnValue([
+      {...empty, state: 'SEEN', unconfirmed: '0.00600000'},
+    ]);
+    await act(async () =>
+      shown.UNSAFE_getByType(PinModalContent).props.handleValidationSuccess(),
+    );
+    expect(adapter.cancelDeposit).not.toHaveBeenCalled();
+    expect(confirm()).toHaveTextContent(/0\.00600000 BTC unconfirmed/);
+    expect(confirm()).not.toHaveTextContent(/0\.00000000 BTC/);
+    fireEvent.press(confirmButton());
+    await act(async () =>
+      shown.UNSAFE_getByType(PinModalContent).props.handleValidationSuccess(),
+    );
+    expect(adapter.cancelDeposit).toHaveBeenCalledTimes(1);
+    expect(adapter.cancelDeposit).toHaveBeenCalledWith('d1');
+  });
+
   it('counts a deposit up to spendable, as the module sends it', async () => {
     const waiting = renderScreen(
       deposit({
@@ -287,6 +353,15 @@ describe('PayInDetail', () => {
       ' bc1qmine ',
     );
     fireEvent.press(shown.getByTestId('mbsx-payin-set-refund'));
+    expect(adapter.setDepositRefundAddress).not.toHaveBeenCalled();
+    const first = shown.UNSAFE_getByType(PinModalContent).props;
+    await act(async () => first.close());
+    await act(async () => first.handleValidationSuccess());
+    expect(adapter.setDepositRefundAddress).not.toHaveBeenCalled();
+    fireEvent.press(shown.getByTestId('mbsx-payin-set-refund'));
+    await act(async () =>
+      shown.UNSAFE_getByType(PinModalContent).props.handleValidationSuccess(),
+    );
     expect(adapter.setDepositRefundAddress).toHaveBeenCalledWith(
       'd1',
       'bc1qmine',
@@ -316,6 +391,9 @@ describe('PayInDetail', () => {
         'To Nexus Wallet: main',
       );
       fireEvent.press(shown.getByTestId('mbsx-payin-requote'));
+      await act(async () =>
+        shown.UNSAFE_getByType(PinModalContent).props.handleValidationSuccess(),
+      );
       await waitFor(() =>
         expect(adapter.requestDepositAgain).toHaveBeenCalledWith(
           expect.objectContaining({deposit_id: 'd1'}),
@@ -335,6 +413,9 @@ describe('PayInDetail', () => {
         '4xmrdest',
       );
       fireEvent.press(shown.getByTestId('mbsx-payin-requote'));
+      await act(async () =>
+        shown.UNSAFE_getByType(PinModalContent).props.handleValidationSuccess(),
+      );
       await waitFor(() =>
         expect(adapter.requestDepositAgain).toHaveBeenLastCalledWith(
           expect.objectContaining({deposit_id: 'd1'}),

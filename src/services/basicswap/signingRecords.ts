@@ -220,6 +220,9 @@ export const forgetSigningOf = (outpoint: string): Promise<void> =>
     }
   });
 
+export const signingRequestIds = (): Promise<string[]> =>
+  queueRecords(async () => Object.keys(await load()));
+
 export const signingRecordFor = (
   outpoints: string[],
 ): Promise<SigningRecord | null> =>

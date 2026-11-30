@@ -2,6 +2,7 @@ import React, {useContext, useState} from 'react';
 import {ScrollView, StyleSheet, Text, TouchableOpacity} from 'react-native';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import {refreshRates} from '../../services/basicswap/rates';
 import {acceptTerms} from '../../services/basicswap/consent';
 import {colors, getMbsxStyles} from '../../theme/basicswap';
 import LegalPage, {LEGAL_PAGES, type LegalKind} from './LegalPage';
@@ -22,10 +23,16 @@ const ConsentScreen: React.FC<Props> = ({onAccepted}) => {
   const accept = () => {
     setSaving(true);
     setError('');
-    acceptTerms().then(onAccepted, (e: Error) => {
-      setSaving(false);
-      setError(e.message);
-    });
+    acceptTerms().then(
+      () => {
+        refreshRates();
+        onAccepted();
+      },
+      (e: Error) => {
+        setSaving(false);
+        setError(e.message);
+      },
+    );
   };
 
   return (

@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import {
   Image,
+  Platform,
   ScrollView,
   StyleSheet,
   Switch,
@@ -31,6 +32,8 @@ import {
 } from '../../reducers/wallets';
 import {setLastCoin} from '../../reducers/basicswapAddresses';
 import {useSavedAddresses} from '../../components/BasicSwap/useSavedAddresses';
+import {useSwapAuthorization} from '../../components/BasicSwap/useSwapAuthorization';
+import {stringifyRpc} from '../../utils/basicswap/json';
 import {COINS} from '../../components/BasicSwap/CoinSelector';
 import {COIN_ICONS, coinPlate} from '../../theme/basicswap/swapCards';
 import {
@@ -44,10 +47,10 @@ import {
   parseAmount,
   readConfig,
   confirmedSpend,
-  forgetSigning,
   fundingFeeRate,
   recordLeases,
   recordSigning,
+  removeRequest,
   releasePrevouts,
   requestSwap,
   selectAndLeasePrevouts,
@@ -58,8 +61,10 @@ import {
   type SavedAddress,
 } from '../../services/basicswap';
 import {withDeadline} from '../../services/basicswap/deadline';
+import {notifySwapProblem} from '../../services/basicswap/notify';
 import {independentReference} from '../../services/basicswap/rates';
 import {getMbsxStyles} from '../../theme/basicswap';
+import {IOS_SWAP_MONITORING_NOTICE} from '../../utils/basicswap/walletText';
 import type {MbsxDrawerParamList} from '../../navigation/types';
 import type {MbsxCoinPrices, MbsxInfo} from '../../services/basicswap/types';
 import {
@@ -413,7 +418,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
   }, [scanned, coinTo, navigation]);
 
   useEffect(() => {
-    if (!coinTo || addressFilledFor.current === coinTo) {
+    if (payIn || !coinTo || addressFilledFor.current === coinTo) {
       return;
     }
     const last = savedAddresses[0]?.address;
@@ -422,7 +427,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
     }
     addressFilledFor.current = coinTo;
     setAddressTo(last);
-  }, [coinTo, savedAddresses]);
+  }, [coinTo, payIn, savedAddresses]);
 
   // Rehydration can land after the first render, so the initial state above is
   // not enough on its own.
@@ -451,6 +456,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
       next.from > 0 ? String(next.from) : undefined,
       next.to > 0 ? String(next.to) : undefined,
       receiveChanged,
+      next.reference ? 'USD' : (prices?.currency ?? 'USD'),
     );
   };
 
@@ -492,15 +498,35 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
     setBuyAddress('');
     setError('');
     resetAmounts();
+    setAddressTo('');
+    addressFilledFor.current = '';
     if (next && !PAY_IN_COINS.includes(coinTo)) {
       setCoinTo('');
-      setAddressTo('');
-      addressFilledFor.current = '';
     }
   };
 
   const isHwWallet = useAppSelector(isHwWalletSelectedSelector);
   const {ltcAccount} = useAppSelector(selectedAccountNamesSelector);
+  const {authorize, prompt} = useSwapAuthorization(
+    stringifyRpc([
+      confirming,
+      connected,
+      isHwWallet,
+      ltcAccount,
+      sendCoin,
+      receiveCoin,
+      amountFrom,
+      amountTo,
+      payIn,
+      addressTo,
+      buyAddress,
+      quote,
+      receiveFeeBps,
+      blockNote,
+      offReference,
+      rateAcknowledged,
+    ]),
+  );
   const walletName = ltcAccount
     ? `Nexus Wallet: ${ltcAccount}`
     : 'Nexus Wallet';
@@ -563,6 +589,9 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
   };
 
   const submit = async () => {
+    if (!payIn && !(await authorize())) {
+      return;
+    }
     setConfirming(false);
     triggerLightFeedback();
     setRequestId('');
@@ -662,6 +691,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
         throw new Error(rv.error);
       }
       try {
+        recordLeases(rv.request_id, prevouts);
         await recordSigning(
           rv.request_id,
           prevouts,
@@ -669,11 +699,18 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
           spendSat,
           feeRate,
         );
-        recordLeases(rv.request_id, prevouts);
       } catch (e) {
-        // Unrecorded, the request must not be signable for coins it no longer holds
-        await forgetSigning(rv.request_id).catch(() => undefined);
-        await releasePrevouts(prevouts);
+        try {
+          await removeRequest(rv.request_id, prevouts);
+        } catch (cleanupError) {
+          const message =
+            `Could not finish setting up request ${shortId(rv.request_id)} (${(e as Error).message}). ` +
+            `Cleanup failed (${(cleanupError as Error).message}). Your coins may still be reserved. Check Requests before trying again.`;
+          setRequestId(rv.request_id);
+          setError(message);
+          await notifySwapProblem(message).catch(() => undefined);
+          throw new Error(message);
+        }
         throw e;
       }
       keepAddress(coinTo, addressTo);
@@ -1298,6 +1335,9 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
         {confirming ? (
           <View testID="mbsx-confirm" style={look.confirmCard}>
             <Text style={look.confirmTitle}>Confirm Request</Text>
+            {Platform.OS === 'ios' ? (
+              <Text style={look.confirmNote}>{IOS_SWAP_MONITORING_NOTICE}</Text>
+            ) : null}
             <Text style={look.confirmLine}>
               {payIn
                 ? `Pay ${amountFrom} ${sendCoin} from another wallet`
@@ -1408,6 +1448,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
           </TouchableOpacity>
         )}
       </View>
+      {prompt}
     </View>
   );
 };

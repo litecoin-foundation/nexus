@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 
 import type {Reference} from '../../services/basicswap/rates';
+import type {MbsxSwapFees} from '../../services/basicswap/types';
 
 export type AmountUnit = 'coin' | 'usd';
 export type AmountSide = 'from' | 'to';
@@ -32,6 +33,14 @@ export type SwapAmounts = {
 
 const EMPTY: SwapAmounts = {fromCoin: '', fromUsd: '', toCoin: '', toUsd: ''};
 
+type AmountInput = {side: AmountSide; unit: AmountUnit; raw: string};
+
+const coinInput = (side: AmountSide, amounts: SwapAmounts): AmountInput => ({
+  side,
+  unit: 'coin',
+  raw: side === 'from' ? amounts.fromCoin : amounts.toCoin,
+});
+
 const num = (value: string): number | null => {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n : null;
@@ -40,21 +49,35 @@ const num = (value: string): number | null => {
 const percent = (fraction: number): number =>
   Math.round(Math.abs(fraction) * 100);
 
+export const offerSendFee = (
+  offer: MbsxSwapFees & {coin_send?: string},
+): string | null =>
+  Number(offer.fees_bps ?? 0) > 0 &&
+  Number(offer.fees_total ?? 0) > 0 &&
+  offer.coin_send !== undefined &&
+  offer.fees_coin === offer.coin_send
+    ? offer.fees_total!
+    : null;
+
 export const offerWarning = (
-  offer: {
+  offer: MbsxSwapFees & {
+    coin_send?: string;
     amount_send: string;
     amount_receive: string;
+    amount_receive_after_fees?: string;
     market_amount_receive?: string;
   },
   reference?: Reference | null,
   requireReference = false,
 ): string | null => {
-  const got = num(offer.amount_receive);
+  const got = num(offer.amount_receive_after_fees ?? offer.amount_receive);
   if (got === null) {
     return 'You would receive nothing for this offer.';
   }
+  const principal = num(offer.amount_send);
+  const sent =
+    principal === null ? null : principal + Number(offerSendFee(offer));
   if (reference) {
-    const sent = num(offer.amount_send);
     if (sent === null) {
       return null;
     }
@@ -66,7 +89,10 @@ export const offerWarning = (
       : null;
   }
   const market = num(offer.market_amount_receive ?? '');
-  const deviation = market === null ? 0 : got / market - 1;
+  const deviation =
+    market === null || principal === null || sent === null
+      ? 0
+      : got / (market * (sent / principal)) - 1;
   const serverWarning =
     Math.abs(deviation) > RATE_TOLERANCE
       ? `You would receive ${percent(deviation)}% ${
@@ -171,12 +197,17 @@ export const useSwapAmounts = (
   const pTo = priceTo ? num(priceTo) : null;
   const canConvert = pFrom !== null && pTo !== null;
 
+  const typed = useRef<AmountInput | null>(null);
   const pricedIn = useRef(currency);
   useEffect(() => {
     if (pricedIn.current === currency) {
       return;
     }
     pricedIn.current = currency;
+    const last = typed.current;
+    if (last?.unit === 'usd') {
+      typed.current = coinInput(last.side, amounts);
+    }
     const fiat = (coin: string, price: number | null) => {
       const amount = num(coin);
       return usdString(amount !== null && price ? amount * price : null);
@@ -186,13 +217,7 @@ export const useSwapAmounts = (
       fromUsd: fiat(prev.fromCoin, pFrom),
       toUsd: fiat(prev.toCoin, pTo),
     }));
-  }, [currency, pFrom, pTo]);
-
-  const typed = useRef<{
-    side: AmountSide;
-    unit: AmountUnit;
-    raw: string;
-  } | null>(null);
+  }, [amounts, currency, pFrom, pTo]);
 
   const derivedAt = useRef(slippage);
   useEffect(() => {
@@ -228,15 +253,22 @@ export const useSwapAmounts = (
   );
 
   const recalculate = useCallback(
-    (sendPrice?: string, receivePrice?: string, receiveChanged = true) => {
-      const last = typed.current;
-      setAmounts(prev => {
-        const source =
-          last === null ||
-          (last.side === 'to' && last.unit === 'coin' && receiveChanged)
-            ? {side: 'from' as const, unit: 'coin' as const, raw: prev.fromCoin}
-            : last;
-        return source.raw === ''
+    (
+      sendPrice?: string,
+      receivePrice?: string,
+      receiveChanged = true,
+      nextCurrency = currency,
+    ) => {
+      let source = typed.current ?? coinInput('from', amounts);
+      if (source.unit === 'usd' && nextCurrency !== currency) {
+        source = coinInput(source.side, amounts);
+      }
+      if (receiveChanged && source.side === 'to' && source.unit === 'coin') {
+        source = coinInput('from', amounts);
+      }
+      typed.current = source;
+      setAmounts(prev =>
+        source.raw === ''
           ? prev
           : deriveAmounts(
               prev,
@@ -247,10 +279,10 @@ export const useSwapAmounts = (
               receivePrice ? num(receivePrice) : null,
               fixedRate,
               slippage,
-            );
-      });
+            ),
+      );
     },
-    [fixedRate, slippage],
+    [amounts, currency, fixedRate, slippage],
   );
 
   const reset = useCallback(() => {

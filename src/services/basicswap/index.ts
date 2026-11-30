@@ -19,6 +19,7 @@ import type {
   SwapSummary,
 } from './types';
 import {pStore, store} from '../../store';
+import {getItem, setItem} from '../../utils/keychain';
 import {canUseTorOnThisDevice, startTor} from '../../utils/tor';
 import {addressesCleared} from '../../reducers/basicswapAddresses';
 import {mbsxCleared, setError, setRunning, setTorApplied} from '../../reducers/basicswap';
@@ -39,13 +40,14 @@ import {
   releaseAllLeases,
   releaseLeases,
   releaseOrphanLeases,
+  releaseRemovedRequestLeases,
   requestIdsWithLocks,
   withPendingOutputs,
 } from './leases';
 import {spendableBalance} from './prevouts';
-import type {FundingOutput} from './prevouts';
+import type {FundingOutput, SelectedPrevout} from './prevouts';
 import {signSwapTx} from './signTx';
-import {dropSigningRecords} from './signingRecords';
+import {dropSigningRecords, signingRequestIds} from './signingRecords';
 import {
   APP_TYPE_NEXUS,
   deriveMainExtkey,
@@ -109,15 +111,37 @@ const STARTING = 'The module is starting';
 const GONE = new Set(['Swap request not found', 'Swap not found']);
 
 const KEY_ID_PATH = `${MBSX_ROOT_DIR}/key_id`;
+const DB_PATH = `${MBSX_DATA_DIR}/db.sqlite`;
 // The key id of a seed the wallet was recovered from
 const SEED_RECOVERED_PATH = `${MBSX_ROOT_DIR}/seed_recovered`;
 // The first start's choice, kept until a start with it initialises
 const FIRST_START_PATH = `${MBSX_ROOT_DIR}/first_start`;
 
-const readKeyId = async (): Promise<string | null> =>
-  (await RNFS.exists(KEY_ID_PATH))
-    ? (await RNFS.readFile(KEY_ID_PATH, 'utf8')).trim() || null
-    : null;
+// sqlite3_open can leave a zero-byte placeholder after an early read. A WAL
+// or rollback journal can hold recoverable data independently of the main file.
+const hasSwapDatabase = async (): Promise<boolean> => {
+  if (await RNFS.exists(DB_PATH)) {
+    const file = await RNFS.stat(DB_PATH);
+    if (!file.isFile() || file.size !== 0) {
+      return true;
+    }
+  }
+  const sidecars = await Promise.all(
+    ['-wal', '-shm', '-journal'].map(suffix => RNFS.exists(DB_PATH + suffix)),
+  );
+  return sidecars.some(Boolean);
+};
+
+const readKeyId = async (): Promise<string | null> => {
+  if (!(await RNFS.exists(KEY_ID_PATH))) {
+    return null;
+  }
+  const owner = (await RNFS.readFile(KEY_ID_PATH, 'utf8')).trim();
+  if (!/^[0-9a-f]{40}$/.test(owner)) {
+    throw new Error('The swap data owner could not be verified');
+  }
+  return owner;
+};
 
 type KeyIds = {owner: string | null; keyId: string | null};
 
@@ -126,15 +150,34 @@ const readKeyIds = async (): Promise<KeyIds> => ({
   keyId: await storedSeedKeyId(),
 });
 
-const isOtherKey = ({owner, keyId}: KeyIds) =>
-  owner !== null && keyId !== null && owner !== keyId;
-
-export const belongsToAnotherSeed = async () => isOtherKey(await readKeyIds());
-
-export const noteSeedRecovered = async (words: string[]) => {
-  await RNFS.mkdir(MBSX_ROOT_DIR, {NSURLIsExcludedFromBackupKey: true});
-  await RNFS.writeFile(SEED_RECOVERED_PATH, await mainKeyId(words), 'utf8');
+export type OwnershipIssue = 'other' | 'unverified';
+const ownershipIssue = async ({
+  owner,
+  keyId,
+}: KeyIds): Promise<OwnershipIssue | null> => {
+  if (owner !== null && keyId !== null && owner !== keyId) {
+    return 'other';
+  }
+  return owner === null && (await hasSwapDatabase()) ? 'unverified' : null;
 };
+
+export const swapDataOwnershipIssue = async () =>
+  ownershipIssue(await readKeyIds());
+
+const writeKeyId = async (keyId: string) => {
+  const pending = KEY_ID_PATH + '.tmp';
+  await RNFS.writeFile(pending, keyId, 'utf8');
+  await RNFS.moveFile(pending, KEY_ID_PATH);
+};
+
+export const confirmLegacyOwner = () =>
+  queueSeedChange(async () => {
+    const ids = await readKeyIds();
+    if ((await ownershipIssue(ids)) !== 'unverified' || !ids.keyId) {
+      throw new Error('The wallet or its swap data changed. Open swaps again.');
+    }
+    await writeKeyId(ids.keyId);
+  });
 
 const seedWasRecovered = async (keyId: string | null) =>
   keyId !== null &&
@@ -161,6 +204,7 @@ export const firstStartDue = async (): Promise<{recovered: boolean} | null> => {
   if (
     NitroBSX.isRunning() ||
     (await readKeyId()) !== null ||
+    (await hasSwapDatabase()) ||
     (await RNFS.exists(FIRST_START_PATH))
   ) {
     return null;
@@ -260,6 +304,23 @@ const startOnce = async (tor_enabled?: boolean) => {
   followTorSwitch();
   // A js reload leaves the native core running with `started` reset. Re-running
   // initialise() on it would be worse than adopting what is already there.
+  const ids = await readKeyIds();
+  if (ids.keyId === null) {
+    // Keychain may be locked during a wake or a reload of a live core.
+    stop();
+    throw new Error(
+      'Unlock the wallet so BasicSwap can verify the seed phrase',
+    );
+  }
+  const issue = await ownershipIssue(ids);
+  if (issue) {
+    stop();
+    throw new Error(
+      issue === 'other'
+        ? 'The mbsx data belongs to another seed phrase'
+        : 'An older swap database has no ownership record. Restore its original wallet before using it.',
+    );
+  }
   const running = NitroBSX.isRunning();
   if (running) {
     started = true;
@@ -302,12 +363,8 @@ const startOnce = async (tor_enabled?: boolean) => {
   NitroBSX.setAppType(APP_TYPE_NEXUS);
   emitStartup('key');
   const deriveStart = Date.now();
-  const mainExtkey = await deriveMainExtkey();
+  const mainExtkey = await deriveMainExtkey(ids.keyId);
   console.log(`mbsx main key derived in ${Date.now() - deriveStart} ms`);
-  const ids = await readKeyIds();
-  if (isOtherKey(ids)) {
-    throw new Error('The mbsx data belongs to another seed phrase');
-  }
   if (NitroBSX.setMainExtkey(mainExtkey) !== 0) {
     throw new Error('mbsx could not use its main key');
   }
@@ -319,8 +376,8 @@ const startOnce = async (tor_enabled?: boolean) => {
   } else if (choice) {
     NitroBSX.setSkipRecovery();
   }
-  if (ids.owner === null && ids.keyId !== null) {
-    await RNFS.writeFile(KEY_ID_PATH, ids.keyId, 'utf8');
+  if (ids.owner === null) {
+    await writeKeyId(ids.keyId);
   }
   const initialiseStart = Date.now();
   const rv = await NitroBSX.initialise();
@@ -346,7 +403,10 @@ const startOnce = async (tor_enabled?: boolean) => {
 // initialise runs off the js thread, so the module refuses calls until it returns
 let starting: Promise<void> | null = null;
 
-export const start = (tor_enabled?: boolean) => {
+export const start = (tor_enabled?: boolean): Promise<void> => {
+  if (savingSeed) {
+    return savingSeed.then(() => start(tor_enabled));
+  }
   starting ??= startOnce(tor_enabled).finally(() => {
     starting = null;
   });
@@ -384,8 +444,17 @@ const OPEN_REQUEST_STATES = new Set(['SENT', 'OFFER_RECEIVED']);
  * decides whether the core can stop, so it does not need a timer of its own.
  */
 export const reconcileLeases = async () => {
-  const requestIds = requestIdsWithLocks();
-  console.log(`mbsx reconciling leases of ${requestIds.length} request(s)`);
+  // A pre-start wallet-lock query would create a database without an owner.
+  if (!isRunning()) {
+    return;
+  }
+  // Older releases could persist signing permission before recording any
+  // wallet locks. Include those ids when recovering a removal or expired swap.
+  const requestIds = new Set([
+    ...requestIdsWithLocks(),
+    ...(await signingRequestIds()),
+  ]);
+  console.log(`mbsx reconciling leases of ${requestIds.size} request(s)`);
   for (const requestId of requestIds) {
     const request = getRequestInfo(requestId);
     if (request === null) {
@@ -553,7 +622,7 @@ export const coinsWithActiveSwaps = (): Set<string> | null => {
 };
 
 export const stop = () => {
-  if (!isRunning()) {
+  if (!NitroBSX.isRunning()) {
     return;
   }
   stateWatch?.remove();
@@ -567,9 +636,31 @@ export const stop = () => {
 // it and nothing to unmount, so the terminal-state watcher stops it instead -
 // but it must not stop one the user is looking at.
 let sectionMounted = false;
+let sectionGeneration = 0;
 
-export const setSectionMounted = (mounted: boolean) => {
-  sectionMounted = mounted;
+export const mountSection = () => {
+  const generation = ++sectionGeneration;
+  sectionMounted = true;
+  return async () => {
+    if (generation !== sectionGeneration) {
+      return false;
+    }
+    sectionMounted = false;
+    // Finish the start this screen initiated before making the exit decision.
+    await starting?.catch(() => undefined);
+    try {
+      const config = await readConfig();
+      if (generation !== sectionGeneration) {
+        return false;
+      }
+      if (config?.revoke_open_requests_on_exit) {
+        await revokeOpenRequests();
+      }
+    } catch (error) {
+      console.warn('mbsx could not revoke open requests on exit', error);
+    }
+    return stopIfIdle();
+  };
 };
 
 // Leaving the section must not abandon a swap that has coins locked on chain,
@@ -578,13 +669,13 @@ export const stopIfIdle = async () => {
   // Still here as the backstop: a request that errored before producing a swap
   // never emits a state change for the watcher to see.
   await reconcileNow();
+  await rememberFinishedSwaps();
   const idle =
     isRunning() &&
     !sectionMounted &&
     !hasActiveSwaps() &&
     openRequest() === false;
   console.log(`mbsx stopIfIdle: ${idle ? 'stopping' : 'staying up'}`);
-  await rememberFinishedSwaps();
   if (!idle) {
     return false;
   }
@@ -600,6 +691,11 @@ export const stopIfIdle = async () => {
  * rather than a core start.
  */
 export const resumeIfNeeded = async () => {
+  // A previous process may have stopped between detaching an old wallet and
+  // deleting it. This directory can never contain the current wallet.
+  await removeRetiredData().catch(error =>
+    console.warn('mbsx could not finish old wallet cleanup', error),
+  );
   if (await consentDue().catch(() => true)) {
     return false;
   }
@@ -886,6 +982,19 @@ export const rememberFinishedSwaps = async () => {
   }
 };
 
+// A same-directory rename detaches the whole old wallet before recursive
+// deletion. A failed deletion can then be retried without touching a new wallet.
+const RETIRED_DATA_DIR = MBSX_ROOT_DIR + '.pending-removal';
+let removingRetired: Promise<void> | null = null;
+const removeRetiredData = (): Promise<void> => {
+  removingRetired ??= RNFS.exists(RETIRED_DATA_DIR)
+    .then(exists => (exists ? RNFS.unlink(RETIRED_DATA_DIR) : undefined))
+    .finally(() => {
+      removingRetired = null;
+    });
+  return removingRetired;
+};
+
 export const clearMbsxData = async () => {
   await starting?.catch(() => undefined);
   stateWatch?.remove();
@@ -898,27 +1007,63 @@ export const clearMbsxData = async () => {
   cancelWake();
   setBackgroundSwapActive(false);
   await dropSigningRecords();
+  await removeRetiredData();
   if (await RNFS.exists(MBSX_ROOT_DIR)) {
-    await RNFS.unlink(MBSX_ROOT_DIR);
+    await RNFS.moveFile(MBSX_ROOT_DIR, RETIRED_DATA_DIR);
   }
   finishedWritten = null;
   store.dispatch(mbsxCleared());
   store.dispatch(addressesCleared());
+  await removeRetiredData();
 };
 
-// Run before any seed is stored: the swaps here belong to the key that made them
-export const clearMbsxDataUnlessFor = async (words: string[]) => {
-  // No key_id means no module has run here, so nothing belongs to a seed
-  const owner = await readKeyId();
-  if (owner === null) {
-    return;
-  }
-  const keyId = await mainKeyId(words).catch(() => null);
-  if (owner === keyId) {
-    return;
-  }
-  await clearMbsxData();
+let savingSeed: Promise<void> | null = null;
+const queueSeedChange = (change: () => Promise<void>): Promise<void> => {
+  const previous = savingSeed ?? Promise.resolve();
+  const save = previous
+    .catch(() => undefined)
+    .then(async () => {
+      await starting?.catch(() => undefined);
+      await change();
+    });
+  savingSeed = save;
+  return save.finally(() => {
+    if (savingSeed === save) {
+      savingSeed = null;
+    }
+  });
 };
+
+// Serialize onboarding's generated and restored seeds. Swaps must never read
+// one seed for their main key and another for the ownership marker.
+export const saveWalletSeed = (
+  words: string[],
+  recovered = false,
+): Promise<void> =>
+  queueSeedChange(async () => {
+    const owner = await readKeyId();
+    const keyId = owner !== null || recovered ? await mainKeyId(words) : null;
+    const seed = words.join(',');
+    await setItem('SEEDPHRASE', seed);
+    // The shared Keychain setter can also resolve when the native write returns
+    // false. Verify the stored value before destroying another wallet's data.
+    if ((await getItem('SEEDPHRASE')) !== seed) {
+      throw new Error('The wallet seed could not be saved to Keychain');
+    }
+    if (owner !== null && keyId !== owner) {
+      await clearMbsxData();
+    } else {
+      if (owner === null && (await hasSwapDatabase())) {
+        stop();
+      }
+      // Missing ownership metadata never authorizes deleting the active data.
+      await removeRetiredData();
+    }
+    if (recovered && keyId) {
+      await RNFS.mkdir(MBSX_ROOT_DIR, {NSURLIsExcludedFromBackupKey: true});
+      await RNFS.writeFile(SEED_RECOVERED_PATH, keyId, 'utf8');
+    }
+  });
 
 export const readFinishedSwaps = async (): Promise<FinishedSwap[]> => {
   try {
@@ -1040,12 +1185,6 @@ export const requestExpired = (request: SwapRequestDetails): boolean => {
   });
 };
 
-/**
- * Purges a request and every swap under it.
- *
- * The leases go first: they are held against the request id, so once the row is
- * gone nothing links the locked coins to anything that could free them.
- */
 /** Withdraws every open request; the module refuses any with an accepted offer. */
 export const revokeOpenRequests = async (): Promise<string[]> => {
   if (!isRunning()) {
@@ -1058,12 +1197,17 @@ export const revokeOpenRequests = async (): Promise<string[]> => {
   return rv.revoked ?? [];
 };
 
-export const removeRequest = async (requestId: string) => {
-  await releaseLeases(requestId);
+export const removeRequest = async (
+  requestId: string,
+  newlyFunded?: SelectedPrevout[],
+) => {
+  // Native can refuse an active request. Preserve its authorisation and its
+  // reservations until the database has accepted the deletion.
   const rv = NitroBSX.removeRequest(requestId) as MbsxResult<{}>;
   if (rv.error) {
     throw new Error(rv.error);
   }
+  await releaseRemovedRequestLeases(requestId, newlyFunded);
 };
 
 export const PAY_IN_COINS = ['BTC', 'PART', 'FIRO', 'XMR'];
@@ -1527,6 +1671,11 @@ export const installSigner = () => {
       try {
         return {outcome: 'signed', tx_hex: await signSwapTx(psbtHex, coin)};
       } catch (e) {
+        // The wallet can disappear after the first probe, while FinalizePsbt
+        // is still pending. Native can retry the same transaction on unlock.
+        if (!(await lndUp())) {
+          return {outcome: 'later', tx_hex: ''};
+        }
         console.warn('mbsx could not sign a swap transaction', e);
         throw e;
       }

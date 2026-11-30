@@ -34,6 +34,17 @@ target 'nexus' do
     :app_path => "#{Pod::Config.instance.installation_root}/.."
   )
 
+  pre_install do |_installer|
+    # The pinned Git source ships C++ sources and its build script. CocoaPods
+    # needs the XCFramework and generated version header before integrating the pod.
+    bsx_root = File.dirname(Pod::Executable.execute_command('node', [
+      '-p', "require.resolve('react-native-nitro-bsx/package.json')"
+    ]).strip)
+    Pod::UI.section('Building the BasicSwap iOS core') do
+      Pod::Executable.execute_command('bash', [File.join(bsx_root, 'scripts/build-ios.sh')])
+    end
+  end
+
   post_install do |installer|
     react_native_post_install(
       installer,

@@ -6,6 +6,9 @@ import {configureStore} from '@reduxjs/toolkit';
 import {ScreenSizeContext} from '../../context/screenSize';
 import mbsxAddressesReducer from '../../reducers/basicswapAddresses';
 import CreateSwap from './CreateSwap';
+import PinModalContent from '../../components/Modals/PinModalContent';
+
+jest.mock('../../components/Modals/PinModalContent', () => () => null);
 
 jest.mock('@dr.pogodin/react-native-fs', () => ({
   DocumentDirectoryPath: '/tmp',
@@ -45,6 +48,8 @@ jest.mock('../../services/basicswap', () => ({
   parseAmount: () => 0n,
   readConfig: () => Promise.resolve(null),
   recordLeases: jest.fn(),
+  recordSigning: jest.fn(),
+  removeRequest: jest.fn(),
   releasePrevouts: jest.fn(),
   requestOffersEstimate: jest.fn(() => ({error: 'not running'})),
   requestSwap: jest.fn(),
@@ -57,6 +62,9 @@ jest.mock('../../services/basicswap', () => ({
 }));
 
 jest.mock('../../components/BasicSwap/useKeyboardHeight', () => ({useKeyboardHeight: () => 0}));
+jest.mock('../../services/basicswap/notify', () => ({
+  notifySwapProblem: jest.fn(() => Promise.resolve()),
+}));
 
 const screenSize = {
   width: 375,
@@ -103,6 +111,107 @@ const renderScreen = (connected = false, rates = {}) => {
 };
 
 describe('CreateSwap', () => {
+  it('uses the selected coin’s saved receiver and requires an explicit refund address', () => {
+    const adapter = jest.requireMock('../../services/basicswap');
+    adapter.savedAddresses.mockClear();
+    adapter.savedAddresses.mockImplementation((coin: string) => [
+      {address: `${coin}-merchant`, label: 'Merchant'},
+    ]);
+    try {
+      const {getByTestId, store} = renderScreen();
+      expect(adapter.savedAddresses).not.toHaveBeenCalled();
+      act(() => {
+        store.dispatch({type: 'test/running', payload: true});
+      });
+      const select = (coin: string) => {
+        fireEvent.press(getByTestId('mbsx-coin-pill'));
+        fireEvent.press(getByTestId(`mbsx-coin-${coin}`));
+      };
+      select('BTC');
+      expect(getByTestId('mbsx-address-to').props.value).toBe('BTC-merchant');
+      select('PART');
+      expect(getByTestId('mbsx-address-to').props.value).toBe('PART-merchant');
+      fireEvent.press(getByTestId('mbsx-flip'));
+      expect(getByTestId('mbsx-address-to').props.value).toBe('');
+      select('BTC');
+      expect(getByTestId('mbsx-address-to').props.value).toBe('');
+      fireEvent.changeText(getByTestId('mbsx-address-to'), 'my-refund');
+      fireEvent.press(getByTestId('mbsx-flip'));
+      expect(getByTestId('mbsx-address-to').props.value).toBe('BTC-merchant');
+    } finally {
+      adapter.savedAddresses.mockImplementation(() => []);
+    }
+  });
+
+  it('keeps funding reserved and alerts the user when request rollback fails', async () => {
+    const adapter = jest.requireMock('../../services/basicswap');
+    const {newAddress} = jest.requireMock('react-native-nitro-lndltc');
+    const {notifySwapProblem} = jest.requireMock('../../services/basicswap/notify');
+    const bridged = {bridge_supported: true};
+    adapter.getInfo.mockReturnValue({coins: {LTC: bridged, BTC: bridged}});
+    adapter.isRunning.mockReturnValue(true);
+    adapter.getSwapFundingOutputs.mockReturnValue({outputs: []});
+    newAddress.mockResolvedValueOnce({address: 'wallet-change'});
+    const prevouts = [{vout: 1}];
+    adapter.selectAndLeasePrevouts.mockResolvedValueOnce(prevouts);
+    adapter.requestSwap.mockResolvedValueOnce({request_id: 'request-1'});
+    adapter.recordSigning.mockRejectedValueOnce(
+      new Error('storage unavailable'),
+    );
+    adapter.removeRequest.mockRejectedValueOnce(new Error('revocation failed'));
+    adapter.releasePrevouts.mockClear();
+    try {
+      const {getByTestId, UNSAFE_getByType} = renderScreen(true);
+      fireEvent.press(getByTestId('mbsx-coin-pill'));
+      fireEvent.press(getByTestId('mbsx-coin-BTC'));
+      fireEvent.changeText(getByTestId('mbsx-address-to'), 'receiver');
+      fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
+      fireEvent.changeText(getByTestId('mbsx-amount-to'), '2');
+      fireEvent.press(getByTestId('mbsx-submit'));
+      fireEvent.press(getByTestId('mbsx-submit'));
+      expect(adapter.requestSwap).not.toHaveBeenCalled();
+      const first = UNSAFE_getByType(PinModalContent).props;
+      await act(async () => first.handleValidationFailure());
+      expect(adapter.requestSwap).not.toHaveBeenCalled();
+      fireEvent.press(getByTestId('mbsx-submit'));
+      const changed = UNSAFE_getByType(PinModalContent).props;
+      await act(async () => first.handleValidationSuccess());
+      expect(adapter.requestSwap).not.toHaveBeenCalled();
+      fireEvent.changeText(getByTestId('mbsx-address-to'), 'new-receiver');
+      await act(async () => changed.handleValidationSuccess());
+      expect(adapter.requestSwap).not.toHaveBeenCalled();
+      fireEvent.press(getByTestId('mbsx-submit'));
+      fireEvent.press(getByTestId('mbsx-submit'));
+      const second = UNSAFE_getByType(PinModalContent).props;
+      await act(async () => {
+        second.handleValidationSuccess();
+        second.handleValidationSuccess();
+      });
+      expect(adapter.requestSwap).toHaveBeenCalledTimes(1);
+      expect(adapter.requestSwap).toHaveBeenCalledWith(
+        expect.objectContaining({
+          address_to: 'new-receiver',
+          amount_from: '1',
+          amount_to: '2',
+        }),
+      );
+      await waitFor(() =>
+        expect(getByTestId('mbsx-error')).toHaveTextContent(
+          /revocation failed/,
+        ),
+      );
+      expect(adapter.removeRequest).toHaveBeenCalledWith('request-1', prevouts);
+      expect(adapter.releasePrevouts).not.toHaveBeenCalled();
+      expect(notifySwapProblem).toHaveBeenCalledWith(
+        expect.stringContaining('reserved'),
+      );
+    } finally {
+      adapter.getInfo.mockReturnValue(null);
+      adapter.isRunning.mockReturnValue(false);
+      adapter.getSwapFundingOutputs.mockReturnValue({error: 'not running'});
+    }
+  });
+
   it('takes a scanned address once, so a coin change does not bring it back', () => {
     route.params = {scanData: 'rltc1qscanned'};
     try {

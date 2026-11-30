@@ -12,6 +12,8 @@ Building Nexus is simple. If your system is already configured for native mobile
 - Xcode
 - Android Studio
 - Cocoapods for iOS
+- CMake on the command-line path for the BasicSwap iOS build
+- Git read access to the pinned `nexus-bsx/react-native-nitro-bsx` repository on GitLab
 
 **Installation Instructions:**
 ```bash

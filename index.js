@@ -5,11 +5,17 @@ import {Buffer} from '@craftzdog/react-native-buffer';
 window.Buffer = Buffer;
 import 'react-native-gesture-handler';
 import 'react-native-get-random-values';
-import {AppRegistry} from 'react-native';
+import {AppRegistry, Platform} from 'react-native';
+import notifee from '@notifee/react-native';
 import {WAKE_TASK_NAME} from 'react-native-nitro-bsx';
 import App from './App';
 import {name as appName} from './app.json';
 import {runWakeTask} from './src/services/basicswap/wake';
+import {handleSwapNotificationPress} from './src/services/basicswap/notificationPress';
+
+if (Platform.OS === 'android') {
+  notifee.onBackgroundEvent(handleSwapNotificationPress);
+}
 
 AppRegistry.registerComponent(appName, () => App);
 

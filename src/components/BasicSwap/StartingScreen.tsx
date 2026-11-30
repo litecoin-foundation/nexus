@@ -9,7 +9,12 @@ import {
 } from 'react-native';
 
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
-import {belongsToAnotherSeed, clearMbsxData} from '../../services/basicswap';
+import {
+  clearMbsxData,
+  confirmLegacyOwner,
+  swapDataOwnershipIssue,
+  type OwnershipIssue,
+} from '../../services/basicswap';
 import {setConsentDue, setError, setFirstStart} from '../../reducers/basicswap';
 import {colors} from '../../theme/basicswap';
 import BasicSwapMark from './BasicSwapMark';
@@ -36,16 +41,18 @@ const StartingScreen: React.FC<Props> = ({onRetry}) => {
   const step = useAppSelector(state => state.mbsx.startupStep);
   const firstStart = useAppSelector(state => state.mbsx.firstStart);
   const consentDue = useAppSelector(state => state.mbsx.consentDue);
-  const [otherSeed, setOtherSeed] = useState(false);
+  const [ownershipIssue, setOwnershipIssue] = useState<OwnershipIssue | null>(
+    null,
+  );
 
   useEffect(() => {
     let live = true;
-    setOtherSeed(false);
+    setOwnershipIssue(null);
     if (error) {
-      belongsToAnotherSeed().then(
+      swapDataOwnershipIssue().then(
         other => {
           if (live) {
-            setOtherSeed(other);
+            setOwnershipIssue(other);
           }
         },
         () => undefined,
@@ -66,7 +73,7 @@ const StartingScreen: React.FC<Props> = ({onRetry}) => {
       />
     );
   }
-  if (running && step !== 'bridge') {
+  if (running && !error && step !== 'bridge') {
     return null;
   }
   if (firstStart && !running) {
@@ -84,7 +91,7 @@ const StartingScreen: React.FC<Props> = ({onRetry}) => {
   const clear = () =>
     Alert.alert(
       'Clear Swap Data',
-      "This swap data was made with another seed phrase, so this wallet can't finish its swaps. Clearing deletes them, including any still in progress. To finish them instead, restore the seed phrase that made them.",
+      'Clearing deletes this database, including swaps still in progress. To keep existing swaps, restore the seed phrase that made them.',
       [
         {text: 'Cancel', style: 'cancel'},
         {
@@ -92,6 +99,22 @@ const StartingScreen: React.FC<Props> = ({onRetry}) => {
           style: 'destructive',
           onPress: () =>
             clearMbsxData().then(onRetry, (e: Error) =>
+              dispatch(setError(e.message)),
+            ),
+        },
+      ],
+    );
+
+  const confirmOwner = () =>
+    Alert.alert(
+      'Confirm Original Wallet',
+      'Continue only if this wallet uses the same seed phrase that created these swaps. A different seed cannot sign for them.',
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Use Original Wallet',
+          onPress: () =>
+            confirmLegacyOwner().then(onRetry, (e: Error) =>
               dispatch(setError(e.message)),
             ),
         },
@@ -113,7 +136,12 @@ const StartingScreen: React.FC<Props> = ({onRetry}) => {
             onPress={onRetry}>
             <Text style={styles.retry}>Retry</Text>
           </TouchableOpacity>
-          {otherSeed ? (
+          {ownershipIssue === 'unverified' ? (
+            <TouchableOpacity accessibilityRole="button" onPress={confirmOwner}>
+              <Text style={styles.retry}>I Restored the Original Wallet</Text>
+            </TouchableOpacity>
+          ) : null}
+          {ownershipIssue ? (
             <TouchableOpacity
               testID="mbsx-starting-clear"
               accessibilityRole="button"

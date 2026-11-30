@@ -108,6 +108,28 @@ describe('the selected coins are leased to us for a day', () => {
     );
   });
 
+  it.each(['absent', 'unsupported'])(
+    'releases every original lease when a selected input is %s',
+    async invalid => {
+      listUnspent.mockResolvedValue({
+        utxos:
+          invalid === 'absent'
+            ? coins.slice(1)
+            : [{...coins[0], pkScript: '51'}, ...coins.slice(1)],
+      });
+      await expect(
+        selectAndLeasePrevouts([{address: 'rltc1qtest', value: 100000}], false),
+      ).rejects.toThrow();
+      expect(releaseOutput.mock.calls.map(([request]) => request)).toEqual(
+        coins.map(coin => ({
+          id: new Uint8Array(LND_ID),
+          outpoint: coin.outpoint,
+        })),
+      );
+      expect(leaseOutput).not.toHaveBeenCalled();
+    },
+  );
+
   it('hands the module the txid bytes lnd gave', async () => {
     const selected = await selectAndLeasePrevouts(
       [{address: 'rltc1qtest', value: 100000}],

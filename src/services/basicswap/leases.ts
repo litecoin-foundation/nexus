@@ -13,7 +13,6 @@ import {
 } from './prevouts';
 import {withDeadline} from './deadline';
 import {forgetSigning, forgetSigningOf} from './signingRecords';
-import {store} from '../../store';
 
 // Nexus funds every swap from its own LTC wallet; the module records which coin
 // each lock is on so a second wallet can be told apart later.
@@ -32,20 +31,17 @@ export type WalletLock = {
 
 const outpointKey = (txid: string, vout: number | bigint) => `${txid}:${vout}`;
 
-const listLeases = () => withDeadline(walletKitListLeases({}), 'ListLeases');
+// An active daemon can have a locked wallet. The live WalletKit RPC also
+// detects a cold headless process that rehydrated a previous session's state.
+const listLeases = () =>
+  withDeadline(walletKitListLeases({}), 'ListLeases', 5_000);
 
 const releaseOutput = (request: Parameters<typeof walletKitReleaseOutput>[0]) =>
   withDeadline(walletKitReleaseOutput(request), 'ReleaseOutput');
 
-const LND_PROBE_MS = 5_000;
-
-// Nexus's lndActive can stay false after a relaunch into a process lnd still runs in
 export const lndUp = async (): Promise<boolean> => {
-  if (store.getState().lightning.lndActive) {
-    return true;
-  }
   try {
-    await withDeadline(walletKitListLeases({}), 'ListLeases', LND_PROBE_MS);
+    await listLeases();
     return true;
   } catch {
     return false;
@@ -126,10 +122,6 @@ export const requestIdsWithLocks = (): string[] => [
  * lnd's own timer lapsed.
  */
 const heldOutpoints = async (): Promise<Set<string> | null> => {
-  if (!(await lndUp())) {
-    console.warn('mbsx lnd is not up, so its leases cannot be read');
-    return null;
-  }
   try {
     const leases = await listLeases();
     return new Set(
@@ -201,6 +193,24 @@ export const releaseLeases = async (requestId: string) => {
     );
     return;
   }
+  await releaseRecordedLeases(requestId);
+};
+
+// Deletion has already succeeded when this runs. Wallet lock rows are tracked
+// separately from requests, so reconciliation can retry interrupted releases.
+export const releaseRemovedRequestLeases = async (
+  requestId: string,
+  newlyFunded: SelectedPrevout[] = [],
+) => {
+  await forgetSigning(requestId);
+  await releaseRecordedLeases(requestId);
+  if (newlyFunded.length > 0) {
+    // A partial recordLeases may never have written some of these rows.
+    await releasePrevouts(newlyFunded);
+  }
+};
+
+const releaseRecordedLeases = async (requestId: string) => {
   const locks = walletLocks().filter(lock => lock.request_id === requestId);
   if (locks.length === 0) {
     return;
@@ -256,9 +266,6 @@ const ORPHAN_MIN_AGE_SECONDS = 10 * 60;
 
 // A crash between LeaseOutput and recordLeases leaves a lease no row owns.
 export const releaseOrphanLeases = async () => {
-  if (!(await lndUp())) {
-    return;
-  }
   const locks = readWalletLocks(true);
   if (locks === null) {
     return;

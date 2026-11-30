@@ -67,22 +67,34 @@ describe('deriveMainExtkey', () => {
     (getItem as jest.Mock).mockResolvedValue(
       [...Array(11).fill('abandon'), 'about'].join(','),
     );
-    await expect(deriveMainExtkey()).resolves.toBe(
+    await expect(deriveMainExtkey((await storedSeedKeyId())!)).resolves.toBe(
       '0342ffaef780000001ad8fa4aee8752e2d587d624ee7dba97a8df5bcd785276aadeb5757007583561200ebd5289699f17612d43da06d6007399c3cb88057eefcc7cdb33f74aaf327d621',
     );
+  });
+
+  it('refuses a different seed on the second Keychain read', async () => {
+    (getItem as jest.Mock).mockResolvedValue(
+      [...Array(11).fill('abandon'), 'about'].join(','),
+    );
+    const expected = (await storedSeedKeyId())!;
+    (getItem as jest.Mock).mockResolvedValue(
+      [...Array(11).fill('abandon'), 'zoo'].join(','),
+    );
+    await expect(deriveMainExtkey(expected)).rejects.toThrow('seed changed');
   });
 
   it('wipes the seed and key buffers it made', async () => {
     (getItem as jest.Mock).mockResolvedValue(
       [...Array(11).fill('abandon'), 'about'].join(','),
     );
+    const expectedKeyId = (await storedSeedKeyId())!;
     const alloc = jest.spyOn(Buffer, 'alloc');
     mockPbkdf2Buffers.length = 0;
     mockSeeds.length = 0;
     mockNodes.length = 0;
     let out: Buffer | undefined;
     try {
-      await deriveMainExtkey();
+      await deriveMainExtkey(expectedKeyId);
       out = alloc.mock.results
         .map(result => result.value as Buffer)
         .find(buffer => buffer.length === 74);
@@ -125,13 +137,13 @@ describe('mainKeyId', () => {
 describe('birthdayFrom', () => {
   const now = Date.UTC(2027, 1, 10);
 
-  it('is the aezeed birthday when it is after the floor', () => {
+  it('is the aezeed birthday for a newer seed', () => {
     expect(birthdayFrom(6600, now)).toBe('2027-01-29');
   });
 
-  it('is the floor for an older seed, or one that does not decode', () => {
-    expect(birthdayFrom(6400, now)).toBe('2026-11-18');
-    expect(birthdayFrom(null, now)).toBe('2026-11-18');
+  it('includes old mainnet activity and uses genesis for an unknown birthday', () => {
+    expect(birthdayFrom(6400, now)).toBe('2026-07-13');
+    expect(birthdayFrom(null, now)).toBe('2009-01-03');
   });
 
   it('is never after today', () => {

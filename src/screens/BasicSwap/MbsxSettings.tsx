@@ -215,7 +215,10 @@ const MbsxSettings: React.FC = () => {
   const navigation = useNavigation<DrawerNavigationProp<MbsxDrawerParamList>>();
   useEffect(() => {
     const readRates = () =>
-      readRateServices().then(services => setRatesOn(services.enabled));
+      readRateServices().then(
+        services => setRatesOn(services.enabled),
+        () => setRatesOn(null),
+      );
     readRates();
     return navigation.addListener('focus', () => {
       readServerStates();

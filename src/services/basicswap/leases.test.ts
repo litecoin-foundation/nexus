@@ -4,7 +4,13 @@ import {
   walletKitReleaseOutput,
 } from 'react-native-nitro-lndltc';
 
-import {recordLeases, releaseLeases, releaseOrphanLeases} from './leases';
+import {
+  lndUp,
+  recordLeases,
+  releaseLeases,
+  releaseOrphanLeases,
+  releaseRemovedRequestLeases,
+} from './leases';
 import {forgetSigning, forgetSigningOf} from './signingRecords';
 
 jest.mock('./signingRecords', () => ({
@@ -64,6 +70,18 @@ const row = (id: Buffer, n: number) => ({
 beforeEach(() => {
   jest.clearAllMocks();
   releaseOutput.mockResolvedValue({});
+});
+
+describe('WalletKit readiness', () => {
+  it.each(['wallet locked', 'daemon is down'])(
+    'reports unavailable when %s even with a persisted active daemon flag',
+    async error => {
+      listLeases.mockRejectedValueOnce(new Error(error));
+      await expect(lndUp()).resolves.toBe(false);
+      listLeases.mockResolvedValueOnce({lockedUtxos: []});
+      await expect(lndUp()).resolves.toBe(true);
+    },
+  );
 });
 
 describe('recordLeases', () => {
@@ -157,5 +175,24 @@ describe('releaseLeases', () => {
     await releaseLeases('aa');
     expect(releaseOutput).toHaveBeenCalledTimes(1);
     expect(NitroBSX.markWalletLockReleased).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('removing newly funded requests', () => {
+  it('keeps recorded and unrecorded inputs when permission cannot be revoked', async () => {
+    (forgetSigning as jest.Mock).mockRejectedValueOnce(new Error('disk full'));
+    await expect(
+      releaseRemovedRequestLeases('partial', [
+        {
+          txid: 'ab'.repeat(32),
+          vout: 1,
+          amountSat: 20,
+          pkScript: '',
+          leaseId: ourId(1).toString('hex'),
+        },
+      ]),
+    ).rejects.toThrow('disk full');
+    expect(releaseOutput).not.toHaveBeenCalled();
+    expect(NitroBSX.markWalletLockReleased).not.toHaveBeenCalled();
   });
 });

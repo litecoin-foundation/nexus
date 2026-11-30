@@ -87,12 +87,19 @@ const CoinRateServices: React.FC<Props> = ({navigation}) => {
 
   useEffect(() => {
     let live = true;
-    readRateServices().then(stored => {
-      if (live) {
-        setSaved(stored);
-        setDraftState(unsaved ?? stored);
-      }
-    });
+    readRateServices().then(
+      stored => {
+        if (live) {
+          setSaved(stored);
+          setDraftState(unsaved ?? stored);
+        }
+      },
+      () => {
+        if (live) {
+          setError('Could not read your saved coin rate settings. Reopen this screen to retry.');
+        }
+      },
+    );
     return () => {
       live = false;
     };
@@ -141,7 +148,7 @@ const CoinRateServices: React.FC<Props> = ({navigation}) => {
   if (!draft || !saved) {
     return (
       <View style={styles.container}>
-        <Text style={styles.empty}>Loading…</Text>
+        <Text style={styles.empty}>{error || 'Loading…'}</Text>
       </View>
     );
   }
