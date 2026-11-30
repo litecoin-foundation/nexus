@@ -25,6 +25,7 @@ import {
 import {estimateMWEBTransaction} from '../../utils/estimateFee';
 import {buildTransactionSpec} from '../../utils/estimateFeeConstructor';
 import {getAddressInfo} from '../../utils/validate';
+import {DUST_THRESHOLD} from '../../utils/satoshis';
 
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
@@ -231,7 +232,6 @@ export default function SelectCoinsModalContent(props: Props) {
       let previousFee = 0;
       let iterations = 0;
       const maxIterations = 5;
-      const DUST_THRESHOLD = 546;
 
       // Iteratively refine fee estimate until it stabilizes
       do {

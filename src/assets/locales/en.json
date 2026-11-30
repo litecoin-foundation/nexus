@@ -152,6 +152,7 @@
     "wallet_unsynced": "Sync in Progress...",
     "try_less_amount": "Send a bit less. Network fees eat into your balance, lower the amount for fees.",
     "insufficient_funds": "Insufficient balance.",
+    "amount_below_dust": "Amount is too small to send. The minimum is 0.00000546 LTC.",
     "this_address_invalid": "This address is invalid.",
     "select_coins": "Select coins",
     "private_coins": "PRIVATE COINS",
