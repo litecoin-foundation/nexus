@@ -42,3 +42,11 @@ export const satsToSubunit = (amount: number, subunit: number) => {
       return amount / 100000000;
   }
 };
+
+// outputs below this many sats are dust and won't be relayed by the network
+export const DUST_THRESHOLD = 546;
+
+export const isDustAmount = (amountInSats: number) => {
+  // subunit conversion leaves float error, e.g. 0.29 photons -> 28.999999999999996
+  return Math.round(amountInSats) < DUST_THRESHOLD;
+};

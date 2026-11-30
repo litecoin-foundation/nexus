@@ -34,6 +34,7 @@ import AmountPicker from '../Buttons/AmountPicker';
 import BuyPad from '../Numpad/BuyPad';
 import {decodeBIP21} from '../../utils/bip21';
 import {validate as validateLtcAddress} from '../../utils/validate';
+import {isDustAmount} from '../../utils/satoshis';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {sleep} from '../../utils/poll';
 import {showError} from '../../reducers/errors';
@@ -156,6 +157,13 @@ const Send = forwardRef<URIHandlerRef, Props>((props, ref) => {
       if (balanceMinus00001 <= 0) {
         setSendDisabled(true);
         setNoteKey('insufficient_funds');
+        return;
+      }
+
+      // outputs below the dust threshold are rejected by the network
+      if (!sendAll && isDustAmount(amountInSats)) {
+        setSendDisabled(true);
+        setNoteKey('amount_below_dust');
         return;
       }
 
