@@ -18,6 +18,24 @@ export type AlertsStackParamList = {
   Dial: {identifier: string};
 };
 
+export type MbsxDrawerParamList = {
+  CreateSwap: {scanData?: string} | undefined;
+  AddressList: undefined;
+  CoinAddresses: {coin: string; scanData?: string};
+  SwapList: undefined;
+  SwapDetail: {swapId: string};
+  RequestList: undefined;
+  RequestDetail: {requestId: string};
+  PayInDetail: {depositId: string};
+  MbsxSettings: undefined;
+  ElectrumServers: {coin: string};
+  ElectrumServer: {coin: string; index: number};
+  CoinRateServices: undefined;
+  MbsxTerms: undefined;
+  MbsxPrivacy: undefined;
+  MbsxDebug: undefined;
+};
+
 // the shop's account drawer wraps only the shop screen
 export type ShopDrawerParamList = {
   NexusShopScreen: {section?: string} | undefined;
@@ -45,6 +63,7 @@ export type MainStackParamList = {
 export type NewWalletStackParamList = {
   Main: NavigatorScreenParams<MainStackParamList>;
   SettingsStack: undefined;
+  MbsxStack: NavigatorScreenParams<MbsxDrawerParamList> | undefined;
   NexusShopStack: undefined;
   AlertsStack: undefined;
   Scan: {
