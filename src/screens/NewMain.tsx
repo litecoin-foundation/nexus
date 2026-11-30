@@ -52,6 +52,8 @@ import {
   useGlassTxRowModels,
 } from '../components/GlassTxRows';
 import GlassTransactionList from '../components/GlassTransactionList';
+import SwapEntryRow from '../components/BasicSwap/SwapEntryRow';
+import {entryScreen} from '../navigation/basicswapMenu';
 import MainHeader from '../components/MainHeader';
 import LiquidGlassWalletModal from './../components/Modals/LiquidGlassWalletModal';
 import LiquidGlassAlertModal from '../components/Modals/LiquidGlassAlertModal';
@@ -807,6 +809,18 @@ const NewMain: React.FC<Props> = props => {
         activeTab={activeTab}
         onPressTab={handleTabPress}
         isInternetReachable={!!isInternetReachable}
+      />
+      <SwapEntryRow
+        mainSheetsTranslationY={mainSheetsTranslationY}
+        visible={activeTab === 0}
+        folded={isBottomSheetFolded}
+        onPress={() => {
+          const screen = entryScreen();
+          navigation.navigate(
+            'MbsxStack',
+            screen ? {screen, initial: false} : undefined,
+          );
+        }}
       />
 
       {BottomSheetMemo}

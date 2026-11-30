@@ -7,6 +7,7 @@ import {authenticate} from '../utils/biometric';
 import {unlockWallet} from './lightning';
 import {resetSeedAction} from './onboarding';
 import {getItem, setItem, resetItem} from '../utils/keychain';
+import {clearMbsxData} from '../services/basicswap';
 
 // types
 interface IAuthenticationState {
@@ -112,6 +113,7 @@ export const unlockWalletWithPin =
     if (permaLock || failedLoginAttempts === undefined) {
       await dispatch(resetSeed());
       await dispatch(resetPincode());
+      await clearMbsxData();
       throw new Error('Maxed out pin attempts. Recover with seed.');
     }
 

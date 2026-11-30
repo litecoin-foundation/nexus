@@ -53,6 +53,8 @@ import {
 } from './src/reducers/buy';
 import {isAppFirstTimeOpened} from './src/reducers/info';
 import RootNavigator from './src/navigation/RootNavigator';
+import MbsxResume from './src/components/BasicSwap/MbsxResume';
+import MbsxNotificationOpen from './src/components/BasicSwap/MbsxNotificationOpen';
 import Error from './src/components/Error';
 import MigrationModal from './src/components/Modals/MigrationModal';
 import {acknowledgeMigration} from './src/reducers/lightning';
@@ -347,6 +349,8 @@ const App: React.FC = () => {
                   publishableKey={flexaPublishableKey}>
                   <ContextExecutable deviceToken={deviceToken} />
                   <DeviceTokenHandler deviceToken={deviceToken} />
+                  <MbsxResume />
+                  <MbsxNotificationOpen />
                   <OpenNotificationHandler
                     notification={openedNotificationData}
                   />
