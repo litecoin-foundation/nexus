@@ -4,7 +4,11 @@ import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
 import {Provider} from 'react-redux';
 import {configureStore} from '@reduxjs/toolkit';
 
-import {belongsToAnotherSeed, clearMbsxData} from '../../services/basicswap';
+import {
+  swapDataOwnershipIssue,
+  clearMbsxData,
+  confirmLegacyOwner,
+} from '../../services/basicswap';
 import mbsxReducer, {
   setConsentDue,
   setError,
@@ -14,9 +18,11 @@ import mbsxReducer, {
 import StartingScreen from './StartingScreen';
 
 jest.mock('../../services/basicswap', () => ({
-  belongsToAnotherSeed: jest.fn(() => Promise.resolve(false)),
+  swapDataOwnershipIssue: jest.fn(() => Promise.resolve(null)),
+  confirmLegacyOwner: jest.fn(() => Promise.resolve()),
   clearMbsxData: jest.fn(() => Promise.resolve()),
 }));
+jest.mock('../../services/basicswap/rates', () => ({refreshRates: jest.fn()}));
 jest.mock('../../services/basicswap/consent', () => ({
   acceptTerms: jest.fn(() => Promise.resolve()),
 }));
@@ -77,16 +83,37 @@ describe('StartingScreen', () => {
     });
     expect(view.queryByTestId('mbsx-starting-clear')).toBeNull();
 
-    (belongsToAnotherSeed as jest.Mock).mockResolvedValueOnce(true);
+    (swapDataOwnershipIssue as jest.Mock).mockResolvedValueOnce('other');
     await act(async () => {
       store.dispatch(setError('The mbsx data belongs to another seed phrase'));
     });
     expect(view.getByTestId('mbsx-starting-clear')).toBeTruthy();
   });
 
+  it('requires explicit confirmation for a legacy database', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    (swapDataOwnershipIssue as jest.Mock).mockResolvedValueOnce('unverified');
+    const {store, view, onRetry} = renderScreen();
+    await act(async () => {
+      store.dispatch(
+        setError('An older swap database has no ownership record'),
+      );
+    });
+    fireEvent.press(view.getByText('I Restored the Original Wallet'));
+    expect(confirmLegacyOwner).not.toHaveBeenCalled();
+    const buttons = alert.mock.calls[0][2]!;
+    await act(async () => {
+      buttons.find(button => button.text === 'Use Original Wallet')!.onPress!();
+    });
+    expect(confirmLegacyOwner).toHaveBeenCalledTimes(1);
+    expect(clearMbsxData).not.toHaveBeenCalled();
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    alert.mockRestore();
+  });
+
   it('clears the data and retries once confirmed', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    (belongsToAnotherSeed as jest.Mock).mockResolvedValueOnce(true);
+    (swapDataOwnershipIssue as jest.Mock).mockResolvedValueOnce('other');
     const {store, view, onRetry} = renderScreen();
     await act(async () => {
       store.dispatch(setError('The mbsx data belongs to another seed phrase'));

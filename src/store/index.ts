@@ -29,7 +29,7 @@ const persistConfig = {
 // uses Redux Action Logger (until devtools gets redux support)
 const actionLogger =
   (_store: any) => (next: (arg0: any) => any) => (action: any) => {
-    console.log('Dispatched action:', action);
+    console.log('Dispatched action:', action.type);
     return next(action);
   };
 

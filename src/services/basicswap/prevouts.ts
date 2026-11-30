@@ -281,26 +281,42 @@ export const selectAndLeasePrevouts = async (
     throw new Error('lnd selected no coins for the swap');
   }
 
-  const selected = funded.lockedUtxos.map(locked => {
-    const key = `${Buffer.from(locked.outpoint!.txidBytes).toString('hex')}:${
-      locked.outpoint!.outputIndex
-    }`;
-    const utxo = byOutpoint.get(key);
-    if (!utxo?.pkScript) {
-      throw new Error(`Leased a coin that is not in the wallet: ${key}`);
+  let selected: SelectedPrevout[];
+  try {
+    selected = funded.lockedUtxos.map(locked => {
+      const key = `${Buffer.from(locked.outpoint!.txidBytes).toString('hex')}:${
+        locked.outpoint!.outputIndex
+      }`;
+      const utxo = byOutpoint.get(key);
+      if (!utxo?.pkScript) {
+        throw new Error(`Leased a coin that is not in the wallet: ${key}`);
+      }
+      const script = Buffer.from(utxo.pkScript, 'hex');
+      if (!isP2wpkh(script)) {
+        throw new Error(`Swap funding must be p2wpkh, ${key} is not`);
+      }
+      return {
+        txid: Buffer.from(locked.outpoint!.txidBytes).toString('hex'),
+        vout: locked.outpoint!.outputIndex,
+        amountSat: Number(utxo.amountSat),
+        pkScript: utxo.pkScript,
+        leaseId: Buffer.from(locked.id).toString('hex'),
+      };
+    });
+  } catch (error) {
+    // FundPsbt already reserved every input, even those that failed validation.
+    for (const {id, outpoint} of funded.lockedUtxos) {
+      if (outpoint) {
+        await releaseOutput({id, outpoint}).catch(releaseError =>
+          console.warn(
+            'mbsx could not release an LND funding lease',
+            releaseError,
+          ),
+        );
+      }
     }
-    const script = Buffer.from(utxo.pkScript, 'hex');
-    if (!isP2wpkh(script)) {
-      throw new Error(`Swap funding must be p2wpkh, ${key} is not`);
-    }
-    return {
-      txid: Buffer.from(locked.outpoint!.txidBytes).toString('hex'),
-      vout: locked.outpoint!.outputIndex,
-      amountSat: Number(utxo.amountSat),
-      pkScript: utxo.pkScript,
-      leaseId: Buffer.from(locked.id).toString('hex'),
-    };
-  });
+    throw error;
+  }
 
   // Display order: a rejected coin gets checked with gettxout, which takes it
   // the other way round from the wire.

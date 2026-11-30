@@ -1,7 +1,7 @@
 import {useEffect} from 'react';
 
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
-import {resumeIfNeeded} from '../../services/basicswap';
+import {isRunning, resumeIfNeeded} from '../../services/basicswap';
 import {lndUp} from '../../services/basicswap/leases';
 import {notifySwapProblem} from '../../services/basicswap/notify';
 import {setError, setRunning} from '../../reducers/basicswap';
@@ -14,14 +14,15 @@ import {setError, setRunning} from '../../reducers/basicswap';
  */
 const MbsxResume = () => {
   const dispatch = useAppDispatch();
-  const lndActive = useAppSelector(state => state.lightning.lndActive);
+  const walletState = useAppSelector(state => state.lightning.walletState);
 
   useEffect(() => {
     let left = false;
     lndUp()
       .then(up => (up && !left ? resumeIfNeeded() : false))
       .then(resumed => {
-        if (resumed && !left) {
+        // WalletState can advance again while the start we initiated is pending.
+        if (resumed && isRunning()) {
           dispatch(setRunning(true));
         }
       })
@@ -34,7 +35,7 @@ const MbsxResume = () => {
     return () => {
       left = true;
     };
-  }, [lndActive, dispatch]);
+  }, [walletState, dispatch]);
 
   return null;
 };

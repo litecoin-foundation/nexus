@@ -5,6 +5,9 @@ import {configureStore, type UnknownAction} from '@reduxjs/toolkit';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import RequestDetail from './RequestDetail';
+import PinModalContent from '../../components/Modals/PinModalContent';
+
+jest.mock('../../components/Modals/PinModalContent', () => () => null);
 import {acceptOffer, getRequestInfo} from '../../services/basicswap';
 import {UNCHECKED_RATE} from '../../components/BasicSwap/useSwapAmounts';
 
@@ -77,17 +80,19 @@ const renderRequest = (
         action.type === 'rates' ? {rates: action.rates as typeof rates} : state,
     },
   });
-  const view = render(
+  const element = (requestId: string) => (
     <Provider store={store}>
       <ScreenSizeContext.Provider value={screenSize}>
         <RequestDetail
           navigation={{setOptions: jest.fn(), navigate: jest.fn()} as any}
-          route={{params: {requestId: 'r1'}} as any}
+          route={{params: {requestId}} as any}
         />
       </ScreenSizeContext.Provider>
-    </Provider>,
+    </Provider>
   );
+  const view = render(element('r1'));
   return Object.assign(view, {
+    openRequest: (id: string) => view.rerender(element(id)),
     setRates: (next: object) =>
       act(() => {
         store.dispatch({type: 'rates', rates: next});
@@ -104,6 +109,31 @@ const freshRates = () => {
 };
 
 describe('RequestDetail', () => {
+  it('hides the previous request and its actions when a new request cannot be loaded', () => {
+    const view = renderRequest(freshRates());
+    expect(view.getByTestId('mbsx-request-id-r1')).toBeTruthy();
+    (getRequestInfo as jest.Mock).mockReturnValue({error: 'starting'});
+    view.openRequest('r2');
+    expect(view.queryByTestId('mbsx-request-id-r1')).toBeNull();
+    expect(view.queryByTestId('mbsx-remove-request')).toBeNull();
+  });
+
+  it('holds Accept when fees take the quoted rate below tolerance', () => {
+    const view = renderRequest(freshRates(), [
+      {
+        ...offer('fees', '0.00077'),
+        amount_receive_after_fees: '0.000765',
+        fees_coin: 'LTC',
+        fees_bps: 100n,
+        fees_total: '0.01',
+      },
+    ]);
+    expect(view.getByTestId('mbsx-accept-fees')).toBeDisabled();
+    expect(view.getByTestId('mbsx-offer-warning-fees')).toHaveTextContent(
+      /5% less than the CoinGecko rate/,
+    );
+  });
+
   it('holds Accept on a warned offer until the warning is tapped', () => {
     const view = renderRequest(freshRates());
 
@@ -310,7 +340,7 @@ describe('RequestDetail', () => {
     expect(view.queryByText('0.00081005')).toBeNull();
     fireEvent.press(view.getByTestId('mbsx-accept-spend'));
     expect(view.getByTestId('mbsx-accept-confirm')).toHaveTextContent(
-      /^Send 1 LTC for 0\.000806 BTC\./,
+      /Send 1 LTC for 0\.000806 BTC\./,
     );
     expect(view.queryByTestId('mbsx-accept-total')).toBeNull();
   });
@@ -369,6 +399,7 @@ describe('RequestDetail', () => {
   });
 
   it('stops at an offer withdrawn since it was picked', async () => {
+    (acceptOffer as jest.Mock).mockClear();
     const view = renderRequest(freshRates());
     fireEvent.press(view.getByTestId('mbsx-accept-fair'));
     const before = (getRequestInfo as jest.Mock).mock.results[0].value;
@@ -381,11 +412,57 @@ describe('RequestDetail', () => {
     await act(async () => {
       fireEvent.press(view.getByTestId('mbsx-accept-confirm-button'));
     });
+    await act(async () =>
+      view.UNSAFE_getByType(PinModalContent).props.handleValidationSuccess(),
+    );
     expect(acceptOffer).not.toHaveBeenCalled();
     expect(view.getByTestId('mbsx-accept-gone')).toHaveTextContent(
       'This offer is no longer available.',
     );
     expect(view.queryByTestId('mbsx-accept-confirm-button')).toBeNull();
+  });
+
+  it('accepts the displayed offer only once after wallet authorization', async () => {
+    (acceptOffer as jest.Mock).mockClear();
+    const view = renderRequest(freshRates());
+    fireEvent.press(view.getByTestId('mbsx-accept-fair'));
+    fireEvent.press(view.getByTestId('mbsx-accept-confirm-button'));
+    expect(acceptOffer).not.toHaveBeenCalled();
+    const challenge = view.UNSAFE_getByType(PinModalContent).props;
+    await act(async () => {
+      challenge.handleValidationSuccess();
+      challenge.handleValidationSuccess();
+    });
+    expect(acceptOffer).toHaveBeenCalledTimes(1);
+    expect(acceptOffer).toHaveBeenCalledWith('fair');
+  });
+
+  it('requires a new confirmation if the same offer changes while authenticating', async () => {
+    (acceptOffer as jest.Mock).mockClear();
+    const view = renderRequest(freshRates());
+    fireEvent.press(view.getByTestId('mbsx-accept-fair'));
+    fireEvent.press(view.getByTestId('mbsx-accept-confirm-button'));
+    const before = (getRequestInfo as jest.Mock).mock.results.at(-1)?.value;
+    (getRequestInfo as jest.Mock).mockReturnValue({
+      ...before,
+      offers: [offer('fair', '0.00071')],
+    });
+    await act(async () =>
+      view.UNSAFE_getByType(PinModalContent).props.handleValidationSuccess(),
+    );
+    expect(acceptOffer).not.toHaveBeenCalled();
+    expect(view.queryByTestId('mbsx-accept-confirm-button')).toBeNull();
+  });
+
+  it('ignores delayed authentication results after leaving the request', async () => {
+    (acceptOffer as jest.Mock).mockClear();
+    const view = renderRequest(freshRates());
+    fireEvent.press(view.getByTestId('mbsx-accept-fair'));
+    fireEvent.press(view.getByTestId('mbsx-accept-confirm-button'));
+    const challenge = view.UNSAFE_getByType(PinModalContent).props;
+    view.unmount();
+    await act(async () => challenge.handleValidationSuccess());
+    expect(acceptOffer).not.toHaveBeenCalled();
   });
 
   it('holds an offer no independent rate checks, and again when its warning changes', () => {

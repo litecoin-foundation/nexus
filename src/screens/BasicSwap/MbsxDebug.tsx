@@ -38,7 +38,6 @@ const MbsxDebug: React.FC = () => {
   const dispatch = useAppDispatch();
 
   const running = useAppSelector(state => state.mbsx.running);
-  const messages = useAppSelector(state => state.mbsx.messages);
   const [connected, setConnected] = useState(false);
   const [dbVersion, setDbVersion] = useState<number | null>(null);
   const [identityKeyid, setIdentityKeyid] = useState('');
@@ -246,8 +245,7 @@ const MbsxDebug: React.FC = () => {
               'Export Debug Report',
               `The report includes:\n\n${EXPORT_CONTENTS.map(
                 s => `• ${s}`,
-              ).join('\n')}\n\nIt contains no keys and no seed phrase, and is ` +
-                'not sent anywhere - you choose who receives it.',
+              ).join('\n')}\n\nYou choose who receives this report.`,
               [
                 {text: 'Cancel', style: 'cancel'},
                 {
@@ -255,7 +253,7 @@ const MbsxDebug: React.FC = () => {
                   onPress: async () => {
                     setExporting(true);
                     try {
-                      await exportLogs(messages);
+                      await exportLogs();
                     } catch (e) {
                       Alert.alert('Export Failed', (e as Error).message);
                     } finally {
@@ -267,7 +265,7 @@ const MbsxDebug: React.FC = () => {
             );
           }}>
           <Text style={styles.buttonText}>
-            {exporting ? 'Exporting…' : 'Export Logs'}
+            {exporting ? 'Exporting…' : 'Export Debug Report'}
           </Text>
         </TouchableOpacity>
         <Text style={swapCards.section}>Events</Text>

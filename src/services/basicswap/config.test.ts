@@ -266,6 +266,34 @@ describe('migrateConfig', () => {
     expect(regtest.bridge_cert_sha256).toBeUndefined();
   });
 
+  it('moves only the unmodified mainnet bridge to its new host and certificate', () => {
+    const oldBridge = {
+      bridge_host: 'wss://glue.basicswapdex.com:9002',
+      bridge_pubkey: '03f7b229a9733e925745e0df01c8c3e69386a0fc8c165c157ae258a9cc51c1782b',
+    };
+    const config: MbsxConfig = {
+      ...versionZero(),
+      ...oldBridge,
+      chain: 'mainnet',
+      config_version: 5,
+    };
+    for (const edit of [
+      {bridge_host: 'wss://my-bridge.example:9002', bridge_cert_sha256: 'my-pin'},
+      {bridge_cert_sha256: 'my-pin'},
+      {bridge_pubkey: 'my-key'},
+      {bridge_port: 9003},
+    ]) {
+      const custom = {...config, ...edit};
+      migrateConfig(custom);
+      expect(custom).toMatchObject({...oldBridge, ...edit});
+    }
+    expect(migrateConfig(config)).toBe(true);
+    expect(config.bridge_host).toBe('wss://glue.coreswaps.com:9002');
+    expect(config.bridge_cert_sha256).toBe(
+      'cfef2b95447662cfcfff8cc008de1f7ded013aac6bbac4172a9af8b66b28d0d0',
+    );
+  });
+
   it('names the app to the glue in an older config', () => {
     const old = {...versionZero(), config_version: 3};
     expect(migrateConfig(old)).toBe(true);

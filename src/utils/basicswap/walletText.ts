@@ -44,3 +44,6 @@ export const swapSides = (
         receiveCoin: swap.coin_to,
         receiveAmount: swap.amount_receive_after_fees ?? swap.amount_to,
       };
+
+export const IOS_SWAP_MONITORING_NOTICE =
+  'Keep Nexus open and online until your swap finishes. iOS pauses swap monitoring when it suspends the app.';

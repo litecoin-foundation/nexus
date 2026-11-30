@@ -6,13 +6,22 @@ import {
   getInfo,
   installBalanceProvider,
   installSigner,
+  mountSection,
   readDismissedDisputes,
   reconcileLeases,
+  removeRequest,
   rememberFinishedSwaps,
   start,
+  stopIfIdle,
 } from './index';
 import {loadOrCreateConfig, readConfig} from './config';
-import {releaseLeases} from './leases';
+import {
+  lndUp,
+  releaseLeases,
+  releaseRemovedRequestLeases,
+  requestIdsWithLocks,
+} from './leases';
+import {signingRequestIds} from './signingRecords';
 import {signSwapTx} from './signTx';
 
 jest.mock('react-native-nitro-bsx', () => {
@@ -33,6 +42,7 @@ jest.mock('@dr.pogodin/react-native-fs', () => ({
   exists: jest.fn(() => Promise.resolve(false)),
   mkdir: jest.fn(() => Promise.resolve()),
   readFile: jest.fn(),
+  moveFile: jest.fn(async () => undefined),
   writeFile: jest.fn(() => Promise.resolve()),
 }));
 
@@ -65,17 +75,20 @@ jest.mock('./leases', () => ({
   requestIdsWithLocks: jest.fn(() => ['aa']),
   releaseLeases: jest.fn(() => Promise.resolve()),
   releaseOrphanLeases: jest.fn(() => Promise.resolve()),
+  releaseRemovedRequestLeases: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('./prevouts', () => ({}));
 jest.mock('./signTx', () => ({
   signSwapTx: jest.fn(() => Promise.resolve('02')),
 }));
-jest.mock('./signingRecords', () => ({}));
+jest.mock('./signingRecords', () => ({
+  signingRequestIds: jest.fn(async () => []),
+}));
 jest.mock('./mainKey', () => ({
   APP_TYPE_NEXUS: 1,
   deriveMainExtkey: jest.fn(() => Promise.resolve('xprv')),
   restoreBirthday: jest.fn(() => Promise.resolve('2026-11-18')),
-  storedSeedKeyId: jest.fn(() => Promise.resolve(null)),
+  storedSeedKeyId: jest.fn(() => Promise.resolve('a'.repeat(40))),
 }));
 jest.mock('./notify', () => ({notifySwapEnded: jest.fn()}));
 jest.mock('./wake', () => ({scheduleWakes: jest.fn()}));
@@ -121,6 +134,17 @@ describe('start', () => {
 });
 
 describe('reconcileLeases', () => {
+  it('leaves the native wallet-lock database unopened before startup', async () => {
+    (requestIdsWithLocks as jest.Mock).mockClear();
+    nitro.isRunning.mockReturnValue(false);
+    try {
+      await reconcileLeases();
+      expect(requestIdsWithLocks).not.toHaveBeenCalled();
+    } finally {
+      nitro.isRunning.mockReturnValue(true);
+    }
+  });
+
   it('leaves the coins of a request it could not read', async () => {
     for (const error of [
       'The module is starting',
@@ -132,12 +156,91 @@ describe('reconcileLeases', () => {
     expect(releaseLeases).not.toHaveBeenCalled();
   });
 
+  it('reconciles old signing permissions with no recorded wallet lock', async () => {
+    (signingRequestIds as jest.Mock).mockResolvedValueOnce(['orphan']);
+    nitro.getRequestInfo.mockReturnValue({error: 'Swap request not found'});
+    await reconcileLeases();
+    expect(releaseLeases).toHaveBeenCalledWith('orphan');
+  });
+
   it('frees the coins of a request that is gone or has ended', async () => {
     nitro.getRequestInfo.mockReturnValue({error: 'Swap request not found'});
     await reconcileLeases();
     nitro.getRequestInfo.mockReturnValue({state: 'EXPIRED', swapids: []});
     await reconcileLeases();
     expect(releaseLeases).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('removeRequest', () => {
+  it('keeps signing permission and funding when native refuses removal', async () => {
+    nitro.removeRequest.mockReturnValueOnce({error: 'Swap is active'});
+    await expect(removeRequest('active')).rejects.toThrow('Swap is active');
+    expect(releaseRemovedRequestLeases).not.toHaveBeenCalled();
+  });
+
+  it('cleans up a deleted request including partly recorded funding', async () => {
+    nitro.removeRequest.mockReturnValueOnce({});
+    const prevouts = [
+      {
+        txid: 'ab'.repeat(32),
+        vout: 1,
+        amountSat: 20,
+        pkScript: '',
+        leaseId: 'ac'.repeat(32),
+      },
+    ];
+    await removeRequest('deleted', prevouts);
+    expect(releaseRemovedRequestLeases).toHaveBeenCalledWith(
+      'deleted',
+      prevouts,
+    );
+  });
+});
+
+describe('section lifecycle', () => {
+  it('does not stop after a newer screen mounted during receipt caching', async () => {
+    let complete!: () => void;
+    let writing!: () => void;
+    const writeStarted = new Promise<void>(resolve => {
+      writing = resolve;
+    });
+    nitro.listSwaps.mockReturnValue({
+      swaps: [{id: 'race', state: 'COMPLETED'}],
+    });
+    nitro.hasActiveSwaps.mockReturnValue({has_swaps: false});
+    nitro.listRequests.mockReturnValue({requests: []});
+    (RNFS.writeFile as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise<void>(resolve => {
+          complete = resolve;
+          writing();
+        }),
+    );
+    const stopping = stopIfIdle();
+    await writeStarted;
+    const unmount = mountSection();
+    complete();
+    await expect(stopping).resolves.toBe(false);
+    expect(nitro.stop).not.toHaveBeenCalled();
+    nitro.hasActiveSwaps.mockReturnValue({has_swaps: true});
+    await unmount();
+  });
+
+  it('does not revoke open requests on behalf of an older screen', async () => {
+    (readConfig as jest.Mock).mockResolvedValue({
+      revoke_open_requests_on_exit: true,
+    });
+    nitro.revokeOpenRequests.mockReturnValue({revoked: []});
+    const leaveOld = mountSection();
+    const exiting = leaveOld();
+    const leaveNew = mountSection();
+    await expect(exiting).resolves.toBe(false);
+    expect(nitro.revokeOpenRequests).not.toHaveBeenCalled();
+    nitro.hasActiveSwaps.mockReturnValue({has_swaps: true});
+    await leaveNew();
+    expect(nitro.revokeOpenRequests).toHaveBeenCalledTimes(1);
+    (readConfig as jest.Mock).mockResolvedValue(null);
   });
 });
 
@@ -183,6 +286,22 @@ describe('the signer', () => {
       tx_hex: '02aa',
     });
   });
+  it('defers when WalletKit goes away during finalization', async () => {
+    installSigner();
+    const calls = nitro.setSignTx.mock.calls;
+    const sign = calls[calls.length - 1][0];
+    (lndUp as jest.Mock)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    (signSwapTx as jest.Mock).mockRejectedValueOnce(
+      new Error('wallet stopped'),
+    );
+    await expect(sign('70736274ff', 'LTC')).resolves.toEqual({
+      outcome: 'later',
+      tx_hex: '',
+    });
+  });
+
   it('passes a refusal on, so the module can report why', async () => {
     installSigner();
     const signCalls = nitro.setSignTx.mock.calls;

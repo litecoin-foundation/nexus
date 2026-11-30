@@ -1,7 +1,14 @@
 import {useEffect} from 'react';
-import notifee, {EventType} from '@notifee/react-native';
+import {AppState} from 'react-native';
+import notifee from '@notifee/react-native';
 
 import {navigationRef} from '../../navigation/NavigationService';
+import {
+  consumeSwapNotification,
+  handleSwapNotificationPress,
+  onSwapNotificationSaved,
+  saveSwapNotification,
+} from '../../services/basicswap/notificationPress';
 
 const openSwap = (swapId: string) => {
   (
@@ -29,47 +36,56 @@ const walletIsOpen = () => {
 
 const MbsxNotificationOpen = () => {
   useEffect(() => {
-    let pending = '';
-    let timer: ReturnType<typeof setInterval> | undefined;
-
+    let mounted = true;
+    let waitingForWallet = false;
+    const onError = (error: unknown) =>
+      console.warn('Could not open the swap notification', error);
     const flush = () => {
-      if (!pending || !walletIsOpen()) {
-        return;
-      }
-      const swapId = pending;
-      pending = '';
-      openSwap(swapId);
-      if (timer) {
-        clearInterval(timer);
-        timer = undefined;
-      }
+      consumeSwapNotification(swapId => {
+        if (!mounted || AppState.currentState !== 'active' || !walletIsOpen()) {
+          waitingForWallet = true;
+          return false;
+        }
+        waitingForWallet = false;
+        const current = navigationRef.getCurrentRoute() as
+          | {name: string; params?: {swapId?: string}}
+          | undefined;
+        if (
+          current?.name !== 'SwapDetail' ||
+          current.params?.swapId !== swapId
+        ) {
+          openSwap(swapId);
+        }
+        return true;
+      }).catch(onError);
     };
 
-    const queue = (swapId: unknown) => {
-      if (typeof swapId !== 'string' || swapId === '') {
-        return;
-      }
-      pending = swapId;
-      flush();
-      if (pending && !timer) {
-        timer = setInterval(flush, 400);
-      }
-    };
-
-    const unsubscribe = notifee.onForegroundEvent(({type, detail}) => {
-      if (type === EventType.PRESS) {
-        queue(detail.notification?.data?.swapId);
+    const unsubscribeSaved = onSwapNotificationSaved(flush);
+    const unsubscribePress = notifee.onForegroundEvent(event =>
+      handleSwapNotificationPress(event).catch(onError),
+    );
+    const unsubscribeState = navigationRef.addListener('state', () => {
+      if (waitingForWallet) {
+        flush();
       }
     });
-    notifee.getInitialNotification().then(initial => {
-      queue(initial?.notification.data?.swapId);
+    const appState = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        flush();
+      }
     });
+    notifee
+      .getInitialNotification()
+      .then(initial => saveSwapNotification(initial?.notification.data?.swapId))
+      .catch(onError);
+    flush();
 
     return () => {
-      unsubscribe();
-      if (timer) {
-        clearInterval(timer);
-      }
+      mounted = false;
+      unsubscribeSaved();
+      unsubscribePress();
+      unsubscribeState();
+      appState.remove();
     };
   }, []);
 

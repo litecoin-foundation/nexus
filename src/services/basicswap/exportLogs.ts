@@ -1,13 +1,11 @@
 import {Platform} from 'react-native';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import Share from 'react-native-share';
-import {readLog} from 'react-native-nitro-bsx';
 
 import {getNetwork} from './network';
 
 import {
   getInfo,
-  getRequestInfo,
   getSwapInfo,
   getVersion,
   isRunning,
@@ -17,7 +15,6 @@ import {
   readConfig,
 } from '.';
 import {stringifyRpc} from '../../utils/basicswap/json';
-import type {MbsxMessage} from '../../reducers/basicswap';
 
 /**
  * What the report contains, in the words the user is asked to agree to.
@@ -26,125 +23,95 @@ import type {MbsxMessage} from '../../reducers/basicswap';
  * a consent notice that understates what is being shared is worse than none.
  */
 export const EXPORT_CONTENTS = [
-  'The module version and chain heights',
-  'Your public identity keyid on the swap server, which links all your activity there',
-  'Your mbsx settings, including the servers it connects to',
-  'Every swap and request: amounts, coins, states and on-chain ids',
-  'Every pay-in deposit: its address, amounts and state, and the refund and receive addresses',
-  'The recent event log',
-  "The app's own native log, which is detailed and may name addresses",
+  'Device platform, network, swap module version, chain heights and connection status',
+  'Your public swap identity, which links your activity on the swap server',
+  'Enabled coins and configured server hostnames and ports',
+  'Request and swap IDs, coins, amounts, states and transaction IDs',
+  'Pay-in IDs, amounts, states, deposit addresses, refund addresses and receive addresses',
 ];
 
-/**
- * Never in the report. The db is left out for size and for the swap history it
- * holds rather than for keys: swapkeys is sealed under a key derived from the
- * seed, so the file alone opens nothing.
- */
-const NEVER_EXPORTED = [
-  'the seed phrase, or anything derived from it',
-  'the mbsx database, which holds encrypted key material',
-  'lnd wallet keys',
-];
-
-const NATIVE_LOG_LINES = 20000;
-
-const section = (title: string, body: string) =>
-  `\n## ${title}\n${body.trimEnd()}\n`;
-
-const kv = (rows: [string, unknown][]) =>
-  rows.map(([k, v]) => `${k}: ${String(v)}`).join('\n');
-
-/**
- * A plain text report, so it can be read in the issue it gets pasted into
- * without anyone having to run it through a formatter first.
- */
-export const buildReport = async (
-  messages: MbsxMessage[],
-  nativeLog: string,
-): Promise<string> => {
-  const parts: string[] = [
-    '# mbsx debug report',
-    `generated: ${new Date().toISOString()}`,
-    `\nThis file contains no keys and no seed. See the mbsx debug screen for`,
-    `exactly what it does contain.`,
-  ];
-
-  parts.push(
-    section(
-      'app',
-      kv([
-        ['platform', `${Platform.OS} ${String(Platform.Version)}`],
-        ['network', getNetwork()],
-        ['module', getVersion()],
-        ['running', isRunning()],
-      ]),
-    ),
-  );
-
-  const info = getInfo();
-  parts.push(
-    section(
-      'module',
-      info === null ? 'not readable - the core is not running' : stringifyRpc(info),
-    ),
-  );
-
-  // Read from disk rather than from the running core: a config that fails to
-  // load is exactly the case someone exports logs for.
-  let config: string;
+// Server URLs may include access tokens in user information, paths or queries.
+const serverHost = (value: string) => {
   try {
-    config = stringifyRpc(await readConfig());
-  } catch (e) {
-    config = `could not be read: ${(e as Error).message}`;
+    return new URL(value.includes('://') ? value : `wss://${value}`).host;
+  } catch {
+    return undefined;
   }
-  parts.push(section('config', config));
+};
 
-  const requests = listRequests();
-  parts.push(
-    section(
-      `requests (${requests?.length ?? 'unreadable'})`,
-      requests === null
-        ? 'not readable'
-        : requests
-            .map(r => stringifyRpc(getRequestInfo(r.id) ?? r))
-            .join('\n\n'),
-    ),
-  );
-
-  const swaps = listSwaps();
-  parts.push(
-    section(
-      `swaps (${swaps?.length ?? 'unreadable'})`,
-      swaps === null
-        ? 'not readable'
-        : swaps.map(s => stringifyRpc(getSwapInfo(s.id) ?? s)).join('\n\n'),
-    ),
-  );
-
-  const deposits = listDeposits();
-  parts.push(
-    section(
-      `deposits (${deposits?.length ?? 'unreadable'})`,
-      deposits === null
-        ? 'not readable'
-        : deposits.map(d => stringifyRpc(d)).join('\n\n'),
-    ),
-  );
-
-  parts.push(
-    section(
-      `events (${messages.length})`,
-      messages.length === 0 ? 'none' : messages.map(m => m.data).join('\n'),
-    ),
-  );
-
-  parts.push(section('not included', NEVER_EXPORTED.map(s => `- ${s}`).join('\n')));
-
-  // Last, because it is by far the longest: everything above stays readable
-  // without scrolling past it.
-  parts.push(section('native log', nativeLog));
-
-  return parts.join('\n');
+// Keep the export independent of arbitrary native log text, Redux action
+// payloads, and any private fields added to future native RPC responses.
+export const buildReport = async (): Promise<string> => {
+  const info = getInfo();
+  const config = await readConfig().catch(() => null);
+  const report = {
+    generated: new Date().toISOString(),
+    platform: Platform.OS,
+    osVersion: String(Platform.Version),
+    network: getNetwork(),
+    version: getVersion(),
+    running: isRunning(),
+    module: info && {
+      connected: info.connected,
+      databaseVersion: info.db_version,
+      identity: info.identity_keyid,
+      heights: Object.fromEntries(
+        Object.entries(info.coins).map(([coin, row]) => [
+          coin,
+          row.chain_height,
+        ]),
+      ),
+    },
+    settings: config && {
+      bridge: serverHost(config.bridge_host),
+      coins: Object.entries(config.coins).map(([coin, row]) => ({
+        coin,
+        enabled: row.enabled === true,
+        servers: [...row.electrumx, ...(row.monerod ?? [])].map(server =>
+          serverHost(server.url),
+        ),
+      })),
+    },
+    requests:
+      listRequests()?.map(request => ({
+        id: request.id,
+        state: request.state,
+        coin_from: request.coin_from,
+        coin_to: request.coin_to,
+        amount_from: request.amount_from,
+        min_amount_to: request.min_amount_to,
+      })) ?? null,
+    swaps:
+      listSwaps()?.map(swap => ({
+        id: swap.id,
+        request_id: swap.request_id,
+        state: swap.state,
+        coin_from: swap.coin_from,
+        coin_to: swap.coin_to,
+        amount_from: swap.amount_from,
+        amount_to: swap.amount_to,
+        transactions: getSwapInfo(swap.id)?.txns?.map(tx => ({
+          type: tx.type,
+          txid: tx.txid,
+          state: tx.state,
+          confirmations: tx.confirms,
+        })),
+      })) ?? null,
+    deposits:
+      listDeposits()?.map(deposit => ({
+        id: deposit.deposit_id,
+        coin: deposit.coin,
+        address: deposit.address,
+        state: deposit.state,
+        amount_due: deposit.amount_due,
+        received: deposit.received,
+        refund_address: deposit.refund_address,
+        address_to: deposit.address_to,
+      })) ?? null,
+  };
+  return Object.entries(report)
+    .map(([section, value]) => `${section}: ${stringifyRpc(value)}`)
+    .join('\n');
 };
 
 /**
@@ -154,11 +121,11 @@ export const buildReport = async (
  * it. That is the whole privacy model for now - a report that sends itself would
  * be one the user never got to read first.
  */
-export const exportLogs = async (messages: MbsxMessage[]): Promise<void> => {
+export const exportLogs = async (): Promise<void> => {
   const path = `${RNFS.CachesDirectoryPath}/mbsx-debug-${Date.now()}.txt`;
-  const report = await buildReport(messages, await readLog(NATIVE_LOG_LINES));
-  await RNFS.writeFile(path, report, 'utf8');
+  const report = await buildReport();
   try {
+    await RNFS.writeFile(path, report, 'utf8');
     await Share.open({
       url: `file://${path}`,
       type: 'text/plain',
@@ -166,6 +133,6 @@ export const exportLogs = async (messages: MbsxMessage[]): Promise<void> => {
       failOnCancel: false,
     });
   } finally {
-    RNFS.unlink(path).catch(() => {});
+    await RNFS.unlink(path).catch(() => {});
   }
 };

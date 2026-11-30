@@ -8,6 +8,7 @@ import React, {
 import {
   Alert,
   Image,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -34,9 +35,11 @@ import {
   shortId,
 } from '../../utils/basicswap/format';
 import {colors, getMbsxStyles} from '../../theme/basicswap';
-import {independentReference, refreshRates} from '../../services/basicswap/rates';
+import {independentReference, refreshRates, type CoinRate} from '../../services/basicswap/rates';
+import {useSwapAuthorization} from '../../components/BasicSwap/useSwapAuthorization';
+import {stringifyRpc} from '../../utils/basicswap/json';
 import {getNetwork} from '../../services/basicswap/network';
-import {coinString, offerWarning} from '../../components/BasicSwap/useSwapAmounts';
+import {coinString, offerSendFee, offerWarning} from '../../components/BasicSwap/useSwapAmounts';
 import CoinPair from '../../components/BasicSwap/CoinPair';
 import {TimeLine} from '../../components/BasicSwap/Clock';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
@@ -49,7 +52,7 @@ import {
   useShowRawStates,
   useShowUtcTimes,
 } from '../../utils/basicswap/stateText';
-import {swapSides} from '../../utils/basicswap/walletText';
+import {IOS_SWAP_MONITORING_NOTICE, swapSides} from '../../utils/basicswap/walletText';
 import {
   acceptOffer,
   acceptedSwap,
@@ -78,19 +81,11 @@ const explainReliability = () =>
       'this exact address. 50 means it has not seen them before.',
   );
 
-// Paid on top of amount_send, in coin_send; a provider-paid fee costs this wallet nothing
-const appFee = (offer: SwapOffer): string | null =>
-  Number(offer.fees_bps ?? 0) > 0 &&
-  Number(offer.fees_total ?? 0) > 0 &&
-  offer.fees_coin === offer.coin_send
-    ? offer.fees_total!
-    : null;
-
 const received = (offer: SwapOffer): string =>
   offer.amount_receive_after_fees ?? offer.amount_receive;
 
 const rate = (offer: SwapOffer) => {
-  const send = Number(offer.amount_send) + Number(appFee(offer) ?? 0);
+  const send = Number(offer.amount_send) + Number(offerSendFee(offer));
   const receive = Number(received(offer));
   if (!send || !receive) {
     return 0;
@@ -101,7 +96,23 @@ const rate = (offer: SwapOffer) => {
 const live = (offer: SwapOffer) =>
   offer.state === 'RECEIVED' && Date.parse(`${offer.expire_at}Z`) > Date.now();
 
-const RequestDetail: React.FC<Props> = ({route, navigation}) => {
+const rateWarningFor = (offer: SwapOffer, rates: Record<string, CoinRate>) =>
+  offerWarning(
+    offer,
+    independentReference(
+      rates,
+      offer.coin_send,
+      offer.coin_receive,
+      Date.now() / 1000,
+    ),
+    getNetwork() !== 'regtest',
+  );
+
+const RequestDetail: React.FC<Props> = props => (
+  <RequestContent key={props.route.params.requestId} {...props} />
+);
+
+const RequestContent: React.FC<Props> = ({route, navigation}) => {
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = getMbsxStyles(SCREEN_HEIGHT);
   const bottom = useBottomInset();
@@ -126,12 +137,15 @@ const RequestDetail: React.FC<Props> = ({route, navigation}) => {
   const [swapFeesOpen, setSwapFeesOpen] = useState<string | null>(null);
   const [payInId, setPayInId] = useState<string | null>(null);
   const rates = useAppSelector(state => state.mbsx.rates ?? {});
-
-  useEffect(() => {
-    setPendingOffer(null);
-    setAcceptError('');
-    setPayInId(null);
-  }, [requestId]);
+  const shownOffer = request?.offers?.find(o => o.id === pendingOffer?.id);
+  const {authorize, prompt} = useSwapAuthorization(
+    stringifyRpc([
+      requestId,
+      request?.state,
+      shownOffer,
+      shownOffer && rateWarningFor(shownOffer, rates),
+    ]),
+  );
 
   const fetchRequest = useCallback(() => {
     const rv = getRequestInfo(requestId);
@@ -218,20 +232,30 @@ const RequestDetail: React.FC<Props> = ({route, navigation}) => {
     setPendingOffer(offer);
   };
 
-  const confirmAccept = async () => {
-    const offer = pendingOffer;
-    if (!offer) {
+  const confirmAccept = async (
+    offer: SwapOffer,
+    rateWarning: string | null,
+  ) => {
+    if (!(await authorize())) {
       return;
     }
     triggerLightFeedback();
-    // A read that fails leaves the call to the module, which checks the offer too
     const current = getRequestInfo(requestId);
-    if (current && !current.error) {
-      setRequest(current);
-      const fresh = current.offers?.find(o => o.id === offer.id);
-      if (current.state !== 'OFFER_RECEIVED' || !fresh || !live(fresh)) {
-        return;
-      }
+    if (!current || current.error || current.id !== requestId) {
+      setAcceptError('Could not verify this offer. Try again.');
+      return;
+    }
+    setRequest(current);
+    const fresh = current.offers?.find(o => o.id === offer.id);
+    if (current.state !== 'OFFER_RECEIVED' || !fresh || !live(fresh)) {
+      return;
+    }
+    if (
+      stringifyRpc(fresh) !== stringifyRpc(offer) ||
+      rateWarningFor(fresh, rates) !== rateWarning
+    ) {
+      setPendingOffer(null);
+      return;
     }
     setAccepting(true);
     setAcceptError('');
@@ -416,16 +440,7 @@ const RequestDetail: React.FC<Props> = ({route, navigation}) => {
 
         <Text style={swapCards.section}>Offers</Text>
         {offers.map(offer => {
-          const rateWarning = offerWarning(
-            offer,
-            independentReference(
-              rates,
-              offer.coin_send,
-              offer.coin_receive,
-              Date.now() / 1000,
-            ),
-            getNetwork() !== 'regtest',
-          );
+          const rateWarning = rateWarningFor(offer, rates);
           const shortfall = offer.below_minimum
             ? `You would receive ${offer.shortfall} ${offer.coin_receive} less than your minimum.`
             : null;
@@ -592,6 +607,11 @@ const RequestDetail: React.FC<Props> = ({route, navigation}) => {
               {status ? <Text style={styles.rowMessage}>{status}</Text> : null}
               {confirming ? (
                 <View testID="mbsx-accept-confirm">
+                  {Platform.OS === 'ios' ? (
+                    <Text style={swapCards.note}>
+                      {IOS_SWAP_MONITORING_NOTICE}
+                    </Text>
+                  ) : null}
                   <Text
                     style={[
                       swapCards.note,
@@ -600,13 +620,13 @@ const RequestDetail: React.FC<Props> = ({route, navigation}) => {
                     ]}>
                     {`Send ${offer.amount_send} ${offer.coin_send} for ${received(offer)} ${offer.coin_receive}. The swap starts on its own once the offer is set up.`}
                   </Text>
-                  {appFee(offer) ? (
+                  {offerSendFee(offer) ? (
                     <Text
                       testID="mbsx-accept-total"
                       style={[swapCards.note, look.confirmNote]}>
                       {`Total sent incl. fees: ${addAmounts(
                         offer.amount_send,
-                        appFee(offer)!,
+                        offerSendFee(offer)!,
                       )} ${offer.coin_send}, plus the network fee.`}
                     </Text>
                   ) : null}
@@ -639,7 +659,7 @@ const RequestDetail: React.FC<Props> = ({route, navigation}) => {
                           look.confirmAction,
                           held ? styles.buttonDisabled : null,
                         ]}
-                        onPress={() => void confirmAccept()}
+                        onPress={() => void confirmAccept(offer, rateWarning)}
                         disabled={accepting || held}>
                         <Text style={styles.buttonText}>
                           {accepting ? 'Accepting…' : 'Accept'}
@@ -796,6 +816,7 @@ const RequestDetail: React.FC<Props> = ({route, navigation}) => {
           }}
         />
       </ScrollView>
+      {prompt}
     </View>
   );
 };

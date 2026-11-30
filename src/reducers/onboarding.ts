@@ -12,13 +12,9 @@ import {fileExists} from '../utils/file';
 import {showError} from './errors';
 import {setDeviceNotificationToken} from './settings';
 import {generateMnemonic} from '../utils/aezeed';
-import {setItem} from '../utils/keychain';
 import {sleep} from '../utils/poll';
 import {fetchResolve} from '../utils/tor';
-import {
-  clearMbsxDataUnlessFor,
-  noteSeedRecovered,
-} from '../services/basicswap';
+import {saveWalletSeed} from '../services/basicswap';
 
 // types
 interface IOnboardingState {
@@ -179,19 +175,14 @@ export const setSeed = (): AppThunk => async (dispatch, getState) => {
   if (beingRecovered) {
     return;
   }
-  await clearMbsxDataUnlessFor(generatedSeed);
-  // save seed to both keychain and redux store
-  await setItem('SEEDPHRASE', generatedSeed.join(','));
+  await saveWalletSeed(generatedSeed);
   dispatch(setSeedAction(generatedSeed));
 };
 
 export const setSeedRecovery =
   (seedPhrase: string[]): AppThunk =>
   async dispatch => {
-    await clearMbsxDataUnlessFor(seedPhrase);
-    await noteSeedRecovered(seedPhrase);
-    // save seed to keychain
-    await setItem('SEEDPHRASE', seedPhrase.join(','));
+    await saveWalletSeed(seedPhrase, true);
     dispatch(setSeedRecoveryAction(seedPhrase));
     dispatch(setSeedVerified(true));
   };

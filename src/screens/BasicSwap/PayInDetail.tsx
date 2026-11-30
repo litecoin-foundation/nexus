@@ -59,6 +59,8 @@ import {
   validateAddress,
 } from '../../services/basicswap';
 import {withDeadline} from '../../services/basicswap/deadline';
+import {useSwapAuthorization} from '../../components/BasicSwap/useSwapAuthorization';
+import {stringifyRpc} from '../../utils/basicswap/json';
 import type {MbsxDrawerParamList} from '../../navigation/types';
 import type {Deposit} from '../../services/basicswap/types';
 
@@ -87,6 +89,20 @@ const CANCELLABLE = new Set([
   'RECOVERED',
 ]);
 const HOST_COIN = 'LTC';
+
+const paymentTerms = (deposit: Deposit | null) =>
+  deposit && [
+    deposit.deposit_id,
+    deposit.state,
+    deposit.received,
+    deposit.unconfirmed,
+    deposit.refund_address,
+    deposit.refund_address_open,
+    deposit.coin_to,
+    deposit.address_to,
+    deposit.min_amount_to,
+    deposit.cancelled,
+  ];
 
 type Prices = {from: number; to: number};
 
@@ -153,6 +169,16 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
   const [swapUnderway, setSwapUnderway] = useState(false);
   // Stays mounted, so the last pay-in shown is still loaded when another opens
   const deposit = loaded?.deposit_id === depositId ? loaded : null;
+  const {authorize, prompt} = useSwapAuthorization(
+    stringifyRpc([
+      paymentTerms(deposit),
+      floor,
+      refundInput,
+      pickedCoinTo,
+      addressToInput,
+      ltcAccount,
+    ]),
+  );
   const openedSwapId = useRef<string | null>(null);
   const offerSeen = useRef<boolean | null>(null);
 
@@ -281,7 +307,32 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
     return <View style={styles.container} />;
   }
 
+  const authorizePayment = async () => {
+    if (!(await authorize())) {
+      return false;
+    }
+    const current = listDeposits()?.find(
+      entry => entry.deposit_id === depositId,
+    );
+    if (
+      !current ||
+      stringifyRpc(paymentTerms(current)) !==
+        stringifyRpc(paymentTerms(deposit))
+    ) {
+      setError('The payment changed. Review it and try again.');
+      fetchDeposit();
+      return false;
+    }
+    return true;
+  };
+
   const expired = Number(deposit.expire_at) * 1000 <= Date.now();
+  const canCancel =
+    CANCELLABLE.has(deposit.state) &&
+    !expired &&
+    !deposit.cancelled &&
+    !needsRefund &&
+    !acceptSent;
   // The module sweeps an expired deposit back unless its swap has started
   const ended =
     (PAYABLE.has(deposit.state) && Number(deposit.remaining) > 0) ||
@@ -320,6 +371,12 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
     setError('');
     try {
       let address = addressToInput.trim();
+      if (coinTo !== HOST_COIN && !validateAddress(coinTo, address)) {
+        throw new Error(`The receive address is not a valid ${coinTo} address`);
+      }
+      if (!(await authorizePayment())) {
+        return;
+      }
       if (coinTo === HOST_COIN) {
         const receive = await withDeadline(
           newAddress({
@@ -332,8 +389,6 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
           throw new Error('Could not get a receive address');
         }
         address = receive.address;
-      } else if (!validateAddress(coinTo, address)) {
-        throw new Error(`The receive address is not a valid ${coinTo} address`);
       }
       requestDepositAgain(deposit, floor, {
         coin_to: coinTo,
@@ -563,17 +618,20 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
                   refundInput.trim() === '' ? styles.buttonDisabled : null,
                 ]}
                 disabled={refundInput.trim() === ''}
-                onPress={() =>
-                  act(() => {
-                    const address = refundInput.trim();
-                    if (!validateAddress(deposit.coin, address)) {
-                      throw new Error(
-                        `The refund address is not a valid ${deposit.coin} address`,
-                      );
-                    }
-                    setDepositRefundAddress(deposit.deposit_id, address);
-                  })
-                }>
+                onPress={async () => {
+                  const address = refundInput.trim();
+                  if (!validateAddress(deposit.coin, address)) {
+                    setError(
+                      `The refund address is not a valid ${deposit.coin} address`,
+                    );
+                    return;
+                  }
+                  if (await authorizePayment()) {
+                    act(() =>
+                      setDepositRefundAddress(deposit.deposit_id, address),
+                    );
+                  }
+                }}>
                 <Text style={styles.buttonText}>Set Refund Address</Text>
               </TouchableOpacity>
             </View>
@@ -684,11 +742,21 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
             {error}
           </Text>
         ) : null}
-        {confirmingCancel ? (
+        {canCancel && confirmingCancel ? (
           <View testID="mbsx-payin-cancel-confirm" style={swapCards.card}>
-            <Text style={swapCards.historyTitle}>Return the Payment?</Text>
+            <Text style={swapCards.historyTitle}>Cancel this pay-in?</Text>
+            {Number(deposit.received) > 0 ? (
+              <Text style={swapCards.note}>
+                {`${deposit.received} ${deposit.coin} confirmed`}
+              </Text>
+            ) : null}
+            {Number(deposit.unconfirmed) > 0 ? (
+              <Text style={swapCards.note}>
+                {`${deposit.unconfirmed} ${deposit.coin} unconfirmed`}
+              </Text>
+            ) : null}
             <Text style={swapCards.note}>
-              {`${deposit.received} ${deposit.coin} goes back to your refund address.`}
+              {`Any payment already sent to this pay-in will be returned to ${deposit.refund_address || 'your refund address'} once it confirms.`}
             </Text>
             <View style={look.confirmActions}>
               <TouchableOpacity
@@ -700,30 +768,23 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
               <TouchableOpacity
                 testID="mbsx-payin-cancel-confirm-button"
                 style={[styles.button, look.confirmAction]}
-                onPress={() => {
+                onPress={async () => {
+                  if (!(await authorizePayment())) {
+                    return;
+                  }
                   setConfirmingCancel(false);
                   act(() => cancelDeposit(deposit.deposit_id));
                 }}>
-                <Text style={styles.buttonText}>Return Payment</Text>
+                <Text style={styles.buttonText}>Cancel Pay-in</Text>
               </TouchableOpacity>
             </View>
           </View>
         ) : null}
-        {CANCELLABLE.has(deposit.state) &&
-        !expired &&
-        !confirmingCancel &&
-        !needsRefund &&
-        !acceptSent ? (
+        {canCancel && !confirmingCancel ? (
           <TouchableOpacity
             testID="mbsx-payin-cancel"
             style={styles.buttonSecondary}
-            onPress={() => {
-              if (Number(deposit.received) > 0) {
-                setConfirmingCancel(true);
-                return;
-              }
-              act(() => cancelDeposit(deposit.deposit_id));
-            }}>
+            onPress={() => setConfirmingCancel(true)}>
             <Text style={styles.buttonSecondaryText}>
               {deposit.state === 'WAITING'
                 ? 'Cancel'
@@ -748,6 +809,9 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
                   : undefined
             }
             onConfirm={async () => {
+              if (!(await authorizePayment())) {
+                return '';
+              }
               const swept = rescueDeposit(deposit.deposit_id);
               fetchDeposit();
               return `Swept ${swept} coin${swept === 1 ? '' : 's'}`;
@@ -755,6 +819,7 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
           />
         ) : null}
       </ScrollView>
+      {prompt}
     </View>
   );
 };

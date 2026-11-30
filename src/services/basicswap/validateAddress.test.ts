@@ -6,7 +6,9 @@ jest.mock('react-native-nitro-bsx', () => ({
   __esModule: true,
   default: {isRunning: jest.fn(() => true), validateAddress: jest.fn()},
 }));
-jest.mock('@dr.pogodin/react-native-fs', () => ({}));
+jest.mock('@dr.pogodin/react-native-fs', () => ({
+  exists: jest.fn(async () => false),
+}));
 jest.mock('react-native-nitro-lndltc', () => ({}));
 jest.mock('../../store', () => ({
   pStore: {},
@@ -16,7 +18,9 @@ jest.mock('../../store', () => ({
   },
 }));
 jest.mock('../../utils/tor', () => ({}));
-jest.mock('./mainKey', () => ({}));
+jest.mock('./mainKey', () => ({
+  storedSeedKeyId: jest.fn(async () => 'a'.repeat(40)),
+}));
 jest.mock('./notify', () => ({}));
 jest.mock('./wake', () => ({}));
 
