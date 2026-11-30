@@ -15,6 +15,10 @@ import {generateMnemonic} from '../utils/aezeed';
 import {setItem} from '../utils/keychain';
 import {sleep} from '../utils/poll';
 import {fetchResolve} from '../utils/tor';
+import {
+  clearMbsxDataUnlessFor,
+  noteSeedRecovered,
+} from '../services/basicswap';
 
 // types
 interface IOnboardingState {
@@ -175,6 +179,7 @@ export const setSeed = (): AppThunk => async (dispatch, getState) => {
   if (beingRecovered) {
     return;
   }
+  await clearMbsxDataUnlessFor(generatedSeed);
   // save seed to both keychain and redux store
   await setItem('SEEDPHRASE', generatedSeed.join(','));
   dispatch(setSeedAction(generatedSeed));
@@ -183,6 +188,8 @@ export const setSeed = (): AppThunk => async (dispatch, getState) => {
 export const setSeedRecovery =
   (seedPhrase: string[]): AppThunk =>
   async dispatch => {
+    await clearMbsxDataUnlessFor(seedPhrase);
+    await noteSeedRecovered(seedPhrase);
     // save seed to keychain
     await setItem('SEEDPHRASE', seedPhrase.join(','));
     dispatch(setSeedRecoveryAction(seedPhrase));
