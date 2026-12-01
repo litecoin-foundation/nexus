@@ -16,7 +16,7 @@ import {
   View,
 } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
-import {DrawerScreenProps} from '@react-navigation/drawer';
+import {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import {useAppSelector} from '../../store/hooks';
@@ -43,7 +43,6 @@ import {coinString, offerSendFee, offerWarning} from '../../components/BasicSwap
 import CoinPair from '../../components/BasicSwap/CoinPair';
 import {TimeLine} from '../../components/BasicSwap/Clock';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
-import MbsxBackButton from '../../components/BasicSwap/MbsxBackButton';
 import CopyButton from '../../components/BasicSwap/CopyButton';
 import {COIN_ICONS, swapCards} from '../../theme/basicswap/swapCards';
 import {
@@ -65,14 +64,14 @@ import {
   isGone,
 } from '../../services/basicswap';
 import RemoveButton from '../../components/BasicSwap/RemoveButton';
-import type {MbsxDrawerParamList} from '../../navigation/types';
+import type {BasicSwapStackParamList} from '../../navigation/types';
 import type {
   SwapDetails,
   SwapOffer,
   SwapRequestDetails,
 } from '../../services/basicswap/types';
 
-type Props = DrawerScreenProps<MbsxDrawerParamList, 'RequestDetail'>;
+type Props = StackScreenProps<BasicSwapStackParamList, 'RequestDetail'>;
 
 const explainReliability = () =>
   Alert.alert(
@@ -119,12 +118,6 @@ const RequestContent: React.FC<Props> = ({route, navigation}) => {
   const showRaw = useShowRawStates();
   const utc = useShowUtcTimes();
 
-  useEffect(() => {
-    navigation.setOptions({
-      headerLeft: () => <MbsxBackButton onPress={() => navigation.goBack()} />,
-      headerTitleContainerStyle: {left: 7},
-    });
-  }, [navigation]);
 
   const {requestId} = route.params;
   const [request, setRequest] = useState<SwapRequestDetails | null>(null);
@@ -154,7 +147,7 @@ const RequestContent: React.FC<Props> = ({route, navigation}) => {
     }
     if (rv.error) {
       if (isGone(rv)) {
-        navigation.navigate('RequestList');
+        navigation.popTo('RequestList');
       }
       return;
     }
@@ -811,7 +804,7 @@ const RequestContent: React.FC<Props> = ({route, navigation}) => {
           disabled={underway !== undefined}
           onConfirm={async () => {
             await removeRequest(requestId);
-            navigation.navigate('RequestList');
+            navigation.popTo('RequestList');
             return 'Removed';
           }}
         />
@@ -918,11 +911,6 @@ const look = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,
-  },
-  toolIcon: {
-    width: 18,
-    height: 18,
-    tintColor: '#484859',
   },
   barTrack: {
     marginTop: 6,

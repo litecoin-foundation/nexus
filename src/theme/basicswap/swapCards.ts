@@ -25,7 +25,7 @@ export const coinPlate = (ticker?: string) => {
   return COIN_COLORS[ticker] ?? '#C5C5CE';
 };
 
-export const COIN_COLORS: Record<string, string> = {
+const COIN_COLORS: Record<string, string> = {
   LTC: '#345D9D',
   BTC: '#F7931A',
   PART: '#43B35D',
@@ -44,7 +44,8 @@ export const swapCards = StyleSheet.create({
   },
   card: {
     backgroundColor: '#fff',
-    borderRadius: 16,
+    borderRadius: 22,
+    borderCurve: 'continuous',
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginBottom: 8,
@@ -57,7 +58,7 @@ export const swapCards = StyleSheet.create({
   amount: {
     flex: 1,
     fontSize: 36,
-    color: '#484859',
+    color: '#2E2E2E',
     paddingVertical: 4,
   },
   historyState: {
@@ -74,7 +75,7 @@ export const swapCards = StyleSheet.create({
   historyTitle: {
     fontFamily: 'Satoshi Variable',
     fontWeight: '700',
-    color: '#484859',
+    color: '#2E2E2E',
     fontSize: 15,
   },
   historySub: {
@@ -108,7 +109,7 @@ export const swapCards = StyleSheet.create({
   pairText: {
     fontFamily: 'Satoshi Variable',
     fontWeight: '700',
-    color: '#484859',
+    color: '#2E2E2E',
     fontSize: 16,
   },
   coinLogo: {
@@ -131,14 +132,14 @@ export const swapCards = StyleSheet.create({
   coinPillText: {
     fontFamily: 'Satoshi Variable',
     fontWeight: '700',
-    color: '#484859',
+    color: '#2E2E2E',
     fontSize: 14,
   },
   status: {
     marginTop: 8,
     fontFamily: 'Satoshi Variable',
     fontWeight: '700',
-    color: '#484859',
+    color: '#2E2E2E',
     fontSize: 14,
   },
   meta: {
@@ -153,7 +154,7 @@ export const swapCards = StyleSheet.create({
     borderTopColor: '#E8E8E8',
     paddingTop: 12,
     fontFamily: 'Satoshi Variable',
-    color: '#484859',
+    color: '#2E2E2E',
     fontSize: 14,
   },
   note: {

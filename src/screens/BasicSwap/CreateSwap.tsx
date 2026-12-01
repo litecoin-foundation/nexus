@@ -10,7 +10,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -19,10 +18,14 @@ import {
 import {useKeyboardHeight} from '../../components/BasicSwap/useKeyboardHeight';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {AddressType, newAddress} from 'react-native-nitro-lndltc';
-import {DrawerScreenProps} from '@react-navigation/drawer';
+import {StackScreenProps} from '@react-navigation/stack';
 import {useFocusEffect} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
+import Glass from '../../components/Wrappers/Glass';
+import GlassSwitch from '../../components/Buttons/GlassSwitch';
+import BlueButtonV2 from '../../components/ButtonsV2/BlueButtonV2';
+import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
 import {ScreenSizeContext} from '../../context/screenSize';
 import {triggerLightFeedback} from '../../utils/haptic';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
@@ -63,9 +66,9 @@ import {
 import {withDeadline} from '../../services/basicswap/deadline';
 import {notifySwapProblem} from '../../services/basicswap/notify';
 import {independentReference} from '../../services/basicswap/rates';
-import {getMbsxStyles} from '../../theme/basicswap';
+import {colors, getMbsxStyles} from '../../theme/basicswap';
 import {IOS_SWAP_MONITORING_NOTICE} from '../../utils/basicswap/walletText';
-import type {MbsxDrawerParamList} from '../../navigation/types';
+import type {BasicSwapStackParamList} from '../../navigation/types';
 import type {MbsxCoinPrices, MbsxInfo} from '../../services/basicswap/types';
 import {
   RATE_TOLERANCE,
@@ -90,7 +93,7 @@ import {
   typedAmount,
 } from '../../utils/basicswap/format';
 
-type Props = DrawerScreenProps<MbsxDrawerParamList, 'CreateSwap'>;
+type Props = StackScreenProps<BasicSwapStackParamList, 'CreateSwap'>;
 
 // The coin lnd holds: a swap sends it from there, a pay-in receives it there.
 const HOST_COIN = 'LTC';
@@ -960,7 +963,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
             onPress={() => {
               scanFor.current = scanTarget;
               navigation.getParent()?.navigate('Scan', {
-                returnRoute: 'MbsxStack',
+                returnRoute: 'NexusSwap',
                 returnScreen: 'CreateSwap',
               });
             }}>
@@ -1055,7 +1058,10 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
           styles.scroll,
           keyboardHeight > 0 ? {paddingBottom: 24} : null,
         ]}
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() => {
+          if (confirming) scrollRef.current?.scrollToEnd({animated: true});
+        }}>
         <Text style={look.section}>Send</Text>
         <View
           style={look.card}
@@ -1128,11 +1134,17 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
 
         <View style={look.flipWrap}>
           <View style={look.flipLine} />
-          <TouchableOpacity testID="mbsx-flip" style={look.flip} onPress={flip}>
-            <Image
-              source={require('../../assets/icons/switch-arrow.png')}
-              style={look.flipIcon}
-            />
+          <TouchableOpacity
+            testID="mbsx-flip"
+            accessibilityRole="button"
+            accessibilityLabel="Reverse swap direction"
+            onPress={flip}>
+            <Glass radius={21} intensity={22} scheme="light" style={look.flip}>
+              <Image
+                source={require('../../assets/icons/switch-arrow.png')}
+                style={look.flipIcon}
+              />
+            </Glass>
           </TouchableOpacity>
         </View>
 
@@ -1259,12 +1271,12 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
           <View style={look.card}>
             <View style={look.settingRow}>
               <Text style={look.settingLabel}>Fix Rate</Text>
-              <Switch
+              <GlassSwitch
                 testID="mbsx-fix-rate"
-                value={fixedRate}
-                onValueChange={setFixedRate}
-                trackColor={{false: '#E5E5EA', true: '#2C72FF'}}
-                thumbColor="#fff"
+                accessibilityLabel="Fixed exchange rate"
+                initialValue={fixedRate}
+                onPress={setFixedRate}
+                scheme="light"
               />
             </View>
             {fixedRate ? (
@@ -1323,15 +1335,6 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
               style={styles.link}>{`Request sent: ${shortId(requestId)}`}</Text>
           </TouchableOpacity>
         ) : null}
-      </ScrollView>
-      <View
-        style={[
-          look.footer,
-          {
-            paddingBottom:
-              keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 12),
-          },
-        ]}>
         {confirming ? (
           <View testID="mbsx-confirm" style={look.confirmCard}>
             <Text style={look.confirmTitle}>Confirm Request</Text>
@@ -1388,64 +1391,52 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
             ) : null}
           </View>
         ) : null}
+      </ScrollView>
+      <View
+        style={[
+          look.footer,
+          {
+            paddingBottom:
+              keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 12),
+          },
+        ]}>
         {confirming ? (
           <View style={look.confirmActions}>
-            <TouchableOpacity
-              testID="mbsx-confirm-cancel"
-              style={[styles.buttonSecondary, look.confirmAction]}
-              onPress={() => setConfirming(false)}
-              disabled={busy}>
-              <Text style={styles.buttonSecondaryText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              testID="mbsx-submit"
-              style={[
-                styles.button,
-                look.submit,
-                look.confirmAction,
-                busy || blockNote !== '' || (noOffers && !noOffersAcknowledged)
-                  ? styles.buttonDisabled
-                  : null,
-              ]}
-              onPress={() => void submit()}
-              disabled={
-                busy || blockNote !== '' || (noOffers && !noOffersAcknowledged)
-              }>
-              <Text style={styles.buttonText}>
-                {busy ? 'Requesting…' : 'Get Offers'}
-              </Text>
-            </TouchableOpacity>
+            <View style={look.confirmAction}>
+              <WhiteButtonV2
+                testID="mbsx-confirm-cancel"
+                textValue="Cancel"
+                onPress={() => setConfirming(false)}
+                disabled={busy}
+              />
+            </View>
+            <View style={look.confirmAction}>
+              <BlueButtonV2
+                testID="mbsx-submit"
+                textValue="Get Offers"
+                loading={busy}
+                onPress={() => void submit()}
+                disabled={
+                  blockNote !== '' || (noOffers && !noOffersAcknowledged)
+                }
+              />
+            </View>
           </View>
         ) : (
-          <TouchableOpacity
+          <BlueButtonV2
             testID="mbsx-submit"
-            style={[
-              styles.button,
-              look.submit,
-              busy ||
-              !connected ||
-              !coinChosen ||
-              addressInvalid ||
-              buyAddressInvalid ||
-              blockNote !== '' ||
-              (offReference && !rateAcknowledged)
-                ? styles.buttonDisabled
-                : null,
-            ]}
+            textValue="Get Offers"
+            loading={busy}
             onPress={confirmSwap}
             disabled={
-              busy ||
               !connected ||
               !coinChosen ||
               addressInvalid ||
               buyAddressInvalid ||
               blockNote !== '' ||
               (offReference && !rateAcknowledged)
-            }>
-            <Text style={styles.buttonText}>
-              {busy ? 'Requesting…' : 'Get Offers'}
-            </Text>
-          </TouchableOpacity>
+            }
+          />
         )}
       </View>
       {prompt}
@@ -1464,7 +1455,8 @@ const look = StyleSheet.create({
   },
   card: {
     backgroundColor: '#fff',
-    borderRadius: 16,
+    borderRadius: 22,
+    borderCurve: 'continuous',
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginBottom: 8,
@@ -1478,12 +1470,9 @@ const look = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     fontSize: 36,
-    color: '#484859',
+    color: colors.text,
     paddingVertical: 4,
     textAlignVertical: 'center',
-  },
-  coinRow: {
-    flexDirection: 'row',
   },
   coinPill: {
     flexDirection: 'row',
@@ -1493,7 +1482,8 @@ const look = StyleSheet.create({
   coinCircle: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: 22,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -1506,7 +1496,7 @@ const look = StyleSheet.create({
   coinPillText: {
     fontFamily: 'Satoshi Variable',
     fontWeight: '700',
-    color: '#484859',
+    color: colors.text,
     fontSize: 14,
   },
   chevron: {
@@ -1566,7 +1556,7 @@ const look = StyleSheet.create({
     borderTopColor: '#E8E8E8',
     paddingTop: 12,
     fontFamily: 'Satoshi Variable',
-    color: '#484859',
+    color: colors.text,
     fontSize: 14,
   },
   flipWrap: {
@@ -1587,12 +1577,8 @@ const look = StyleSheet.create({
   flip: {
     width: 42,
     height: 42,
-    borderRadius: 21,
-    backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#E4E8EE',
   },
   flipIcon: {
     width: 18,
@@ -1618,7 +1604,7 @@ const look = StyleSheet.create({
     paddingVertical: 10,
     fontFamily: 'Satoshi Variable',
     fontWeight: '700',
-    color: '#484859',
+    color: colors.text,
     fontSize: 14,
   },
   iconBtn: {
@@ -1688,7 +1674,8 @@ const look = StyleSheet.create({
   },
   quote: {
     backgroundColor: '#fff',
-    borderRadius: 16,
+    borderRadius: 22,
+    borderCurve: 'continuous',
     paddingHorizontal: 16,
     marginTop: 8,
     marginBottom: 8,
@@ -1714,7 +1701,7 @@ const look = StyleSheet.create({
   quoteValue: {
     fontFamily: 'Satoshi Variable',
     fontWeight: '700',
-    color: '#484859',
+    color: colors.text,
     fontSize: 14,
     textAlign: 'right',
   },
@@ -1752,7 +1739,7 @@ const look = StyleSheet.create({
   settingLabel: {
     fontFamily: 'Satoshi Variable',
     fontWeight: '700',
-    color: '#484859',
+    color: colors.text,
     fontSize: 14,
   },
   settingValue: {
@@ -1767,11 +1754,12 @@ const look = StyleSheet.create({
   footer: {
     paddingHorizontal: 16,
     paddingTop: 8,
-    backgroundColor: '#F2F8FD',
+    backgroundColor: colors.page,
   },
   confirmCard: {
     backgroundColor: '#fff',
-    borderRadius: 16,
+    borderRadius: 22,
+    borderCurve: 'continuous',
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginBottom: 8,
@@ -1780,13 +1768,13 @@ const look = StyleSheet.create({
     fontFamily: 'Satoshi Variable',
     fontWeight: '700',
     fontSize: 16,
-    color: '#484859',
+    color: colors.text,
     marginBottom: 8,
   },
   confirmLine: {
     fontFamily: 'Satoshi Variable',
     fontSize: 14,
-    color: '#484859',
+    color: colors.text,
     marginTop: 4,
   },
   confirmNote: {
@@ -1802,10 +1790,6 @@ const look = StyleSheet.create({
   confirmAction: {
     flex: 1,
     marginVertical: 0,
-  },
-  submit: {
-    marginTop: 0,
-    marginBottom: 0,
   },
 });
 

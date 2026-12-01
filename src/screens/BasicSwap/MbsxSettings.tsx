@@ -18,7 +18,7 @@ import {
 } from 'react-native';
 import {useKeyboardHeight} from '../../components/BasicSwap/useKeyboardHeight';
 import {useNavigation} from '@react-navigation/native';
-import type {DrawerNavigationProp} from '@react-navigation/drawer';
+import type {StackNavigationProp} from '@react-navigation/stack';
 import notifee from '@notifee/react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
@@ -58,7 +58,7 @@ import {
 } from './settingsDraft';
 import type {ServerRow} from './settingsDraft';
 import {readRateServices} from '../../services/basicswap/rates';
-import type {MbsxDrawerParamList} from '../../navigation/types';
+import type {BasicSwapStackParamList} from '../../navigation/types';
 
 const POS_COINS = ['part'];
 
@@ -212,7 +212,7 @@ const MbsxSettings: React.FC = () => {
 
   // A drawer switch cannot be blocked, so the alert offers the way back
   // instead of preventing it.
-  const navigation = useNavigation<DrawerNavigationProp<MbsxDrawerParamList>>();
+  const navigation = useNavigation<StackNavigationProp<BasicSwapStackParamList>>();
   useEffect(() => {
     const readRates = () =>
       readRateServices().then(
@@ -868,6 +868,23 @@ const MbsxSettings: React.FC = () => {
             </View>
           </>
         ) : null}
+        <Text style={swapCards.section}>Tools</Text>
+        <View style={swapCards.card}>
+          <TouchableOpacity
+            testID="mbsx-settings-addresses"
+            style={styles.buttonSecondary}
+            onPress={() => navigation.navigate('AddressList')}>
+            <Text style={styles.buttonSecondaryText}>Saved addresses</Text>
+          </TouchableOpacity>
+          {config.show_debug ? (
+            <TouchableOpacity
+              testID="mbsx-settings-debug"
+              style={styles.buttonSecondary}
+              onPress={() => navigation.navigate('MbsxDebug')}>
+              <Text style={styles.buttonSecondaryText}>Diagnostics</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
         <Text style={swapCards.section}>Legal</Text>
         <View style={swapCards.card}>
           <TouchableOpacity

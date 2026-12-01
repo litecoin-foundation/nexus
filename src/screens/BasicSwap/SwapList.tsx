@@ -7,7 +7,7 @@ import {
   View,
 } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
-import {DrawerScreenProps} from '@react-navigation/drawer';
+import {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import {triggerLightFeedback} from '../../utils/haptic';
@@ -33,10 +33,10 @@ import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
 import {swapCards} from '../../theme/basicswap/swapCards';
 import {swapStateText, useShowRawStates} from '../../utils/basicswap/stateText';
 import {swapSides, walletTitle} from '../../utils/basicswap/walletText';
-import type {MbsxDrawerParamList} from '../../navigation/types';
+import type {BasicSwapStackParamList} from '../../navigation/types';
 import type {SwapSummary} from '../../services/basicswap/types';
 
-type Props = DrawerScreenProps<MbsxDrawerParamList, 'SwapList'>;
+type Props = StackScreenProps<BasicSwapStackParamList, 'SwapList'>;
 
 const SwapList: React.FC<Props> = ({navigation}) => {
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
@@ -109,7 +109,7 @@ const SwapList: React.FC<Props> = ({navigation}) => {
           testID="mbsx-new-swap"
           style={[styles.button, !running ? styles.buttonDisabled : null]}
           disabled={!running}
-          onPress={() => navigation.navigate('CreateSwap')}>
+          onPress={() => navigation.popTo('CreateSwap')}>
           <Text style={styles.buttonText}>New Swap</Text>
         </TouchableOpacity>
         {/* Removes the request each finished swap belongs to, since a swap on
@@ -178,7 +178,7 @@ const SwapList: React.FC<Props> = ({navigation}) => {
                   testID="mbsx-empty-new-swap"
                   onPress={() => {
                     triggerLightFeedback();
-                    navigation.navigate('CreateSwap');
+                    navigation.popTo('CreateSwap');
                   }}>
                   <Text style={swapCards.link}>New Swap</Text>
                 </TouchableOpacity>

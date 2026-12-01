@@ -269,7 +269,7 @@ const MbsxDebug: React.FC = () => {
           </Text>
         </TouchableOpacity>
         <Text style={swapCards.section}>Events</Text>
-        <MessageList embedded />
+        <MessageList />
       </View>
     </ScrollView>
   );

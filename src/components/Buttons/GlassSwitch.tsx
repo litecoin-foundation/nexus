@@ -38,10 +38,19 @@ interface Props {
   initialValue?: boolean;
   fakeSwitch?: boolean;
   scheme?: 'light' | 'dark';
+  testID?: string;
+  accessibilityLabel?: string;
 }
 
 const GlassSwitch: React.FC<Props> = props => {
-  const {onPress, initialValue, fakeSwitch, scheme = 'dark'} = props;
+  const {
+    onPress,
+    initialValue,
+    fakeSwitch,
+    scheme = 'dark',
+    testID,
+    accessibilityLabel,
+  } = props;
   const value = !!initialValue;
   const [triggered, trigger] = useState(value);
   const progress = useSharedValue(value ? 1 : 0);
@@ -84,6 +93,8 @@ const GlassSwitch: React.FC<Props> = props => {
 
   return (
     <Pressable
+      testID={testID}
+      accessibilityLabel={accessibilityLabel}
       onPress={handlePress}
       hitSlop={8}
       accessibilityRole="switch"

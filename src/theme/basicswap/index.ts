@@ -2,50 +2,35 @@ import {StyleSheet} from 'react-native';
 
 export const colors = {
   primary: '#1162E6',
-  secondary: '#F2F8FD',
   success: '#20BB74',
   danger: '#ef3329',
   warning: '#FF9500',
-  gray: '#747E87',
   grayLight: '#F2F8FD',
   grayMedium: '#979797',
   white: '#FFFFFF',
-  black: '#000000',
-  lightBlack: '#484859',
-  text: '#484859',
+  text: '#2E2E2E',
   textSecondary: '#747E87',
-  border: '#9797974d',
-  page: '#F2F8FD',
+  page: '#F7F7F7',
   infoBg: '#E7F0FF',
   infoFg: '#1D4FB8',
   track: '#E4E8EE',
 };
 
-export const getSpacing = (screenHeight: number) => ({
+const getSpacing = (screenHeight: number) => ({
   xs: screenHeight * 0.004,
   sm: screenHeight * 0.008,
   md: screenHeight * 0.016,
   lg: screenHeight * 0.024,
-  xl: screenHeight * 0.032,
 });
 
-export const getFontSize = (screenHeight: number) => ({
+const getFontSize = (screenHeight: number) => ({
   sm: screenHeight * 0.014,
   md: screenHeight * 0.016,
-  lg: screenHeight * 0.018,
-  xl: screenHeight * 0.024,
-});
-
-export const getBorderRadius = (screenHeight: number) => ({
-  sm: screenHeight * 0.008,
-  md: screenHeight * 0.012,
 });
 
 export const getMbsxStyles = (screenHeight: number) => {
   const spacing = getSpacing(screenHeight);
   const font = getFontSize(screenHeight);
-  const radius = getBorderRadius(screenHeight);
-
   const fontFamily = 'Satoshi Variable';
 
   return StyleSheet.create({
@@ -68,85 +53,6 @@ export const getMbsxStyles = (screenHeight: number) => {
       fontFamily,
       fontSize: font.md,
       color: colors.textSecondary,
-    },
-    row: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingVertical: spacing.md,
-      paddingHorizontal: 25,
-      minHeight: 50,
-      borderTopWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.white,
-    },
-    // For entries that are more than a label and a value. `row` puts everything
-    // on one line, which for a swap id or an error message means it runs off the
-    // screen - and those are the two things most worth reading in full.
-    stackedRow: {
-      alignItems: 'flex-start',
-      paddingVertical: spacing.md,
-      paddingHorizontal: 25,
-      borderTopWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.white,
-    },
-    amountBox: {
-      backgroundColor: colors.white,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.md,
-      marginBottom: spacing.md,
-    },
-    amountLine: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: spacing.md,
-    },
-    amountLineLower: {
-      borderTopWidth: 1,
-      borderColor: colors.border,
-    },
-    amountInput: {
-      flex: 1,
-      fontFamily,
-      fontSize: font.lg,
-      color: colors.text,
-      paddingVertical: spacing.md,
-    },
-    amountUnit: {
-      fontFamily,
-      fontSize: font.md,
-      color: colors.textSecondary,
-      paddingLeft: spacing.sm,
-    },
-    amountDisabled: {
-      color: colors.grayMedium,
-    },
-    rowSelected: {
-      backgroundColor: colors.grayLight,
-      borderLeftWidth: 3,
-      borderLeftColor: colors.primary,
-    },
-    dropdown: {
-      backgroundColor: colors.white,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.md,
-      marginTop: -spacing.md,
-      marginBottom: spacing.md,
-    },
-    rowPrimary: {
-      fontFamily,
-      fontSize: 14,
-      fontWeight: '700',
-      color: colors.text,
-    },
-    rowSecondary: {
-      fontFamily,
-      fontSize: font.sm,
-      color: colors.textSecondary,
-      marginTop: spacing.xs,
     },
     rowMessage: {
       fontFamily,
@@ -174,21 +80,6 @@ export const getMbsxStyles = (screenHeight: number) => {
       fontFamily,
       fontSize: font.md,
       color: colors.textSecondary,
-    },
-    valueLink: {
-      fontFamily,
-      fontSize: font.md,
-      color: colors.primary,
-      fontWeight: '700',
-    },
-    section: {
-      fontFamily: 'SatoshiVariable-Bold',
-      fontSize: screenHeight * 0.015,
-      fontWeight: '700',
-      color: colors.textSecondary,
-      textTransform: 'uppercase',
-      paddingVertical: spacing.md,
-      paddingHorizontal: 25,
     },
     input: {
       fontFamily,
@@ -240,22 +131,14 @@ export const getMbsxStyles = (screenHeight: number) => {
     modeTextActive: {
       color: colors.white,
     },
-    certRow: {
-      paddingVertical: spacing.sm,
-      paddingHorizontal: 25,
-      minHeight: 50,
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
-      backgroundColor: colors.white,
-    },
     pemInput: {
       minHeight: screenHeight * 0.12,
       textAlignVertical: 'top' as const,
     },
     button: {
       height: screenHeight * 0.06,
-      backgroundColor: '#2C72FF',
-      borderRadius: screenHeight * 0.012,
+      backgroundColor: colors.primary,
+      borderRadius: screenHeight * 0.03,
       alignItems: 'center',
       justifyContent: 'center',
       marginVertical: spacing.sm,
@@ -263,7 +146,7 @@ export const getMbsxStyles = (screenHeight: number) => {
     buttonSecondary: {
       height: screenHeight * 0.06,
       backgroundColor: '#fff',
-      borderRadius: screenHeight * 0.012,
+      borderRadius: screenHeight * 0.03,
       borderColor: '#e5e5e5',
       borderWidth: 1.5,
       alignItems: 'center',
@@ -311,21 +194,6 @@ export const getMbsxStyles = (screenHeight: number) => {
       textAlign: 'center',
       paddingVertical: spacing.sm,
       textDecorationLine: 'underline',
-    },
-    linkDisabled: {
-      color: colors.grayMedium,
-      textDecorationLine: 'none',
-    },
-    messageRow: {
-      paddingVertical: spacing.sm,
-      paddingHorizontal: 25,
-      borderTopWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.white,
-    },
-    messages: {
-      flex: 1,
-      alignSelf: 'stretch',
     },
     chipRow: {
       flexDirection: 'row',

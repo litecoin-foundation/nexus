@@ -24,7 +24,7 @@ import type {
 import {draftChanged, draftLoaded, draftSaved, setError} from '../../reducers/basicswap';
 import {getNetwork} from '../../services/basicswap/network';
 
-export const SETTINGS_ROUTES = [
+const SETTINGS_ROUTES = [
   'MbsxSettings',
   'ElectrumServers',
   'ElectrumServer',
@@ -255,7 +255,7 @@ export const serverStateLabel = (server: ElectrumServer, row?: ServerRow) => {
 export const serverErrorLabel = (error: string) =>
   error === 'connect failed' ? 'Connect failed' : error;
 
-export type DraftProblem = {message: string; coin: string};
+type DraftProblem = {message: string; coin: string};
 
 // BSXModule::initialise takes ws:// or wss://, or a bare host it reaches over plain ws
 const bridgeHostError = (host: string): string | null => {

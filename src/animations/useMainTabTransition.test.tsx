@@ -1,0 +1,200 @@
+import React from 'react';
+import {act, renderHook} from '@testing-library/react-native';
+import {cancelAnimation, type SharedValue} from 'react-native-reanimated';
+
+import {MainTabHeaderOriginContext} from '../navigation/mainTabs';
+import {useMainTabTransition} from './useMainTabTransition';
+
+type Animation = {
+  node: {value: number};
+  from: number;
+  to: number;
+  duration: number;
+  complete?: (finished: boolean) => void;
+};
+const mockAnimations: Animation[] = [];
+
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (effect: React.EffectCallback) =>
+    require('react').useEffect(effect, [effect]),
+}));
+jest.mock('../components/glassChromeFeeds', () => ({
+  useGlassWalletFeed: () => null,
+}));
+jest.mock('./useNewMainAnims', () => ({
+  getFoldedTopHalfHeight: () => 500,
+  getNewMainSheetPoints: () => ({}),
+}));
+jest.mock('react-native-reanimated', () => ({
+  ...require('react-native-reanimated/mock'),
+  cancelAnimation: jest.fn(),
+  runOnJS: (callback: (...args: unknown[]) => unknown) => callback,
+  useAnimatedReaction: () => {},
+  interpolate: (value: number, input: number[], output: number[]) =>
+    output[0] +
+    Math.max(0, Math.min(1, (value - input[0]) / (input[1] - input[0]))) *
+      (output[1] - output[0]),
+  useSharedValue: (initial: number) => {
+    const ref = require('react').useRef(null);
+    if (!ref.current) {
+      let value = initial;
+      const node = {
+        get value() {
+          return value;
+        },
+        set value(next: any) {
+          if (next?.animation) {
+            mockAnimations.push({
+              node,
+              from: value,
+              to: next.target,
+              duration: next.config.duration,
+              complete: next.complete,
+            });
+          } else value = next;
+        },
+      };
+      ref.current = node;
+    }
+    return ref.current;
+  },
+  useDerivedValue: (calculate: () => number) => {
+    const react = require('react');
+    const callback = react.useRef(calculate);
+    callback.current = calculate;
+    return react.useMemo(
+      () => ({
+        get value() {
+          return callback.current();
+        },
+      }),
+      [],
+    );
+  },
+  withTiming: (
+    target: number,
+    config: {duration: number},
+    complete?: (finished: boolean) => void,
+  ) => ({animation: true, target, config, complete}),
+}));
+
+beforeEach(() => {
+  mockAnimations.length = 0;
+  jest.clearAllMocks();
+});
+
+const mount = (origin: number | null, target = 170) => {
+  const onClosed = jest.fn();
+  const hook = renderHook(
+    () =>
+      useMainTabTransition({value: target} as SharedValue<number>, onClosed),
+    {
+      wrapper: ({children}) => (
+        <MainTabHeaderOriginContext.Provider value={origin}>
+          {children}
+        </MainTabHeaderOriginContext.Provider>
+      ),
+    },
+  );
+  return {...hook, onClosed};
+};
+const closeAnimation = () =>
+  mockAnimations.find(
+    animation => animation.to === 1 && animation.duration === 300,
+  )!;
+
+it.each([
+  [170, 220],
+  [220, 170],
+])(
+  'animates directly from the visible %s-point tab header to %s',
+  (origin, target) => {
+    const {result} = mount(origin, target);
+    expect(result.current.headerHeight.value).toBe(origin);
+    expect(result.current.surfaceOpacity.value).toBe(1);
+    act(() => {
+      result.current.transition.value = 0.5;
+    });
+    expect(result.current.headerHeight.value).toBe((origin + target) / 2);
+    act(() => {
+      result.current.transition.value = 1;
+    });
+    expect(result.current.headerHeight.value).toBe(target);
+  },
+);
+
+it('keeps the wallet covered until the header has fully expanded', () => {
+  const {result, onClosed} = mount(null);
+  act(() => {
+    result.current.transition.value = 1;
+  });
+  act(() => result.current.close());
+  const animation = closeAnimation();
+  expect(result.current.surfaceOpacity.value).toBe(1);
+  expect(result.current.headerHeight.value).toBe(170);
+  act(() => {
+    result.current.transition.value = 0;
+    animation.node.value = 0.5;
+  });
+  expect(result.current.surfaceOpacity.value).toBe(1);
+  expect(result.current.headerHeight.value).toBe(335);
+  expect(onClosed).not.toHaveBeenCalled();
+  act(() => {
+    animation.node.value = 1;
+    animation.complete!(true);
+  });
+  expect(result.current.headerHeight.value).toBe(500);
+  expect(onClosed).not.toHaveBeenCalled();
+  act(() => jest.runOnlyPendingTimers());
+  expect(onClosed).toHaveBeenCalledTimes(1);
+});
+
+it('returns to Wallet from the current height when interrupted halfway through entry', () => {
+  const {result} = mount(220);
+  act(() => {
+    result.current.transition.value = 0.5;
+  });
+  const height = result.current.headerHeight.value;
+  act(() => result.current.close());
+  expect(result.current.headerHeight.value).toBe(height);
+  act(() => {
+    closeAnimation().node.value = 0.5;
+  });
+  expect(result.current.headerHeight.value).toBe((height + 500) / 2);
+});
+
+it('ignores a queued animation completion after another tab unmounts the page', () => {
+  const {result, unmount, onClosed} = mount(220);
+  act(() => result.current.close());
+  const animation = closeAnimation();
+  unmount();
+  act(() => {
+    animation.complete!(true);
+    jest.runOnlyPendingTimers();
+  });
+  expect(cancelAnimation).toHaveBeenCalledWith(result.current.transition);
+  expect(onClosed).not.toHaveBeenCalled();
+});
+
+it('cancels a pending navigation frame when switching tabs after expansion finishes', () => {
+  const {result, unmount, onClosed} = mount(220);
+  act(() => result.current.close());
+  act(() => closeAnimation().complete!(true));
+  unmount();
+  act(() => jest.runOnlyPendingTimers());
+  expect(onClosed).not.toHaveBeenCalled();
+});
+
+it('expands toward the wallet when swiping back after arriving from the other tab', () => {
+  const {result} = mount(220);
+  const entry = mockAnimations.find(animation => animation.duration === 380)!;
+  act(() => {
+    result.current.transition.value = 1;
+    entry.complete!(true);
+  });
+  expect(result.current.headerHeight.value).toBe(170);
+  act(() => {
+    result.current.transition.value = 0.5;
+  });
+  expect(result.current.headerHeight.value).toBe(335);
+});

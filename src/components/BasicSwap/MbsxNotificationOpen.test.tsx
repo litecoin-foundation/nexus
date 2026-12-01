@@ -73,7 +73,7 @@ beforeEach(() => {
   });
   (nav.getCurrentRoute as jest.Mock).mockImplementation(() => current);
   (nav.navigate as jest.Mock).mockImplementation((_, route) => {
-    current = {name: route.params.screen, params: route.params.params};
+    current = {name: route.params.params.screen, params: route.params.params.params};
   });
   (nav.addListener as jest.Mock).mockImplementation((_, listener) => {
     onState = listener;

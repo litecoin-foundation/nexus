@@ -632,7 +632,7 @@ export const stop = () => {
   started = false;
 };
 
-// Set while MbsxNavigator is mounted. A core resumed at launch has no ui above
+// Set while the Swaps screen is mounted. A core resumed at launch has no ui above
 // it and nothing to unmount, so the terminal-state watcher stops it instead -
 // but it must not stop one the user is looking at.
 let sectionMounted = false;

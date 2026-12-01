@@ -21,7 +21,6 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 
-import SwapHistoryPreview from './BasicSwap/SwapHistoryPreview';
 import TransactionListEmpty from './TransactionListEmpty';
 import TranslateText from '../components/TranslateText';
 import ProgressBar from './ProgressBar';
@@ -247,8 +246,7 @@ const GlassTransactionList: React.FC<Props> = props => {
     () => ({paddingTop: contentTopInset}),
     [contentTopInset],
   );
-  // The wallet's list pins the swap preview, so its header is always up
-  const headerPinned = showSyncProgress || sheet !== undefined;
+  const headerPinned = showSyncProgress;
   const rowsTopInset = headerPinned ? 0 : contentTopInset;
   const contentStyle = useMemo(
     () => ({paddingTop: rowsTopInset}),
@@ -486,7 +484,6 @@ const GlassTransactionList: React.FC<Props> = props => {
             }
           }}>
           {showSyncProgress ? SyncProgressIndicator : null}
-          {sheet ? <SwapHistoryPreview /> : null}
         </View>
       ) : null}
       <View style={styles.viewport}>

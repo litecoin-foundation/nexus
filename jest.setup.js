@@ -1,6 +1,12 @@
 /* eslint-env jest */
 import 'react-native-gesture-handler/jestSetup';
 
+jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
+jest.mock('expo-blur', () => ({BlurView: require('react-native').View}));
+jest.mock('./src/components/Buttons/GlassButtonSurface', () => ({
+  GLASS_BUTTON_TINT: '#1162E6',
+}));
+
 // Silence the warning: Animated: `useNativeDriver` is not supported because the native animated module is missing
 jest.mock('react-native-reanimated', () => {
   const Reanimated = require('react-native-reanimated/mock');

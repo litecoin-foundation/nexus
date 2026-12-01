@@ -17,11 +17,14 @@ const openSwap = (swapId: string) => {
       params?: Record<string, unknown>,
     ) => void
   )('NewWalletStack', {
-    screen: 'MbsxStack',
+    screen: 'Main',
     params: {
-      screen: 'SwapDetail',
-      params: {swapId},
-      initial: false,
+      screen: 'NexusSwap',
+      params: {
+        screen: 'SwapDetail',
+        params: {swapId},
+        initial: false,
+      },
     },
   });
 };

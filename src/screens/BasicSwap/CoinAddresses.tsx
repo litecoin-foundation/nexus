@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import {useKeyboardHeight} from '../../components/BasicSwap/useKeyboardHeight';
 import Clipboard from '@react-native-clipboard/clipboard';
-import {DrawerScreenProps} from '@react-navigation/drawer';
+import {StackScreenProps} from '@react-navigation/stack';
 import {useFocusEffect} from '@react-navigation/native';
 
 import {ScreenSizeContext} from '../../context/screenSize';
@@ -33,14 +33,13 @@ import {formatPrice} from 'react-native-nitro-bsx';
 import {formatTimestamp, plainAddress} from '../../utils/basicswap/format';
 import {useShowUtcTimes} from '../../utils/basicswap/stateText';
 import {getMbsxStyles} from '../../theme/basicswap';
-import MbsxBackButton from '../../components/BasicSwap/MbsxBackButton';
 import CopyButton from '../../components/BasicSwap/CopyButton';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
 import {COIN_ICONS, swapCards} from '../../theme/basicswap/swapCards';
-import type {MbsxDrawerParamList} from '../../navigation/types';
+import type {BasicSwapStackParamList} from '../../navigation/types';
 import type {MbsxCoinPrices} from '../../services/basicswap/types';
 
-type Props = DrawerScreenProps<MbsxDrawerParamList, 'CoinAddresses'>;
+type Props = StackScreenProps<BasicSwapStackParamList, 'CoinAddresses'>;
 
 const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
   const utc = useShowUtcTimes();
@@ -82,13 +81,6 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
     }, []),
   );
 
-  useEffect(() => {
-    navigation.setOptions({
-      title: `${coin} Addresses`,
-      headerLeft: () => <MbsxBackButton onPress={() => navigation.goBack()} />,
-      headerTitleContainerStyle: {left: 7},
-    });
-  }, [navigation, coin]);
 
   // Scan pops back onto this screen with the result merged into its params.
   const scanned = route.params?.scanData;
@@ -209,7 +201,7 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
               style={look.iconBtn}
               onPress={() =>
                 navigation.getParent()?.navigate('Scan', {
-                  returnRoute: 'MbsxStack',
+                  returnRoute: 'NexusSwap',
                   returnScreen: 'CoinAddresses',
                 })
               }>

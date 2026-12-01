@@ -140,17 +140,20 @@ interface PillProps {
   onPress: () => void;
   style?: any;
   color?: string;
+  accessibilityLabel?: string;
   // NOTE: the shorter back-arrow pill instead of an icon pill
   back?: boolean;
   children?: React.ReactNode;
 }
 
 export const ScreenHeaderPill: React.FC<PillProps> = props => {
-  const {onPress, style, color, back, children} = props;
+  const {onPress, style, color, back, children, accessibilityLabel} = props;
   const {height} = useContext(ScreenSizeContext);
   const styles = useMemo(() => getPillStyles(height), [height]);
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       style={({pressed}) => [
         styles.pill,

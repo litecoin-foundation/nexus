@@ -33,9 +33,7 @@ import {getCapsuleShadowImage} from './capsuleShadowImage';
 import type {CapsuleShadow} from './capsuleShadowImage';
 import {glassTabShader, makeGlassTabFilter} from './glassTabShader';
 import {
-  FOLDED_SWAP_SLOT,
   getGlassTabLayouts,
-  glassTabExpansionProgressAt,
   glassTabRectAt,
   glassTabSplitProgressAt,
   GLASS_TAB_BUTTON_HEIGHT_RATIO,
@@ -240,17 +238,6 @@ const LiquidGlassBackdrop: React.FC<Props> = props => {
         FOLD_SHEET_POINT,
       ),
     );
-    const expansion = glassTabExpansionProgressAt(
-      mainSheetsTranslationY.value,
-      UNFOLD_SHEET_POINT,
-      FOLD_SHEET_POINT,
-    );
-    const swapFade = expansion < 0.35 ? 1 - expansion / 0.35 : 0;
-    tabs.push({
-      x: SCREEN_WIDTH * FOLDED_SWAP_SLOT.left,
-      y: tabs[0].y,
-      width: SCREEN_WIDTH * FOLDED_SWAP_SLOT.width * swapFade,
-    });
     return tabs;
   });
   // Sell is the only control that splits into view.
@@ -419,7 +406,7 @@ const LiquidGlassBackdrop: React.FC<Props> = props => {
       {online && showChart ? chartCursorGraphics : null}
       {balanceGraphics}
       {capsuleShadow
-        ? [0, 1, 2, 3, 4].map(i => (
+        ? [0, 1, 2, 3].map(i => (
             <GlassButtonShadow
               key={`shadow-${i}`}
               index={i}
@@ -433,7 +420,7 @@ const LiquidGlassBackdrop: React.FC<Props> = props => {
           ))
         : null}
       <BackdropFilter filter={<ImageFilter filter={glassFilter} />} />
-      {[0, 1, 2, 3, 4].map(i => (
+      {[0, 1, 2, 3].map(i => (
         <GlassButtonAccent
           key={`accent-${i}`}
           index={i}

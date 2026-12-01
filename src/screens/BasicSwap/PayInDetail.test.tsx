@@ -71,7 +71,7 @@ jest.mock('../../services/basicswap', () => ({
 const screenSize = {width: 400, height: 800};
 const navigation = {
   setOptions: jest.fn(),
-  navigate: jest.fn(),
+  navigate: jest.fn(), popTo: jest.fn(),
   goBack: jest.fn(),
 };
 const route = {

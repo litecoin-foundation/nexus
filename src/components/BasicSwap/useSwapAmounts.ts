@@ -12,7 +12,7 @@ export type AmountSide = 'from' | 'to';
 // every honest offer. The glue announces the margin it allows; this is used
 // until it has.
 export const DEFAULT_SLIPPAGE = 0.01;
-export const MAX_SLIPPAGE_BPS = 500;
+const MAX_SLIPPAGE_BPS = 500;
 
 export const slippageFor = (maxMarginBps?: bigint | number): number =>
   maxMarginBps === undefined
@@ -24,7 +24,7 @@ export const RATE_TOLERANCE = 0.05;
 export const UNCHECKED_RATE =
   "This offer is not checked against an independent rate, only the swap server's.";
 
-export type SwapAmounts = {
+type SwapAmounts = {
   fromCoin: string;
   fromUsd: string;
   toCoin: string;

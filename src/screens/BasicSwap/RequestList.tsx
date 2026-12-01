@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import {CopyChip} from '../../components/BasicSwap/CopyButton';
 import {useFocusEffect} from '@react-navigation/native';
-import {DrawerScreenProps} from '@react-navigation/drawer';
+import {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import {triggerLightFeedback} from '../../utils/haptic';
@@ -42,14 +42,14 @@ import {
   swapStateText,
   useShowRawStates,
 } from '../../utils/basicswap/stateText';
-import type {MbsxDrawerParamList} from '../../navigation/types';
+import type {BasicSwapStackParamList} from '../../navigation/types';
 import type {
   Deposit,
   SwapRequestSummary,
   SwapSummary,
 } from '../../services/basicswap/types';
 
-type Props = DrawerScreenProps<MbsxDrawerParamList, 'RequestList'>;
+type Props = StackScreenProps<BasicSwapStackParamList, 'RequestList'>;
 
 const Pair = ({from, to}: {from: string; to: string}) => (
   <View style={swapCards.pair}>
@@ -230,7 +230,7 @@ const RequestList: React.FC<Props> = ({navigation}) => {
                   testID="mbsx-empty-new-request"
                   onPress={() => {
                     triggerLightFeedback();
-                    navigation.navigate('CreateSwap');
+                    navigation.popTo('CreateSwap');
                   }}>
                   <Text style={swapCards.link}>New Swap</Text>
                 </TouchableOpacity>

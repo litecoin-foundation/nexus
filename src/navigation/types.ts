@@ -18,7 +18,7 @@ export type AlertsStackParamList = {
   Dial: {identifier: string};
 };
 
-export type MbsxDrawerParamList = {
+export type BasicSwapStackParamList = {
   CreateSwap: {scanData?: string} | undefined;
   AddressList: undefined;
   CoinAddresses: {coin: string; scanData?: string};
@@ -52,7 +52,12 @@ export type MainStackParamList = {
     activeCard?: number;
     shopScreen?: string;
   };
-  NexusShop: NavigatorScreenParams<ShopDrawerParamList> | undefined;
+  NexusShop:
+    | (NavigatorScreenParams<ShopDrawerParamList> & {headerOrigin?: number})
+    | undefined;
+  NexusSwap:
+    | (NavigatorScreenParams<BasicSwapStackParamList> & {headerOrigin?: number})
+    | undefined;
   SearchTransaction:
     | {
         openFilter?: string;
@@ -63,7 +68,6 @@ export type MainStackParamList = {
 export type NewWalletStackParamList = {
   Main: NavigatorScreenParams<MainStackParamList>;
   SettingsStack: undefined;
-  MbsxStack: NavigatorScreenParams<MbsxDrawerParamList> | undefined;
   NexusShopStack: undefined;
   AlertsStack: undefined;
   Scan: {

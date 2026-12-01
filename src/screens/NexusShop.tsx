@@ -17,7 +17,7 @@ import {
   View,
 } from 'react-native';
 import {useDrawerStatus} from '@react-navigation/drawer';
-import {useFocusEffect} from '@react-navigation/native';
+import {StackActions, useFocusEffect} from '@react-navigation/native';
 import {RouteProp} from '@react-navigation/native';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -27,13 +27,14 @@ import Animated, {
   Extrapolation,
   interpolate,
   runOnJS,
-  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import {useTranslation} from 'react-i18next';
 
+import {TAB_OPEN} from '../animations/tabScreenTransitions';
+import {useMainTabTransition} from '../animations/useMainTabTransition';
 import GlassShopList from '../components/GlassShopList';
 import CategoryPickerModal from '../components/Modals/CategoryPickerModal';
 import SegmentedPills from '../components/ButtonsV2/SegmentedPills';
@@ -59,12 +60,7 @@ import {
   SHOP_HEADER_SEGMENTS_HEIGHT_RATIO,
 } from '../components/GiftCardShop/GlassShopRows';
 import {useShopScreenState} from '../components/GiftCardShop/useShopScreenState';
-import {
-  CARD_FOLD_RADIUS_RATIO,
-  getFoldedTopHalfHeight,
-  getNewMainSheetPoints,
-  getNewMainTopHalfHeight,
-} from '../animations/useNewMainAnims';
+import {CARD_FOLD_RADIUS_RATIO} from '../animations/useNewMainAnims';
 import type {ShopDrawerParamList} from '../navigation/types';
 import {ScreenSizeContext} from '../context/screenSize';
 
@@ -112,133 +108,39 @@ const NexusShop: React.FC<Props> = props => {
   const drawerStatus = useDrawerStatus();
   const drawerOpen = drawerStatus === 'open';
 
-  // 0 wallet, 1 shop: one value choreographs the surface, the header morph
-  // and the canvas rows; the wallet top-half height is what the card grows
-  // out of and folds back into
   const scrollY = useSharedValue(0);
-  const transition = useSharedValue(0);
-  const morphFrom = useSharedValue(
-    getFoldedTopHalfHeight(SCREEN_HEIGHT, insets.top),
+  const headerHeight = getShopHeaderHeight(
+    SCREEN_WIDTH,
+    SCREEN_HEIGHT,
+    insets.top,
   );
-  const [presented, setPresented] = useState(false);
-  const [canvasActive, setCanvasActive] = useState(false);
-  // header ownership follows the transition itself (not presented), so the
-  // wallet's header hands over on the morph — and the back-swipe scrub
-  const [ownsHeader, setOwnsHeader] = useState(false);
-  useAnimatedReaction(
-    () => transition.value >= 0.4,
-    (owns, prev) => {
-      if (owns !== prev) {
-        runOnJS(setOwnsHeader)(owns);
-      }
-    },
-    [transition],
+  const searchBlock = getShopSearchBlock(SCREEN_HEIGHT);
+  const targetHeight = useSharedValue(
+    headerHeight - (route.params?.section === 'my-cards' ? searchBlock : 0),
   );
-  const closingRef = useRef(false);
-  // everything under the card — the sheet colour here, the drawn rows in the
-  // chrome canvas — is cut on the frame the close commits; only the card and
-  // its content keep animating out. Scrubbing the back swipe still fades the
-  // whole surface with the transition, so a swipe that springs back is intact.
-  const beneathCut = useSharedValue(0);
-
+  const finishClose = useCallback(() => {
+    scrollY.value = 0;
+    navigation.dispatch(StackActions.popTo('MainScreen'));
+  }, [navigation, scrollY]);
+  const {
+    transition,
+    headerHeight: animatedHeaderHeight,
+    surfaceOpacity,
+    presented,
+    canvasActive,
+    ownsHeader,
+    close,
+  } = useMainTabTransition(targetHeight, finishClose);
+  const closeShop = useCallback(() => {
+    if (drawerOpen) navigation.closeDrawer();
+    close();
+  }, [drawerOpen, navigation, close]);
   const state = useShopScreenState({
     navigation,
     active: presented,
     requestedSection: route.params?.section,
     shopScrollY: scrollY,
   });
-
-  // read the wallet feed through a ref: republished feeds must not remake
-  // this callback, or the focus effect re-runs mid-close and cancels it
-  const walletRef = useRef(wallet);
-  walletRef.current = wallet;
-  const seedMorphFrom = useCallback(() => {
-    const {UNFOLD_SHEET_POINT, FOLD_SHEET_POINT} = getNewMainSheetPoints(
-      SCREEN_HEIGHT,
-      insets.top,
-    );
-    morphFrom.value = walletRef.current
-      ? getNewMainTopHalfHeight(
-          walletRef.current.mainSheetsTranslationY.value,
-          SCREEN_HEIGHT,
-          UNFOLD_SHEET_POINT,
-          FOLD_SHEET_POINT,
-        )
-      : getFoldedTopHalfHeight(SCREEN_HEIGHT, insets.top);
-  }, [morphFrom, SCREEN_HEIGHT, insets.top]);
-
-  // close plays the choreography backwards, then pops the drawer route.
-  // Two-phase teardown: publish canvasActive=false FIRST so the chrome
-  // unmounts the shop canvas layer in a quiet commit (all shared-value
-  // identities stable, everything at opacity 0), and pop a frame later —
-  // the pop's feed-null commit then has nothing left to tear down.
-  const closeRafRef = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (closeRafRef.current != null) {
-        cancelAnimationFrame(closeRafRef.current);
-      }
-    },
-    [],
-  );
-  const finishClose = useCallback(() => {
-    setCanvasActive(false);
-    scrollY.value = 0;
-    closeRafRef.current = requestAnimationFrame(() => {
-      closeRafRef.current = null;
-      navigation.goBack();
-    });
-  }, [navigation, scrollY]);
-  const closeShop = useCallback(() => {
-    if (closingRef.current) {
-      return;
-    }
-    closingRef.current = true;
-    if (drawerOpen) {
-      navigation.closeDrawer();
-    }
-    // drop the sheet and the rows drawn on it before the morph starts; the
-    // canvas layer unmounts in the same commit that hides the sheet colour,
-    // so the wallet is uncovered whole rather than through a fade
-    beneathCut.value = 1;
-    setCanvasActive(false);
-    setPresented(false);
-    seedMorphFrom();
-    transition.value = withTiming(
-      0,
-      {duration: 300, easing: Easing.bezier(0.4, 0, 0.6, 1)},
-      finished => {
-        if (finished) {
-          runOnJS(finishClose)();
-        }
-      },
-    );
-  }, [
-    drawerOpen,
-    navigation,
-    seedMorphFrom,
-    transition,
-    finishClose,
-    beneathCut,
-  ]);
-
-  // arrive on focus: seed the morph origin from the live wallet and play
-  // the hand-off. No blur cleanup — a pushed gift-card screen keeps the shop
-  // mounted beneath it, and the close path pops this route itself. Re-focus
-  // re-runs this with every write already at its target, so nothing moves.
-  useFocusEffect(
-    useCallback(() => {
-      closingRef.current = false;
-      beneathCut.value = 0;
-      seedMorphFrom();
-      setPresented(true);
-      setCanvasActive(true);
-      transition.value = withTiming(1, {
-        duration: 380,
-        easing: Easing.bezier(0.22, 1, 0.36, 1),
-      });
-    }, [seedMorphFrom, transition, beneathCut]),
-  );
 
   // the android back button leaves the shop like the edge swipe does
   useFocusEffect(
@@ -258,27 +160,20 @@ const NexusShop: React.FC<Props> = props => {
   const onBack = closeShop;
   const onScrollActivity = wallet?.onContentActivity;
 
-  const headerHeight = getShopHeaderHeight(
-    SCREEN_WIDTH,
-    SCREEN_HEIGHT,
-    insets.top,
-  );
   const listTop = getShopListTop(SCREEN_WIDTH, SCREEN_HEIGHT, insets.top);
-
-  // only browse has a search pill: the other sections shed it, so the card
-  // gives back its height and everything under the card's bottom edge — the
-  // touch host here, the drawn rows in the canvas — rides up with it
-  const searchBlock = getShopSearchBlock(SCREEN_HEIGHT);
   const searchVisible = state.section === 'browse';
-  const headerShrink = useSharedValue(searchVisible ? 0 : searchBlock);
+  const desiredHeight = headerHeight - (searchVisible ? 0 : searchBlock);
   useEffect(() => {
-    headerShrink.value = withTiming(searchVisible ? 0 : searchBlock, {
-      duration: 240,
-      easing: Easing.bezier(0.22, 1, 0.36, 1),
-    });
-  }, [searchVisible, searchBlock, headerShrink]);
+    targetHeight.value =
+      transition.value < 1
+        ? desiredHeight
+        : withTiming(desiredHeight, {
+            duration: 240,
+            easing: TAB_OPEN.easing,
+          });
+  }, [desiredHeight, targetHeight, transition]);
   const listShiftStyle = useAnimatedStyle(() => ({
-    transform: [{translateY: -headerShrink.value}],
+    transform: [{translateY: animatedHeaderHeight.value - headerHeight}],
   }));
   const styles = useMemo(
     () =>
@@ -295,38 +190,10 @@ const NexusShop: React.FC<Props> = props => {
     0,
   );
 
-  // choreography off the single transition: cover the wallet first, morph
-  // the card throughout, settle the header content on top of it
-  // fully opaque by the time the container boundary starts travelling
-  const fadeStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      transition.value,
-      [0, 0.35],
-      [0, 1],
-      Extrapolation.CLAMP,
-    ),
+  const fadeStyle = useAnimatedStyle(() => ({opacity: surfaceOpacity.value}));
+  const gradientStyle = useAnimatedStyle(() => ({
+    height: animatedHeaderHeight.value,
   }));
-  const sheetStyle = useAnimatedStyle(() => ({
-    opacity: beneathCut.value ? 0 : 1,
-  }));
-  // NOTE: The card's bottom edge is the container boundary. It stays pinned at
-  // the wallet sheet's edge while the surface fades over ([0, 0.35]), THEN
-  // travels to the shop header — one continuously visible edge, no jump.
-  // Its corners stay at the wallet card's radius throughout; only the height
-  // morphs.
-  const gradientStyle = useAnimatedStyle(() => {
-    const travelled = interpolate(
-      transition.value,
-      [0.35, 1],
-      [0, 1],
-      Extrapolation.CLAMP,
-    );
-    return {
-      height:
-        morphFrom.value +
-        (headerHeight - headerShrink.value - morphFrom.value) * travelled,
-    };
-  });
   const segmentsSettleStyle = useAnimatedStyle(() => {
     const settled = interpolate(
       transition.value,
@@ -448,8 +315,7 @@ const NexusShop: React.FC<Props> = props => {
       scrollY,
       logos: state.logos,
       transition,
-      morphFrom,
-      headerShrink,
+      headerHeight: animatedHeaderHeight,
       onSelectSection,
       drawerOpen,
       onBack: closeShop,
@@ -463,8 +329,7 @@ const NexusShop: React.FC<Props> = props => {
       scrollY,
       state.logos,
       transition,
-      morphFrom,
-      headerShrink,
+      animatedHeaderHeight,
       onSelectSection,
       drawerOpen,
       closeShop,
@@ -478,7 +343,7 @@ const NexusShop: React.FC<Props> = props => {
       <Animated.View
         style={[styles.container, fadeStyle]}
         pointerEvents={visible ? 'auto' : 'none'}>
-        <Animated.View style={[styles.sheet, sheetStyle]} />
+        <View style={styles.sheet} />
 
         <Animated.View style={[styles.gradientCard, gradientStyle]}>
           <LinearGradient

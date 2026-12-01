@@ -9,11 +9,10 @@ import {
   View,
 } from 'react-native';
 import {useKeyboardHeight} from '../../components/BasicSwap/useKeyboardHeight';
-import type {DrawerScreenProps} from '@react-navigation/drawer';
+import type {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import {useAppSelector} from '../../store/hooks';
-import MbsxBackButton from '../../components/BasicSwap/MbsxBackButton';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
 import {getNetwork} from '../../services/basicswap/network';
 import {
@@ -27,10 +26,10 @@ import type {RateServices, RateSource, SourceResult} from '../../services/basics
 import {useUnsavedDraftGuard} from './settingsDraft';
 import {swapCards} from '../../theme/basicswap/swapCards';
 import {getMbsxStyles} from '../../theme/basicswap';
-import type {MbsxDrawerParamList} from '../../navigation/types';
+import type {BasicSwapStackParamList} from '../../navigation/types';
 import {useShowUtcTimes} from '../../utils/basicswap/stateText';
 
-type Props = DrawerScreenProps<MbsxDrawerParamList, 'CoinRateServices'>;
+type Props = StackScreenProps<BasicSwapStackParamList, 'CoinRateServices'>;
 
 const PLANS: RateServices['coingecko']['plan'][] = ['demo', 'pro'];
 const PLAN_LABELS: Record<(typeof PLANS)[number], string> = {
@@ -62,7 +61,7 @@ const resultText = (result: SourceResult | undefined, utc: boolean): string => {
   }
 };
 
-const CoinRateServices: React.FC<Props> = ({navigation}) => {
+const CoinRateServices: React.FC<Props> = () => {
   const utc = useShowUtcTimes();
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = getMbsxStyles(SCREEN_HEIGHT);
@@ -76,14 +75,6 @@ const CoinRateServices: React.FC<Props> = ({navigation}) => {
   const [saving, setSaving] = useState(false);
 
 
-  useEffect(() => {
-    navigation.setOptions?.({
-      headerLeft: () => (
-        <MbsxBackButton onPress={() => navigation.navigate('MbsxSettings')} />
-      ),
-      headerTitleContainerStyle: {left: 7},
-    });
-  }, [navigation]);
 
   useEffect(() => {
     let live = true;

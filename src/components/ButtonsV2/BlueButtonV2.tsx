@@ -13,15 +13,18 @@ import {ScreenSizeContext} from '../../context/screenSize';
 export const BUTTON_HEIGHT_RATIO = 0.06;
 
 interface Props {
-  textKey: string;
-  textDomain: string;
+  textKey?: string;
+  textDomain?: string;
+  textValue?: string;
+  testID?: string;
   onPress: () => void;
   disabled?: boolean;
   loading?: boolean;
 }
 
 const BlueButtonV2: React.FC<Props> = props => {
-  const {textKey, textDomain, onPress, disabled, loading} = props;
+  const {textKey, textDomain, textValue, testID, onPress, disabled, loading} =
+    props;
 
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = useMemo(() => getStyles(SCREEN_HEIGHT), [SCREEN_HEIGHT]);
@@ -44,6 +47,9 @@ const BlueButtonV2: React.FC<Props> = props => {
 
   return (
     <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{disabled: !!disabled || !!loading, busy: !!loading}}
       onPress={onPress}
       disabled={disabled || loading}
       onPressIn={onPressIn}
@@ -60,6 +66,7 @@ const BlueButtonV2: React.FC<Props> = props => {
           <ActivityIndicator color="#fff" />
         ) : (
           <TranslateText
+            textValue={textValue}
             textKey={textKey}
             domain={textDomain}
             maxSizeInPixels={SCREEN_HEIGHT * 0.022}
