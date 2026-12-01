@@ -8,12 +8,14 @@ import {createDrawerNavigator} from '@react-navigation/drawer';
 import {ScreenSizeContext} from '../context/screenSize';
 import NewMain from '../screens/NewMain';
 import NexusShop from '../screens/NexusShop';
+import NexusSwap from '../screens/NexusSwap';
 import SearchTransaction from '../screens/Wallet/SearchTransaction';
 import ShopAccountDrawerContent from '../components/Drawers/ShopAccountDrawerContent';
 import GlassChrome from '../components/GlassChrome';
 import ShopHeader from '../components/ShopHeader';
 import {GlassChromeProvider} from '../components/glassChromeFeeds';
 import {CardUnderlayProvider} from '../components/cardUnderlay';
+import {MainTabHeaderOriginContext} from './mainTabs';
 import {MainStackParamList, ShopDrawerParamList} from './types';
 
 // The Main route: a transparent stack so the shop and the transaction search
@@ -79,26 +81,50 @@ const overLiveWallet: StackNavigationOptions = {
   gestureEnabled: false,
 };
 
+type MainLayoutProps = Parameters<
+  NonNullable<React.ComponentProps<typeof Stack.Navigator>['layout']>
+>[0];
+
+const MainLayout = ({state, navigation, children}: MainLayoutProps) => {
+  const route = state.routes[state.index];
+  const params = route.params;
+  const origin =
+    params && 'headerOrigin' in params ? params.headerOrigin : undefined;
+  return (
+    <MainTabHeaderOriginContext.Provider
+      value={typeof origin === 'number' ? origin : null}>
+      <View style={styles.host}>
+        {children}
+        <GlassChrome navigation={navigation} routeName={route.name} />
+      </View>
+    </MainTabHeaderOriginContext.Provider>
+  );
+};
+
 function MainStack(): React.JSX.Element {
   return (
     <CardUnderlayProvider>
       <GlassChromeProvider>
-        <View style={styles.host}>
-          <Stack.Navigator screenOptions={{headerShown: false}}>
-            <Stack.Screen name="MainScreen" component={NewMain} />
-            <Stack.Screen
-              name="NexusShop"
-              component={ShopDrawer}
-              options={overLiveWallet}
-            />
-            <Stack.Screen
-              name="SearchTransaction"
-              component={SearchTransaction}
-              options={overLiveWallet}
-            />
-          </Stack.Navigator>
-          <GlassChrome />
-        </View>
+        <Stack.Navigator
+          screenOptions={{headerShown: false}}
+          layout={MainLayout}>
+          <Stack.Screen name="MainScreen" component={NewMain} />
+          <Stack.Screen
+            name="NexusShop"
+            component={ShopDrawer}
+            options={overLiveWallet}
+          />
+          <Stack.Screen
+            name="NexusSwap"
+            component={NexusSwap}
+            options={overLiveWallet}
+          />
+          <Stack.Screen
+            name="SearchTransaction"
+            component={SearchTransaction}
+            options={overLiveWallet}
+          />
+        </Stack.Navigator>
       </GlassChromeProvider>
     </CardUnderlayProvider>
   );

@@ -1,4 +1,4 @@
-import React, {useCallback, useContext, useEffect, useState} from 'react';
+import React, {useCallback, useContext, useState} from 'react';
 import {
   Alert,
   Image,
@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import {useKeyboardHeight} from '../../components/BasicSwap/useKeyboardHeight';
 import {useFocusEffect} from '@react-navigation/native';
-import type {DrawerScreenProps} from '@react-navigation/drawer';
+import type {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
@@ -48,10 +48,9 @@ import {
   useUnsavedDraftGuard,
 } from './settingsDraft';
 import type {ServerRow} from './settingsDraft';
-import MbsxBackButton from '../../components/BasicSwap/MbsxBackButton';
 import {swapCards} from '../../theme/basicswap/swapCards';
 import {getMbsxStyles} from '../../theme/basicswap';
-import type {MbsxDrawerParamList} from '../../navigation/types';
+import type {BasicSwapStackParamList} from '../../navigation/types';
 
 const ALL_MODES: VerifyCertsMode[] = ['none', 'pinned', 'optional', 'strict'];
 const MODE_LABELS: Record<VerifyCertsMode, string> = {
@@ -69,7 +68,7 @@ const chainsChecked = (server: ServerConfig) =>
 
 const colonHex = (hex: string) => hex.match(/.{1,2}/g)?.join(':') ?? hex;
 
-type Props = DrawerScreenProps<MbsxDrawerParamList, 'ElectrumServer'>;
+type Props = StackScreenProps<BasicSwapStackParamList, 'ElectrumServer'>;
 
 const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
   const {coin, index} = route.params;
@@ -95,19 +94,7 @@ const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
   const list = settings ? serverList(settings) : 'electrumx';
   const server = settings ? coinServers(settings)[index] : undefined;
   const url = server?.url ?? '';
-  const pageTitle = url.replace(/^(tcp|ssl|https?):\/\//, '') || 'New Server';
 
-  useEffect(() => {
-    navigation.setOptions?.({
-      title: pageTitle,
-      headerLeft: () => (
-        <MbsxBackButton
-          onPress={() => navigation.navigate('ElectrumServers', {coin})}
-        />
-      ),
-      headerTitleContainerStyle: {left: 7},
-    });
-  }, [navigation, coin, pageTitle]);
   const target = serverHostPort(url);
   const modes =
     getNetwork() === 'regtest'
@@ -231,7 +218,7 @@ const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
         style: 'destructive',
         onPress: () => {
           setConfig(prev => removeServer(prev, coin, index));
-          navigation.navigate('ElectrumServers', {coin});
+          navigation.popTo('ElectrumServers', {coin});
         },
       },
     ]);

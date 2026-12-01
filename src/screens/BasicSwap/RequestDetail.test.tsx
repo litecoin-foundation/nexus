@@ -84,7 +84,7 @@ const renderRequest = (
     <Provider store={store}>
       <ScreenSizeContext.Provider value={screenSize}>
         <RequestDetail
-          navigation={{setOptions: jest.fn(), navigate: jest.fn()} as any}
+          navigation={{setOptions: jest.fn(), navigate: jest.fn(), popTo: jest.fn()} as any}
           route={{params: {requestId}} as any}
         />
       </ScreenSizeContext.Provider>

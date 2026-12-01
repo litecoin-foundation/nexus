@@ -1,6 +1,6 @@
 import React, {useCallback, useContext, useState} from 'react';
 import {Image, ScrollView, Text, TouchableOpacity, View} from 'react-native';
-import {DrawerScreenProps} from '@react-navigation/drawer';
+import {StackScreenProps} from '@react-navigation/stack';
 import {useFocusEffect} from '@react-navigation/native';
 
 import {ScreenSizeContext} from '../../context/screenSize';
@@ -10,9 +10,9 @@ import {shortAddress} from '../../utils/basicswap/format';
 import {getMbsxStyles} from '../../theme/basicswap';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
 import {COIN_ICONS, swapCards} from '../../theme/basicswap/swapCards';
-import type {MbsxDrawerParamList} from '../../navigation/types';
+import type {BasicSwapStackParamList} from '../../navigation/types';
 
-type Props = DrawerScreenProps<MbsxDrawerParamList, 'AddressList'>;
+type Props = StackScreenProps<BasicSwapStackParamList, 'AddressList'>;
 
 const AddressList: React.FC<Props> = ({navigation}) => {
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);

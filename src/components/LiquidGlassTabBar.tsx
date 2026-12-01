@@ -1,7 +1,8 @@
 import React, {useContext, useEffect, useMemo, useState} from 'react';
-import {StyleSheet} from 'react-native';
+import {StyleSheet, View} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
+  type DerivedValue,
   Easing,
   Extrapolation,
   interpolate,
@@ -55,12 +56,12 @@ import {ScreenSizeContext} from '../context/screenSize';
 // just below this overlay and owns every pixel the glass refracts; this
 // component is only the rim, thumb, icons and gestures on top of it.
 
-type IconKind = 'wallet' | 'shop' | 'card';
+type IconKind = 'wallet' | 'shop' | 'swap';
 
 const SECTIONS: {kind: IconKind; disabled: boolean}[] = [
   {kind: 'wallet', disabled: false},
   {kind: 'shop', disabled: false},
-  {kind: 'card', disabled: true},
+  {kind: 'swap', disabled: false},
 ];
 
 const WHITE_ICON_MATRIX = [
@@ -101,22 +102,15 @@ const buildWalletPaths = (cx: number, cy: number, s: number) => {
   return {filled, outline};
 };
 
-const buildCardPaths = (cx: number, cy: number, s: number) => {
-  const w = s;
-  const h = s * 0.68;
-  const r = s * 0.12;
-  const rrect = Skia.RRectXY(Skia.XYWHRect(cx - w / 2, cy - h / 2, w, h), r, r);
-  const stripeY = cy - h / 2 + h * 0.24;
-  const stripeH = s * 0.1;
-  const filled = Skia.Path.Make();
-  filled.addRRect(rrect);
-  filled.addRect(Skia.XYWHRect(cx - w / 2, stripeY, w, stripeH));
-  filled.setFillType(FillType.EvenOdd);
-  const outline = Skia.Path.Make();
-  outline.addRRect(rrect);
-  outline.moveTo(cx - w / 2, stripeY + stripeH / 2);
-  outline.lineTo(cx + w / 2, stripeY + stripeH / 2);
-  return {filled, outline};
+const buildSwapPaths = (cx: number, cy: number, size: number) => {
+  const outline = Skia.Path.MakeFromSVGString(
+    'M17 2 L21 6 L17 10 M3 11 V9 A4 4 0 0 1 7 5 H21 M7 22 L3 18 L7 14 M21 13 V15 A4 4 0 0 1 17 19 H3',
+  )!;
+  const transform = Skia.Matrix();
+  transform.translate(cx - size / 2, cy - size / 2);
+  transform.scale(size / 24, size / 24);
+  outline.transform(transform);
+  return {filled: null, outline};
 };
 
 interface TabIconProps {
@@ -137,8 +131,8 @@ const TabIcon: React.FC<TabIconProps> = props => {
     if (kind === 'wallet') {
       return buildWalletPaths(cx, cy, size);
     }
-    if (kind === 'card') {
-      return buildCardPaths(cx, cy, size);
+    if (kind === 'swap') {
+      return buildSwapPaths(cx, cy, size);
     }
     return {filled: null, outline: Skia.Path.Make()};
   }, [kind, cx, cy, size]);
@@ -214,13 +208,15 @@ interface Props {
   txListScrollY: SharedValue<number>;
   listHeaderOffset: SharedValue<number>;
   showTxList: boolean;
+  showWallet: boolean;
   showShop: boolean;
+  showSwap: boolean;
+  swapTransition: SharedValue<number>;
   shopRowModels: ShopRowModels;
   shopScrollY: SharedValue<number>;
   shopLogos: ShopLogoImages;
   shopTransition: SharedValue<number>;
-  shopMorphFrom: SharedValue<number>;
-  shopHeaderShrink: SharedValue<number>;
+  shopHeaderHeight: DerivedValue<number>;
   activeSheet: number;
   cardSwapOpacity: SharedValue<number>;
   shopDisabled: boolean;
@@ -236,13 +232,15 @@ const LiquidGlassTabBar: React.FC<Props> = props => {
     txListScrollY,
     listHeaderOffset,
     showTxList,
+    showWallet,
     showShop,
+    showSwap,
+    swapTransition,
     shopRowModels,
     shopScrollY,
     shopLogos,
     shopTransition,
-    shopMorphFrom,
-    shopHeaderShrink,
+    shopHeaderHeight,
     activeSheet,
     cardSwapOpacity,
     shopDisabled,
@@ -527,13 +525,15 @@ const LiquidGlassTabBar: React.FC<Props> = props => {
         txListScrollY={txListScrollY}
         listHeaderOffset={listHeaderOffset}
         showTxList={showTxList}
+        showWallet={showWallet}
         showShop={showShop}
+        showSwap={showSwap}
+        swapTransition={swapTransition}
         shopRowModels={shopRowModels}
         shopScrollY={shopScrollY}
         shopLogos={shopLogos}
         shopTransition={shopTransition}
-        shopMorphFrom={shopMorphFrom}
-        shopHeaderShrink={shopHeaderShrink}
+        shopHeaderHeight={shopHeaderHeight}
         cardSwapOpacity={cardSwapOpacity}
         contentActivity={contentActivity}
         pressScale={pressScale}
@@ -547,7 +547,28 @@ const LiquidGlassTabBar: React.FC<Props> = props => {
         style={[styles.wrapper, hideStyle]}
         pointerEvents="box-none">
         <GestureDetector gesture={barGesture}>
-          <Animated.View style={[styles.bar, animatedBarStyle]} />
+          <Animated.View style={[styles.bar, animatedBarStyle]}>
+            {sections.map((section, index) => (
+              <View
+                key={section.kind}
+                testID={`main-tab-${section.kind}`}
+                accessible
+                accessibilityRole="tab"
+                accessibilityLabel={['Wallet', 'Shop', 'Swaps'][index]}
+                accessibilityState={{
+                  selected: activeIndex === index,
+                  disabled: section.disabled,
+                }}
+                onAccessibilityTap={() => selectSection(index)}
+                accessibilityActions={[{name: 'activate'}]}
+                onAccessibilityAction={event => {
+                  if (event.nativeEvent.actionName === 'activate')
+                    selectSection(index);
+                }}
+                style={styles.accessibleTab}
+              />
+            ))}
+          </Animated.View>
         </GestureDetector>
       </Animated.View>
     </>
@@ -569,7 +590,9 @@ const getStyles = (
       alignItems: 'center',
       zIndex: 3,
     },
+    accessibleTab: {flex: 1, height: '100%'},
     bar: {
+      flexDirection: 'row',
       width: screenWidth * BAR_WIDTH_RATIO,
       height: screenHeight * BAR_HEIGHT_RATIO + HIT_PAD_Y * 2,
     },

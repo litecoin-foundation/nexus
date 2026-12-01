@@ -2,6 +2,8 @@ import React, {useContext, useState} from 'react';
 import {ScrollView, StyleSheet, Text, TouchableOpacity} from 'react-native';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import BlueButtonV2 from '../ButtonsV2/BlueButtonV2';
+import {GlassCard, GlassCardHairline} from '../Cells/GlassCard';
 import {refreshRates} from '../../services/basicswap/rates';
 import {acceptTerms} from '../../services/basicswap/consent';
 import {colors, getMbsxStyles} from '../../theme/basicswap';
@@ -40,34 +42,38 @@ const ConsentScreen: React.FC<Props> = ({onAccepted}) => {
       style={look.screen}
       contentContainerStyle={look.content}
       testID="mbsx-consent">
-      <Text style={look.title}>Terms and Privacy</Text>
+      <Text style={look.title}>Swap terms</Text>
       <Text style={look.note}>
         Read the Terms and Conditions and the Privacy Policy, and accept them to
         use swaps.
       </Text>
-      {(['terms', 'privacy'] as const).map(kind => (
-        <TouchableOpacity
-          key={kind}
-          testID={`mbsx-consent-${kind}`}
-          style={styles.buttonSecondary}
-          onPress={() => setPage(kind)}>
-          <Text style={styles.buttonSecondaryText}>
-            {LEGAL_PAGES[kind].title}
-          </Text>
-        </TouchableOpacity>
-      ))}
+      <GlassCard>
+        {(['terms', 'privacy'] as const).map((kind, index) => (
+          <React.Fragment key={kind}>
+            {index > 0 ? <GlassCardHairline /> : null}
+            <TouchableOpacity
+              testID={`mbsx-consent-${kind}`}
+              accessibilityRole="link"
+              disabled={saving}
+              style={look.document}
+              onPress={() => setPage(kind)}>
+              <Text style={look.documentTitle}>{LEGAL_PAGES[kind].title}</Text>
+              <Text style={look.chevron}>›</Text>
+            </TouchableOpacity>
+          </React.Fragment>
+        ))}
+      </GlassCard>
       {error ? (
         <Text testID="mbsx-consent-error" style={styles.error}>
           {error}
         </Text>
       ) : null}
-      <TouchableOpacity
+      <BlueButtonV2
         testID="mbsx-consent-accept"
-        style={[styles.button, saving ? styles.buttonDisabled : null]}
-        disabled={saving}
-        onPress={accept}>
-        <Text style={styles.buttonText}>Accept</Text>
-      </TouchableOpacity>
+        textValue="Agree and continue"
+        loading={saving}
+        onPress={accept}
+      />
     </ScrollView>
   );
 };
@@ -85,15 +91,33 @@ const look = StyleSheet.create({
     marginBottom: 16,
     color: colors.text,
     fontFamily: 'Satoshi Variable',
-    fontSize: 17,
+    fontSize: 28,
     fontWeight: '700',
-    textAlign: 'center',
   },
   note: {
     marginBottom: 16,
     color: colors.textSecondary,
     fontFamily: 'Satoshi Variable',
-    fontSize: 14,
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  document: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  documentTitle: {
+    flex: 1,
+    fontFamily: 'Satoshi Variable',
+    fontWeight: '700',
+    fontSize: 16,
+    color: colors.text,
+  },
+  chevron: {
+    fontFamily: 'Satoshi Variable',
+    fontSize: 24,
+    color: colors.textSecondary,
   },
 });
 

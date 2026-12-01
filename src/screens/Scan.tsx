@@ -19,6 +19,7 @@ import {
   StackScreenProps,
   TransitionPresets,
 } from '@react-navigation/stack';
+import {StackActions} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Switch from '../components/Buttons/Switch';
@@ -76,7 +77,24 @@ const Scan = ({
             const scanData = code.value;
             const {returnRoute, returnScreen} = route.params;
 
-            if (returnScreen) {
+            if (returnRoute === 'NexusSwap' && returnScreen) {
+              navigation.dispatch(
+                StackActions.popTo(
+                  'Main',
+                  {
+                    screen: 'NexusSwap',
+                    params: {
+                      screen: returnScreen,
+                      params: {scanData},
+                      initial: false,
+                      merge: true,
+                    },
+                    merge: true,
+                  },
+                  {merge: true},
+                ),
+              );
+            } else if (returnScreen) {
               // Merged, or the screen loses the params it was opened with -
               // scanning into it would then be the same as opening it blank.
               navigation.popTo(

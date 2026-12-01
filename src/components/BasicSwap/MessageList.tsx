@@ -1,12 +1,10 @@
-import React, {memo, useCallback, useState} from 'react';
-import {FlatList, Text, TouchableOpacity, View} from 'react-native';
-import type {StyleProp, ViewStyle} from 'react-native';
+import React, {memo, useState} from 'react';
+import {Text, TouchableOpacity, View} from 'react-native';
 
 import {useAppSelector} from '../../store/hooks';
 import {formatTimestamp} from '../../utils/basicswap/format';
 import {swapCards} from '../../theme/basicswap/swapCards';
 import {requestStateText, swapStateText, useShowUtcTimes} from '../../utils/basicswap/stateText';
-import type {MbsxMessage} from '../../reducers/basicswap';
 
 type ParsedEvent = {
   title: string;
@@ -78,57 +76,21 @@ const Row = memo(function Row({data, utc}: {data: string; utc: boolean}) {
   );
 });
 
-const MessageList: React.FC<{
-  style?: StyleProp<ViewStyle>;
-  embedded?: boolean;
-}> = ({style, embedded}) => {
+const MessageList = () => {
   const messages = useAppSelector(state => state.mbsx.messages);
   const utc = useShowUtcTimes();
 
-  const renderItem = useCallback(
-    ({item}: {item: MbsxMessage}) => <Row data={item.data} utc={utc} />,
-    [utc],
-  );
-  const keyExtractor = useCallback((item: MbsxMessage) => String(item.id), []);
-
-  if (embedded) {
-    return (
-      <View>
-        {messages.length === 0 ? (
-          <View style={swapCards.card}>
-            <Text style={swapCards.note}>No events yet</Text>
-          </View>
-        ) : (
-          messages.map(item => <Row key={item.id} data={item.data} utc={utc} />)
-        )}
-      </View>
-    );
-  }
-
   return (
-    <FlatList
-      style={style}
-      contentContainerStyle={look.list}
-      data={messages}
-      renderItem={renderItem}
-      keyExtractor={keyExtractor}
-      initialNumToRender={12}
-      windowSize={5}
-      removeClippedSubviews
-      ListEmptyComponent={
+    <View>
+      {messages.length === 0 ? (
         <View style={swapCards.card}>
           <Text style={swapCards.note}>No events yet</Text>
         </View>
-      }
-    />
+      ) : (
+        messages.map(item => <Row key={item.id} data={item.data} utc={utc} />)
+      )}
+    </View>
   );
-};
-
-const look = {
-  list: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-  },
 };
 
 export default MessageList;

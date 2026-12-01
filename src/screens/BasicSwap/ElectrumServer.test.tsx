@@ -63,7 +63,7 @@ const draft = (electrumx: object[]) => ({
   coins: {part: {enabled: true, electrumx}},
 });
 
-const navigate = jest.fn();
+const popTo = jest.fn();
 
 const renderServer = (config: ReturnType<typeof draft>, index = 0) => {
   (readConfig as jest.Mock).mockImplementation(() => Promise.resolve(config));
@@ -76,7 +76,7 @@ const renderServer = (config: ReturnType<typeof draft>, index = 0) => {
     <Provider store={store}>
       <ScreenSizeContext.Provider value={screenSize}>
         <ElectrumServer
-          navigation={{navigate} as any}
+          navigation={{popTo} as any}
           route={{params: {coin: 'part', index}} as any}
         />
       </ScreenSizeContext.Provider>
@@ -248,6 +248,6 @@ describe('ElectrumServer', () => {
     expect(store.getState().mbsx.settingsDraft?.coins.part.electrumx).toEqual([
       {url: 'tcp://a:1'},
     ]);
-    expect(navigate).toHaveBeenCalledWith('ElectrumServers', {coin: 'part'});
+    expect(popTo).toHaveBeenCalledWith('ElectrumServers', {coin: 'part'});
   });
 });

@@ -74,7 +74,7 @@ const renderSwap = async (
           navigation={
             {
               setOptions: jest.fn(),
-              navigate: jest.fn(),
+              navigate: jest.fn(), popTo: jest.fn(),
               goBack: jest.fn(),
             } as any
           }

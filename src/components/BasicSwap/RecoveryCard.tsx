@@ -30,7 +30,7 @@ export const useSwapRecovery = (): number | null => {
   return count;
 };
 
-export const recoveryText = (count: number, listed: number) =>
+const recoveryText = (count: number, listed: number) =>
   listed > 0 && count > 0
     ? `Recovering ${count} more swap${count === 1 ? '' : 's'}`
     : 'Recovering swaps from before the restore';

@@ -10,7 +10,6 @@ uniform vec4 b0;
 uniform vec4 b1;
 uniform vec4 b2;
 uniform vec4 b3;
-uniform vec4 b4;
 uniform float cornerR;
 uniform float darken;
 uniform float splitProgress;
@@ -64,12 +63,6 @@ float sdf(vec2 xy) {
 
   d = min(d, sdButton(xy, b2));
   d = min(d, sdButton(xy, b3));
-  // Fifth slot for callers with a wider row; four-box callers pass b0 again,
-  // and a box unioned with itself changes nothing.
-  // A zero-width box still draws a sliver, so a collapsed slot is skipped.
-  if (b4.z > 1.0) {
-    d = min(d, sdButton(xy, b4));
-  }
   return d;
 }
 
@@ -199,7 +192,6 @@ export const makeGlassTabFilter = (
       b1: boxes[1] ?? boxes[0],
       b2: boxes[2] ?? boxes[0],
       b3: boxes[3] ?? boxes[0],
-      b4: boxes[4] ?? boxes[0],
       cornerR,
       darken,
       splitProgress,

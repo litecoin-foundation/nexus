@@ -1,9 +1,10 @@
-import React, {useCallback, useEffect, useRef} from 'react';
+import React, {useCallback, useContext, useEffect, useRef} from 'react';
 import {StyleSheet} from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -12,6 +13,12 @@ import LiquidGlassTabBar from './LiquidGlassTabBar';
 import {useGlassChromeFeeds} from './glassChromeFeeds';
 import type {ShopRowModels} from './GiftCardShop/GlassShopRows';
 import type {ShopLogoImages} from './GiftCardShop/shopLogoImages';
+import {
+  MainTabHeaderOriginContext,
+  selectMainTab,
+  type MainTabNavigation,
+} from '../navigation/mainTabs';
+import type {MainStackParamList} from '../navigation/types';
 import {useAppSelector} from '../store/hooks';
 
 // The persistent glass layer above the Main-screen navigator: one tab bar,
@@ -27,8 +34,18 @@ const EMPTY_SHOP_MODELS: ShopRowModels = {
 };
 const EMPTY_LOGOS: ShopLogoImages = {};
 
-const GlassChrome: React.FC = () => {
-  const {wallet, shop, search} = useGlassChromeFeeds();
+interface Props {
+  navigation: MainTabNavigation;
+  routeName: keyof MainStackParamList;
+}
+
+const GlassChrome = ({navigation, routeName}: Props) => {
+  const entryOrigin = useContext(MainTabHeaderOriginContext);
+  const {wallet, shop, search, swap} = useGlassChromeFeeds();
+  const isSwap = routeName === 'NexusSwap';
+  const isShop = routeName === 'NexusShop';
+  const idleSwapTransition = useSharedValue(0);
+  const swapTransition = swap?.transition ?? idleSwapTransition;
   const isInternetReachable = useAppSelector(
     state => state.info!.isInternetReachable,
   );
@@ -40,20 +57,17 @@ const GlassChrome: React.FC = () => {
   // shop's values rest at the same readings as these fallbacks.
   const fallbackScrollY = useSharedValue(0);
   const fallbackTransition = useSharedValue(0);
-  const fallbackMorphFrom = useSharedValue(0);
-  const fallbackHeaderShrink = useSharedValue(0);
+  const fallbackHeaderHeight = useDerivedValue(() => 0);
   const shopValuesRef = useRef({
     scrollY: fallbackScrollY,
     transition: fallbackTransition,
-    morphFrom: fallbackMorphFrom,
-    headerShrink: fallbackHeaderShrink,
+    headerHeight: fallbackHeaderHeight,
   });
   if (shop) {
     shopValuesRef.current = {
       scrollY: shop.scrollY,
       transition: shop.transition,
-      morphFrom: shop.morphFrom,
-      headerShrink: shop.headerShrink,
+      headerHeight: shop.headerHeight,
     };
   }
   const shopValues = shopValuesRef.current;
@@ -61,43 +75,49 @@ const GlassChrome: React.FC = () => {
   // wallet overlays and the shop's account drawer render above the old
   // in-screen bar's spot; the hoisted chrome steps aside for them
   const suppressed =
-    !wallet || wallet.barSuppressed || (shop?.drawerOpen ?? false);
+    !wallet ||
+    (!isSwap &&
+      (wallet.barSuppressed || (isShop && (shop?.drawerOpen ?? false))));
   const chromeOpacity = useSharedValue(suppressed ? 0 : 1);
   useEffect(() => {
     chromeOpacity.value = withTiming(suppressed ? 0 : 1, {duration: 150});
   }, [suppressed, chromeOpacity]);
 
   // the search screen takes the sheet whole
-  const fallbackSearchTransition = useSharedValue(0);
-  const searchTransitionRef = useRef(fallbackSearchTransition);
-  if (search) {
-    searchTransitionRef.current = search.transition;
-  }
-  const searchTransition = searchTransitionRef.current;
-  const searchPresented = search?.presented ?? false;
+  const searchTransition = search?.transition;
   const chromeStyle = useAnimatedStyle(() => ({
     opacity:
       chromeOpacity.value *
-      (searchPresented
-        ? 0
-        : interpolate(
-            searchTransition.value,
-            [0.9, 0.1],
-            [0, 1],
-            Extrapolation.CLAMP,
-          )),
+      (isSwap || !searchTransition
+        ? 1
+        : search?.presented
+          ? 0
+          : interpolate(
+              searchTransition.value,
+              [0.1, 0.9],
+              [1, 0],
+              Extrapolation.CLAMP,
+            )),
   }));
 
-  const shopPresented = shop?.presented ?? false;
   const onSelectSection = useCallback(
     (index: number) => {
-      if (shopPresented) {
-        shop?.onSelectSection(index);
-      } else {
-        wallet?.onSelectSection(index);
+      if (index === (isSwap ? 2 : isShop ? 1 : 0)) {
+        if (index === 0) wallet?.onSelectSection(0);
+        return;
+      }
+      if (isSwap && index === 0 && swap) swap.onSelectSection(0);
+      else if (isShop && index === 0 && shop) shop.onSelectSection(0);
+      else {
+        const origin = isSwap
+          ? swap?.headerHeight.value
+          : isShop
+            ? shop?.headerHeight.value
+            : undefined;
+        selectMainTab(navigation, index, origin ?? entryOrigin ?? undefined);
       }
     },
-    [shopPresented, shop, wallet],
+    [isSwap, isShop, swap, shop, wallet, navigation, entryOrigin],
   );
 
   if (!wallet) {
@@ -107,9 +127,10 @@ const GlassChrome: React.FC = () => {
   return (
     <Animated.View
       style={[StyleSheet.absoluteFill, chromeStyle]}
-      pointerEvents={suppressed || search ? 'none' : 'box-none'}>
+      pointerEvents={suppressed || (!isSwap && !!search) ? 'none' : 'box-none'}
+      aria-hidden={suppressed || (!isSwap && !!search)}>
       <LiquidGlassTabBar
-        activeIndex={shopPresented ? 1 : 0}
+        activeIndex={isSwap ? 2 : isShop ? 1 : 0}
         onSelectSection={onSelectSection}
         contentActivity={wallet.contentActivity}
         rowModels={wallet.rowModels}
@@ -117,14 +138,16 @@ const GlassChrome: React.FC = () => {
         txListScrollY={wallet.txListScrollY}
         listHeaderOffset={wallet.listHeaderOffset}
         showTxList={wallet.showTxList}
-        showShop={shop?.canvasActive ?? false}
+        showWallet={!isSwap && !isShop}
+        showSwap={isSwap && (swap?.canvasActive ?? false)}
+        swapTransition={swapTransition}
+        showShop={isShop && (shop?.canvasActive ?? false)}
         shopRowModels={shop?.rowModels ?? EMPTY_SHOP_MODELS}
         shopScrollY={shopValues.scrollY}
         shopLogos={shop?.logos ?? EMPTY_LOGOS}
         shopTransition={shopValues.transition}
-        shopMorphFrom={shopValues.morphFrom}
-        shopHeaderShrink={shopValues.headerShrink}
-        activeSheet={shopPresented ? 0 : wallet.activeSheet}
+        shopHeaderHeight={shopValues.headerHeight}
+        activeSheet={isSwap || isShop ? 0 : wallet.activeSheet}
         cardSwapOpacity={wallet.cardSwapOpacity}
         shopDisabled={!isInternetReachable}
       />

@@ -19,7 +19,7 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import QRCode from 'react-native-qrcode-svg';
 import {AddressType, newAddress} from 'react-native-nitro-lndltc';
 import {useFocusEffect, useIsFocused} from '@react-navigation/native';
-import {DrawerScreenProps} from '@react-navigation/drawer';
+import {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import {selectedAccountNamesSelector} from '../../reducers/wallets';
@@ -40,7 +40,6 @@ import CoinPair from '../../components/BasicSwap/CoinPair';
 import CoinSelector, {COINS} from '../../components/BasicSwap/CoinSelector';
 import {TimeLine} from '../../components/BasicSwap/Clock';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
-import MbsxBackButton from '../../components/BasicSwap/MbsxBackButton';
 import CopyButton from '../../components/BasicSwap/CopyButton';
 import {COIN_ICONS, swapCards} from '../../theme/basicswap/swapCards';
 import RemoveButton from '../../components/BasicSwap/RemoveButton';
@@ -61,10 +60,10 @@ import {
 import {withDeadline} from '../../services/basicswap/deadline';
 import {useSwapAuthorization} from '../../components/BasicSwap/useSwapAuthorization';
 import {stringifyRpc} from '../../utils/basicswap/json';
-import type {MbsxDrawerParamList} from '../../navigation/types';
+import type {BasicSwapStackParamList} from '../../navigation/types';
 import type {Deposit} from '../../services/basicswap/types';
 
-type Props = DrawerScreenProps<MbsxDrawerParamList, 'PayInDetail'>;
+type Props = StackScreenProps<BasicSwapStackParamList, 'PayInDetail'>;
 
 const PAYABLE = new Set(['WAITING', 'SEEN', 'SHORT']);
 const URI_SCHEMES: Record<string, {scheme: string; amount: string}> = {
@@ -195,12 +194,6 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
     offerSeen.current = null;
   }, [depositId]);
 
-  useEffect(() => {
-    navigation.setOptions({
-      headerLeft: () => <MbsxBackButton onPress={() => navigation.goBack()} />,
-      headerTitleContainerStyle: {left: 7},
-    });
-  }, [navigation]);
 
   const fetchDeposit = useCallback(() => {
     const deposits = listDeposits();
@@ -209,7 +202,7 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
     }
     const found = deposits.find(entry => entry.deposit_id === depositId);
     if (!found) {
-      navigation.navigate('RequestList');
+      navigation.popTo('RequestList');
       return;
     }
     setLoaded(found);
@@ -855,11 +848,6 @@ const look = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,
-  },
-  toolIcon: {
-    width: 18,
-    height: 18,
-    tintColor: '#484859',
   },
   requote: {
     marginTop: 12,

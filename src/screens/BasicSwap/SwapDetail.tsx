@@ -1,4 +1,4 @@
-import React, {useCallback, useContext, useEffect, useState} from 'react';
+import React, {useCallback, useContext, useState} from 'react';
 import {
   Image,
   ScrollView,
@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
-import {DrawerScreenProps} from '@react-navigation/drawer';
+import {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import {
@@ -24,7 +24,6 @@ import {
   shortId,
 } from '../../utils/basicswap/format';
 import {colors, getMbsxStyles} from '../../theme/basicswap';
-import MbsxBackButton from '../../components/BasicSwap/MbsxBackButton';
 import CopyButton, {CopyChip} from '../../components/BasicSwap/CopyButton';
 import {
   abandonSwap,
@@ -49,14 +48,14 @@ import {
 } from '../../utils/basicswap/stateText';
 import {coinString} from '../../components/BasicSwap/useSwapAmounts';
 import {isSwapComplete, swapSides, walletTitle} from '../../utils/basicswap/walletText';
-import type {MbsxDrawerParamList} from '../../navigation/types';
+import type {BasicSwapStackParamList} from '../../navigation/types';
 import type {
   SwapDetails,
   SwapTxn,
   SwapEvent,
 } from '../../services/basicswap/types';
 
-type Props = DrawerScreenProps<MbsxDrawerParamList, 'SwapDetail'>;
+type Props = StackScreenProps<BasicSwapStackParamList, 'SwapDetail'>;
 
 const REFUND_TX = [
   'Lock A Refund Spend',
@@ -310,12 +309,6 @@ const SwapDetail: React.FC<Props> = ({route, navigation}) => {
   const showDebug = useShowDebug();
   const utc = useShowUtcTimes();
 
-  useEffect(() => {
-    navigation.setOptions({
-      headerLeft: () => <MbsxBackButton onPress={() => navigation.goBack()} />,
-      headerTitleContainerStyle: {left: 7},
-    });
-  }, [navigation]);
 
   const [swap, setSwap] = useState<SwapDetails | null>(null);
   const [openEvent, setOpenEvent] = useState<number | null>(null);
@@ -328,7 +321,7 @@ const SwapDetail: React.FC<Props> = ({route, navigation}) => {
     }
     if (rv.error) {
       if (isGone(rv)) {
-        navigation.navigate('SwapList');
+        navigation.popTo('SwapList');
       }
       return;
     }
@@ -550,7 +543,7 @@ const SwapDetail: React.FC<Props> = ({route, navigation}) => {
               confirm="Permanently delete this swap, its history and its keys? Anything it still holds can't be recovered afterwards."
               onConfirm={async () => {
                 removeSwap(swapId);
-                navigation.navigate('SwapList');
+                navigation.popTo('SwapList');
                 return 'Removed';
               }}
             />
@@ -649,7 +642,7 @@ const SwapDetail: React.FC<Props> = ({route, navigation}) => {
             confirm="Permanently delete this swap, its history and its keys? Anything it still holds can't be recovered afterwards."
             onConfirm={async () => {
               removeSwap(swapId);
-              navigation.navigate('SwapList');
+              navigation.popTo('SwapList');
               return 'Removed';
             }}
           />
@@ -703,11 +696,6 @@ const look = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,
-  },
-  toolIcon: {
-    width: 18,
-    height: 18,
-    tintColor: '#484859',
   },
   requestButton: {
     marginTop: 14,

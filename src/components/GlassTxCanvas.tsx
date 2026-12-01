@@ -14,6 +14,7 @@ import {
   TileMode,
 } from '@shopify/react-native-skia';
 import {
+  type DerivedValue,
   Easing,
   Extrapolation,
   interpolate,
@@ -127,18 +128,16 @@ interface Props {
   listHeaderOffset: SharedValue<number>;
   // False while a card is open — the band shows the card's underlay instead.
   showTxList: boolean;
-  // Shop screen rows, drawn in place of the tx list while the shop is open.
-  // The whole shop layer slides with shopTransition (0 offscreen, 1 open).
+  showWallet: boolean;
+  // Shop rows follow the animated bottom edge of the gradient header.
   showShop: boolean;
+  showSwap: boolean;
+  swapTransition: SharedValue<number>;
   shopRowModels: ShopRowModels;
   shopScrollY: SharedValue<number>;
-  shopMorphFrom: SharedValue<number>;
+  shopHeaderHeight: DerivedValue<number>;
   shopLogos: ShopLogoImages;
   shopTransition: SharedValue<number>;
-  // how much the gradient card has shed above the rows: 0 on browse, the
-  // search block on the sections without a search pill. The rows ride the
-  // card's bottom edge, so they rise with it.
-  shopHeaderShrink: SharedValue<number>;
   // The card swap fade, shared with the native card views.
   cardSwapOpacity: SharedValue<number>;
   // Tab bar shrink (content activity) and press feedback.
@@ -159,13 +158,15 @@ const GlassTxCanvas: React.FC<Props> = props => {
     txListScrollY,
     listHeaderOffset,
     showTxList,
+    showWallet,
     showShop,
+    showSwap,
+    swapTransition,
     shopRowModels,
     shopScrollY,
-    shopMorphFrom,
+    shopHeaderHeight,
     shopLogos,
     shopTransition,
-    shopHeaderShrink,
     cardSwapOpacity,
     contentActivity,
     pressScale,
@@ -233,25 +234,6 @@ const GlassTxCanvas: React.FC<Props> = props => {
     }
   }, [showTxList, rowsMounted, rowsOpacity, rowsDrift]);
 
-  // the wallet rows crossfade with the shop hand-off: they sink and fade as
-  // the shop arrives and return with it, composed into the existing opacity
-  // and scroll transform so the hot path gains no layers. The crossfade only
-  // means anything while the shop layer is drawn — once it is dropped (the
-  // close cuts it before the morph plays out) the wallet is whole again.
-  const walletShopFade = useDerivedValue(() =>
-    !showShop
-      ? 1
-      : interpolate(
-          shopTransition.value,
-          [0.1, 0.5],
-          [1, 0],
-          Extrapolation.CLAMP,
-        ),
-  );
-  const walletRowsOpacity = useDerivedValue(
-    () => rowsOpacity.value * walletShopFade.value,
-  );
-
   // records visible rows into a UI-thread picture while scrolling
   // tx details retain declarative static rows
   const rowContext = useGlassTxRowContext();
@@ -309,9 +291,7 @@ const GlassTxCanvas: React.FC<Props> = props => {
     <Picture picture={shopList.picture} />
   ) : null;
 
-  // rows crossfade with the wallet's inside the sheet region while the
-  // cover fades ([0.2, 0.6]); their travel comes from riding the container
-  // boundary below, not a fade-drift of their own
+  // Rows arrive with the incoming surface and ride its header boundary.
   const shopLayerOpacity = useDerivedValue(() =>
     interpolate(
       shopTransition.value,
@@ -321,37 +301,15 @@ const GlassTxCanvas: React.FC<Props> = props => {
     ),
   );
 
-  // The shop list top moves only when the card sheds its search block;
-  // otherwise just the scroll offset does. Scrolling drives ONE mapper — the
-  // scroll group's translate; everything inside is in content coordinates.
-  const shopRowsBase =
-    getShopListTop(SCREEN_WIDTH, SCREEN_HEIGHT, insets.top) - canvasTop;
-  const shopRowsTop = useDerivedValue(
-    () => shopRowsBase - shopHeaderShrink.value,
-  );
-  // how far the container boundary (the gradient card's bottom edge) still
-  // is from its resting place: pinned at the wallet sheet's top through the
-  // cover fade ([0, 0.35]), travelling home over [0.35, 1]. The rows ride
-  // it, so the sheet and its content move as one container.
-  const shopTravel = useDerivedValue(() => {
-    const travelled = interpolate(
-      shopTransition.value,
-      [0.35, 1],
-      [0, 1],
-      Extrapolation.CLAMP,
-    );
-    return (
-      (shopMorphFrom.value - canvasTop - shopRowsTop.value) * (1 - travelled)
-    );
-  });
+  const shopRowsTop = useDerivedValue(() => shopHeaderHeight.value - canvasTop);
   const shopScrollTransform = useDerivedValue(() => [
-    {translateY: shopRowsTop.value - shopScrollY.value + shopTravel.value},
+    {translateY: shopRowsTop.value - shopScrollY.value},
   ]);
   // canvas-space bounds for the content-space group above
   // the clip follows the boundary: rows above it belong to the card's
   // territory and must never draw over it
   const shopMainClip = useDerivedValue(() => {
-    const top = Math.max(0, shopRowsTop.value + shopTravel.value);
+    const top = Math.max(0, shopRowsTop.value);
     return Skia.XYWHRect(0, top, SCREEN_WIDTH, Math.max(0, bandBottom - top));
   });
 
@@ -366,16 +324,8 @@ const GlassTxCanvas: React.FC<Props> = props => {
       ),
     },
   ]);
-  // Collapsed behind the settled shop, as the row clips are: the heading is
-  // the wallet's and must not draw over another screen.
-  const emptySheetClip = useMemo(
-    () => Skia.RRectXY(Skia.XYWHRect(0, 0, 0, 0), 0, 0),
-    [],
-  );
+  // The wallet heading is clipped to its sheet's rounded top edge.
   const sheetClip = useDerivedValue(() => {
-    if (walletShopFade.value <= 0) {
-      return emptySheetClip;
-    }
     return sheetTopClip(
       titleTopInCanvas(mainSheetsTranslationY.value, SCREEN_HEIGHT, canvasTop),
       SCREEN_WIDTH,
@@ -394,18 +344,13 @@ const GlassTxCanvas: React.FC<Props> = props => {
           listHeaderOffset.value,
         ) -
         txListScrollY.value +
-        rowsDrift.value +
-        (1 - walletShopFade.value) * 10,
+        rowsDrift.value,
     },
   ]);
 
   // A continuous plain pass through the bottom band avoids a raster seam
   // between separately clipped copies of the same rows.
   const listClip = useDerivedValue(() => {
-    // fully faded behind the settled shop: collapse instead of alpha-0 draws
-    if (walletShopFade.value <= 0) {
-      return emptyRect;
-    }
     const rowsTop = Math.max(
       0,
       rowsTopInCanvas(
@@ -426,9 +371,6 @@ const GlassTxCanvas: React.FC<Props> = props => {
   const bandClip = useMemo(
     () => Skia.XYWHRect(0, bandTop, SCREEN_WIDTH, bandBottom - bandTop),
     [bandTop, SCREEN_WIDTH, bandBottom],
-  );
-  const walletBandClip = useDerivedValue(() =>
-    walletShopFade.value <= 0 ? emptyRect : bandClip,
   );
 
   // only the capsule and its shadow slide, the band stays put
@@ -554,15 +496,15 @@ const GlassTxCanvas: React.FC<Props> = props => {
   // rows bring theirs inside the fade so it never pops; partial underlays
   // leave the band clear or they'd cover the native card sliding through it
   const fullCardUnderlay = underlay !== null && underlayCoversCard;
-  const sceneContent = (
+  const walletAndShopContent = (
     <>
-      {fullCardUnderlay ? (
+      {showWallet && fullCardUnderlay ? (
         <Rect rect={bandClip} color={SHEET_BACKGROUND} />
       ) : null}
-      {rowsNode ? (
-        <Group opacity={walletRowsOpacity}>
+      {showWallet && rowsNode ? (
+        <Group opacity={rowsOpacity}>
           {!fullCardUnderlay ? (
-            <Rect rect={walletBandClip} color={SHEET_BACKGROUND} />
+            <Rect rect={bandClip} color={SHEET_BACKGROUND} />
           ) : null}
           <Group clip={listClip}>
             <Group transform={contentTransform}>
@@ -572,8 +514,8 @@ const GlassTxCanvas: React.FC<Props> = props => {
           </Group>
         </Group>
       ) : null}
-      {rowsMounted && titleElements ? (
-        <Group opacity={walletRowsOpacity} clip={sheetClip}>
+      {showWallet && rowsMounted && titleElements ? (
+        <Group opacity={rowsOpacity} clip={sheetClip}>
           <Group transform={titleTransform}>{titleElements}</Group>
         </Group>
       ) : null}
@@ -585,9 +527,36 @@ const GlassTxCanvas: React.FC<Props> = props => {
           </Group>
         </Group>
       ) : null}
-      {underlayContent ? (
+      {showWallet && underlayContent ? (
         <Group clip={underlayClip}>{underlayContent}</Group>
       ) : null}
+    </>
+  );
+
+  const swapOpacity = useDerivedValue(() =>
+    showSwap
+      ? interpolate(
+          swapTransition.value,
+          [0.1, 0.5],
+          [0, 1],
+          Extrapolation.CLAMP,
+        )
+      : 0,
+  );
+  // Recorded pictures and paragraphs paint with their own alpha. Remove their
+  // drawing nodes while Swaps is visible, including in the frost pass below.
+  const sceneContent = (
+    <>
+      {showSwap ? (
+        <Rect rect={bandClip} color={SHEET_BACKGROUND} opacity={swapOpacity} />
+      ) : (
+        <>
+          {!showWallet ? (
+            <Rect rect={bandClip} color={SHEET_BACKGROUND} />
+          ) : null}
+          {walletAndShopContent}
+        </>
+      )}
     </>
   );
 

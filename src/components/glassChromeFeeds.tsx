@@ -5,7 +5,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import type {SharedValue} from 'react-native-reanimated';
+import type {DerivedValue, SharedValue} from 'react-native-reanimated';
 import type {SkPicture} from '@shopify/react-native-skia';
 
 import type {GlassTxRowModels} from './GlassTxRows';
@@ -35,7 +35,7 @@ export interface GlassWalletFeed {
 
 export interface GlassShopFeed {
   presented: boolean;
-  // outlives the close animation so the rows fade out with it
+  // Cut the rows before the header expands back to the wallet.
   canvasActive: boolean;
   // true while the transition is past the hand-off point (0.4): the shop's
   // header has taken over from the wallet's, which stops taking touches
@@ -44,12 +44,7 @@ export interface GlassShopFeed {
   scrollY: SharedValue<number>;
   logos: ShopLogoImages;
   transition: SharedValue<number>;
-  // the wallet top-half height the gradient card morphs from; the canvas
-  // rides the same boundary so the sheet and its rows travel together
-  morphFrom: SharedValue<number>;
-  // px the card has shed above the rows: 0 on browse, the search block on
-  // the sections that have no search pill. The rows ride the card's edge.
-  headerShrink: SharedValue<number>;
+  headerHeight: DerivedValue<number>;
   onSelectSection: (index: number) => void;
   drawerOpen: boolean;
   onBack: () => void;
@@ -65,14 +60,28 @@ export interface GlassSearchFeed {
   transition: SharedValue<number>;
 }
 
+export interface GlassSwapFeed {
+  presented: boolean;
+  canvasActive: boolean;
+  ownsHeader: boolean;
+  transition: SharedValue<number>;
+  headerHeight: DerivedValue<number>;
+  onSelectSection: (index: number) => void;
+}
+
 interface Feeds {
   wallet: GlassWalletFeed | null;
   shop: GlassShopFeed | null;
   search: GlassSearchFeed | null;
+  swap: GlassSwapFeed | null;
 }
 
 const WalletFeedContext = createContext<GlassWalletFeed | null>(null);
 const ShopFeedContext = createContext<GlassShopFeed | null>(null);
+const SwapFeedContext = createContext<GlassSwapFeed | null>(null);
+const SetSwapContext = createContext<(feed: GlassSwapFeed | null) => void>(
+  () => {},
+);
 const SearchFeedContext = createContext<GlassSearchFeed | null>(null);
 const SetWalletContext = createContext<(feed: GlassWalletFeed | null) => void>(
   () => {},
@@ -102,26 +111,31 @@ export const GlassChromeProvider: React.FC<{children: React.ReactNode}> = ({
 }) => {
   const [wallet, setWallet] = useState<GlassWalletFeed | null>(null);
   const [shop, setShop] = useState<GlassShopFeed | null>(null);
+  const [swap, setSwap] = useState<GlassSwapFeed | null>(null);
   const [search, setSearch] = useState<GlassSearchFeed | null>(null);
   const [rowsLayer, setRowsLayer] = useState<GlassRowsLayer | null>(null);
   return (
-    <SetWalletContext.Provider value={setWallet}>
-      <SetShopContext.Provider value={setShop}>
-        <SetSearchContext.Provider value={setSearch}>
-          <SetRowsLayerContext.Provider value={setRowsLayer}>
-            <WalletFeedContext.Provider value={wallet}>
-              <ShopFeedContext.Provider value={shop}>
-                <SearchFeedContext.Provider value={search}>
-                  <RowsLayerContext.Provider value={rowsLayer}>
-                    {children}
-                  </RowsLayerContext.Provider>
-                </SearchFeedContext.Provider>
-              </ShopFeedContext.Provider>
-            </WalletFeedContext.Provider>
-          </SetRowsLayerContext.Provider>
-        </SetSearchContext.Provider>
-      </SetShopContext.Provider>
-    </SetWalletContext.Provider>
+    <SetSwapContext.Provider value={setSwap}>
+      <SwapFeedContext.Provider value={swap}>
+        <SetWalletContext.Provider value={setWallet}>
+          <SetShopContext.Provider value={setShop}>
+            <SetSearchContext.Provider value={setSearch}>
+              <SetRowsLayerContext.Provider value={setRowsLayer}>
+                <WalletFeedContext.Provider value={wallet}>
+                  <ShopFeedContext.Provider value={shop}>
+                    <SearchFeedContext.Provider value={search}>
+                      <RowsLayerContext.Provider value={rowsLayer}>
+                        {children}
+                      </RowsLayerContext.Provider>
+                    </SearchFeedContext.Provider>
+                  </ShopFeedContext.Provider>
+                </WalletFeedContext.Provider>
+              </SetRowsLayerContext.Provider>
+            </SetSearchContext.Provider>
+          </SetShopContext.Provider>
+        </SetWalletContext.Provider>
+      </SwapFeedContext.Provider>
+    </SetSwapContext.Provider>
   );
 };
 
@@ -151,6 +165,17 @@ export const useGlassSearchFeedPublisher = (feed: GlassSearchFeed) => {
   useEffect(() => () => setSearch(null), [setSearch]);
 };
 
+export const useGlassSwapFeedPublisher = (feed: GlassSwapFeed) => {
+  const setSwap = useContext(SetSwapContext);
+  useEffect(() => {
+    setSwap(feed);
+  }, [feed, setSwap]);
+  useEffect(() => () => setSwap(null), [setSwap]);
+};
+
+export const useGlassSwapFeed = (): GlassSwapFeed | null =>
+  useContext(SwapFeedContext);
+
 // Shared values keep their identity for the canvas's life, so a memoized
 // layer publishes once and never re-renders subscribers again.
 export const useGlassRowsLayerPublisher = (layer: GlassRowsLayer) => {
@@ -177,5 +202,9 @@ export const useGlassChromeFeeds = (): Feeds => {
   const wallet = useContext(WalletFeedContext);
   const shop = useContext(ShopFeedContext);
   const search = useContext(SearchFeedContext);
-  return useMemo(() => ({wallet, shop, search}), [wallet, shop, search]);
+  const swap = useContext(SwapFeedContext);
+  return useMemo(
+    () => ({wallet, shop, search, swap}),
+    [wallet, shop, search, swap],
+  );
 };

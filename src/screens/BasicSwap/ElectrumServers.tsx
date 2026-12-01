@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import {useKeyboardHeight} from '../../components/BasicSwap/useKeyboardHeight';
 import {useFocusEffect} from '@react-navigation/native';
-import type {DrawerScreenProps} from '@react-navigation/drawer';
+import type {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
@@ -29,15 +29,14 @@ import {
   useUnsavedDraftGuard,
 } from './settingsDraft';
 import type {ServerRow} from './settingsDraft';
-import MbsxBackButton from '../../components/BasicSwap/MbsxBackButton';
 import {swapCards} from '../../theme/basicswap/swapCards';
 import {getMbsxStyles} from '../../theme/basicswap';
-import type {MbsxDrawerParamList} from '../../navigation/types';
+import type {BasicSwapStackParamList} from '../../navigation/types';
 
 const DEFAULT_MAX_ELECTRUM_SERVERS = 2;
 const REFRESH_MS = 5000;
 
-type Props = DrawerScreenProps<MbsxDrawerParamList, 'ElectrumServers'>;
+type Props = StackScreenProps<BasicSwapStackParamList, 'ElectrumServers'>;
 
 const ElectrumServers: React.FC<Props> = ({navigation, route}) => {
   const {coin} = route.params;
@@ -54,15 +53,6 @@ const ElectrumServers: React.FC<Props> = ({navigation, route}) => {
   const [saving, setSaving] = useState(false);
   useUnsavedDraftGuard(dirty, 'ElectrumServers');
 
-  useEffect(() => {
-    navigation.setOptions?.({
-      title: `${coin.toUpperCase()} Servers`,
-      headerLeft: () => (
-        <MbsxBackButton onPress={() => navigation.navigate('MbsxSettings')} />
-      ),
-      headerTitleContainerStyle: {left: 7},
-    });
-  }, [navigation, coin]);
 
   useEffect(() => {
     if (!config) {

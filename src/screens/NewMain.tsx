@@ -52,8 +52,6 @@ import {
   useGlassTxRowModels,
 } from '../components/GlassTxRows';
 import GlassTransactionList from '../components/GlassTransactionList';
-import SwapEntryRow from '../components/BasicSwap/SwapEntryRow';
-import {entryScreen} from '../navigation/basicswapMenu';
 import MainHeader from '../components/MainHeader';
 import LiquidGlassWalletModal from './../components/Modals/LiquidGlassWalletModal';
 import LiquidGlassAlertModal from '../components/Modals/LiquidGlassAlertModal';
@@ -61,6 +59,7 @@ import {getTabBarClearance, SHOP_TAB} from '../components/glassTabBarLayout';
 import {
   GlassWalletFeed,
   useGlassShopFeed,
+  useGlassSwapFeed,
   useGlassWalletFeedPublisher,
 } from '../components/glassChromeFeeds';
 import PinModalContent from '../components/Modals/PinModalContent';
@@ -226,15 +225,17 @@ const NewMain: React.FC<Props> = props => {
   // wallet's header elements fade out/in with that same value so the two
   // headers crossfade (and track the back-swipe scrub)
   const shopFeed = useGlassShopFeed();
-  const shopOwnsHeader = shopFeed?.ownsHeader ?? false;
+  const swapFeed = useGlassSwapFeed();
+  const tabFeed = swapFeed ?? shopFeed;
+  const shopOwnsHeader = tabFeed?.ownsHeader ?? false;
   const idleShopTransition = useSharedValue(0);
   // hold the last shop transition across the feed-null teardown commit: a
   // dead shop's transition rests at 0 (same as idle), and keeping the
   // identity stable stops the fade style + header memos rebuilding (and the
   // header re-applying) right after the close
   const shopTransitionRef = useRef(idleShopTransition);
-  if (shopFeed) {
-    shopTransitionRef.current = shopFeed.transition;
+  if (tabFeed) {
+    shopTransitionRef.current = tabFeed.transition;
   }
   const shopTransition = shopTransitionRef.current;
   const shopHeaderFadeStyle = useAnimatedStyle(() => ({
@@ -809,18 +810,6 @@ const NewMain: React.FC<Props> = props => {
         activeTab={activeTab}
         onPressTab={handleTabPress}
         isInternetReachable={!!isInternetReachable}
-      />
-      <SwapEntryRow
-        mainSheetsTranslationY={mainSheetsTranslationY}
-        visible={activeTab === 0}
-        folded={isBottomSheetFolded}
-        onPress={() => {
-          const screen = entryScreen();
-          navigation.navigate(
-            'MbsxStack',
-            screen ? {screen, initial: false} : undefined,
-          );
-        }}
       />
 
       {BottomSheetMemo}
