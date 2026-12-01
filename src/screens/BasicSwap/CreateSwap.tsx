@@ -7,11 +7,11 @@ import React, {
 } from 'react';
 import {
   Image,
+  Keyboard,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -21,12 +21,21 @@ import {AddressType, newAddress} from 'react-native-nitro-lndltc';
 import {StackScreenProps} from '@react-navigation/stack';
 import {useFocusEffect} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import Glass from '../../components/Wrappers/Glass';
 import GlassSwitch from '../../components/Buttons/GlassSwitch';
-import BlueButtonV2 from '../../components/ButtonsV2/BlueButtonV2';
+import BlueButtonV2, {
+  BUTTON_HEIGHT_RATIO,
+} from '../../components/ButtonsV2/BlueButtonV2';
 import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
 import {ScreenSizeContext} from '../../context/screenSize';
+import SwapTextInput from '../../components/BasicSwap/SwapTextInput';
 import {triggerLightFeedback} from '../../utils/haptic';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {
@@ -530,10 +539,6 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
       rateAcknowledged,
     ]),
   );
-  const walletName = ltcAccount
-    ? `Nexus Wallet: ${ltcAccount}`
-    : 'Nexus Wallet';
-
   // Every check submit makes before it commits, so confirmSwap never needs to call it
   const validate = (): {message: string; feeNote?: string} | null => {
     if (!isRunning()) {
@@ -751,6 +756,35 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
 
   const from = Number(amountFrom);
   const to = Number(amountTo);
+  const detailsComplete =
+    coinChosen &&
+    offeredCoins.includes(coinTo) &&
+    Number.isFinite(from) &&
+    from > 0 &&
+    Number.isFinite(to) &&
+    to > 0 &&
+    addressTo.trim() !== '' &&
+    !addressInvalid &&
+    (buysToHost ||
+      (offeredCoins.includes(buyCoin) &&
+        buyAddress.trim() !== '' &&
+        !buyAddressInvalid));
+  const showActions = detailsComplete || busy;
+  const footerBottom = keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 12);
+  const footerHeight = useSharedValue(0);
+  useEffect(() => {
+    footerHeight.value = withTiming(
+      showActions ? SCREEN_HEIGHT * BUTTON_HEIGHT_RATIO + 8 + footerBottom : 0,
+      {duration: 200, easing: Easing.out(Easing.cubic)},
+    );
+  }, [showActions, SCREEN_HEIGHT, footerBottom, footerHeight]);
+  const footerStyle = useAnimatedStyle(() => ({
+    height: footerHeight.value,
+    opacity: Math.min(
+      1,
+      footerHeight.value / (SCREEN_HEIGHT * BUTTON_HEIGHT_RATIO),
+    ),
+  }));
   const rateLine =
     coinChosen && from > 0 && to > 0
       ? `1 ${sendCoin} ≈ ${coinString(to / from)} ${receiveCoin}`
@@ -1017,7 +1051,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
             : 'Select the coin to receive first'}
         </Text>
       )}
-      <TextInput
+      <SwapTextInput
         key={coinChosen ? 'address-on' : 'address-off'}
         testID="mbsx-address-to"
         style={[look.receiver, coinChosen ? null : styles.inputDisabled]}
@@ -1025,6 +1059,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
         placeholderTextColor="#9AA0AE"
         value={addressTo}
         onChangeText={setAddressTo}
+        onFocus={() => showAmount(payIn ? 'from' : 'to')}
         editable={coinChosen}
         autoCapitalize="none"
       />
@@ -1049,11 +1084,11 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
   );
 
   return (
-    <View style={[styles.container, {paddingBottom: keyboardHeight}]}>
+    <View style={styles.container}>
       <ScrollView
         ref={scrollRef}
         style={look.scroller}
-        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         contentContainerStyle={[
           styles.scroll,
           keyboardHeight > 0 ? {paddingBottom: 24} : null,
@@ -1069,7 +1104,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
             amountY.current.from = event.nativeEvent.layout.y;
           }}>
           <View style={look.amountRow}>
-            <TextInput
+            <SwapTextInput
               testID="mbsx-amount-from"
               style={[
                 look.amount,
@@ -1080,6 +1115,8 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
               value={amounts.fromCoin}
               onChangeText={typeAmount('from', 'coin')}
               keyboardType="decimal-pad"
+              returnKeyType="done"
+              onSubmitEditing={Keyboard.dismiss}
               autoCorrect={false}
               underlineColorAndroid="transparent"
               onFocus={() => showAmount('from')}
@@ -1089,7 +1126,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
           {payIn ? coinMenu : null}
           <View style={look.metaRow}>
             <View style={look.fiatLine}>
-              <TextInput
+              <SwapTextInput
                 testID="mbsx-usd-from"
                 style={[
                   look.fiatInput,
@@ -1100,6 +1137,8 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
                 value={amounts.fromUsd}
                 onChangeText={typeAmount('from', 'usd')}
                 keyboardType="decimal-pad"
+                returnKeyType="done"
+                onSubmitEditing={Keyboard.dismiss}
                 onFocus={() => showAmount('from')}
               />
               <Text style={look.fiat}>{currency}</Text>
@@ -1121,9 +1160,9 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
               {`${coinString(Number(balances.unconfirmed) / 1e8)} ${HOST_COIN} unconfirmed`}
             </Text>
           ) : null}
-          <Text style={look.fromLine}>
-            {payIn ? 'From Another Wallet' : `From ${walletName}`}
-          </Text>
+          {payIn ? (
+            <Text style={look.fromLine}>From Another Wallet</Text>
+          ) : null}
           {payIn ? addressBlock : null}
           {spendNote !== '' ? (
             <Text testID="mbsx-spend-note" style={styles.error}>
@@ -1155,7 +1194,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
             amountY.current.to = event.nativeEvent.layout.y;
           }}>
           <View style={look.amountRow}>
-            <TextInput
+            <SwapTextInput
               testID="mbsx-amount-to"
               style={[look.amount, {fontSize: amountFontSize(amounts.toCoin)}]}
               placeholder="0"
@@ -1163,6 +1202,8 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
               value={amounts.toCoin}
               onChangeText={typeAmount('to', 'coin')}
               keyboardType="decimal-pad"
+              returnKeyType="done"
+              onSubmitEditing={Keyboard.dismiss}
               autoCorrect={false}
               underlineColorAndroid="transparent"
               onFocus={() => showAmount('to')}
@@ -1171,7 +1212,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
           </View>
           {payIn ? buyMenu : coinMenu}
           <View style={[look.fiatLine, look.fiatLineBelow]}>
-            <TextInput
+            <SwapTextInput
               testID="mbsx-usd-to"
               style={[look.fiatInput, {width: fiatFieldWidth(amounts.toUsd)}]}
               placeholder="0"
@@ -1179,23 +1220,24 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
               value={amounts.toUsd}
               onChangeText={typeAmount('to', 'usd')}
               keyboardType="decimal-pad"
+              returnKeyType="done"
+              onSubmitEditing={Keyboard.dismiss}
               onFocus={() => showAmount('to')}
             />
             <Text style={look.fiat}>{currency}</Text>
           </View>
           {!payIn ? (
             addressBlock
-          ) : buysToHost ? (
-            <Text style={look.fromLine}>{`To ${walletName}`}</Text>
-          ) : (
+          ) : buysToHost ? null : (
             <>
-              <TextInput
+              <SwapTextInput
                 testID="mbsx-buy-address"
                 style={look.receiver}
                 placeholder="Receive Address"
                 placeholderTextColor="#9AA0AE"
                 value={buyAddress}
                 onChangeText={setBuyAddress}
+                onFocus={() => showAmount('to')}
                 autoCapitalize="none"
               />
               {buyAddressInvalid ? (
@@ -1392,53 +1434,52 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
           </View>
         ) : null}
       </ScrollView>
-      <View
-        style={[
-          look.footer,
-          {
-            paddingBottom:
-              keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 12),
-          },
-        ]}>
-        {confirming ? (
-          <View style={look.confirmActions}>
-            <View style={look.confirmAction}>
-              <WhiteButtonV2
-                testID="mbsx-confirm-cancel"
-                textValue="Cancel"
-                onPress={() => setConfirming(false)}
-                disabled={busy}
-              />
-            </View>
-            <View style={look.confirmAction}>
+      <Animated.View
+        style={[look.footer, footerStyle]}
+        pointerEvents={showActions ? 'auto' : 'none'}>
+        {showActions ? (
+          <View style={[look.footerContent, {paddingBottom: footerBottom}]}>
+            {confirming ? (
+              <View style={look.confirmActions}>
+                <View style={look.confirmAction}>
+                  <WhiteButtonV2
+                    testID="mbsx-confirm-cancel"
+                    textValue="Cancel"
+                    onPress={() => setConfirming(false)}
+                    disabled={busy}
+                  />
+                </View>
+                <View style={look.confirmAction}>
+                  <BlueButtonV2
+                    testID="mbsx-submit"
+                    textValue="Get Offers"
+                    loading={busy}
+                    onPress={() => void submit()}
+                    disabled={
+                      blockNote !== '' || (noOffers && !noOffersAcknowledged)
+                    }
+                  />
+                </View>
+              </View>
+            ) : (
               <BlueButtonV2
                 testID="mbsx-submit"
                 textValue="Get Offers"
                 loading={busy}
-                onPress={() => void submit()}
+                onPress={confirmSwap}
                 disabled={
-                  blockNote !== '' || (noOffers && !noOffersAcknowledged)
+                  !connected ||
+                  !coinChosen ||
+                  addressInvalid ||
+                  buyAddressInvalid ||
+                  blockNote !== '' ||
+                  (offReference && !rateAcknowledged)
                 }
               />
-            </View>
+            )}
           </View>
-        ) : (
-          <BlueButtonV2
-            testID="mbsx-submit"
-            textValue="Get Offers"
-            loading={busy}
-            onPress={confirmSwap}
-            disabled={
-              !connected ||
-              !coinChosen ||
-              addressInvalid ||
-              buyAddressInvalid ||
-              blockNote !== '' ||
-              (offReference && !rateAcknowledged)
-            }
-          />
-        )}
-      </View>
+        ) : null}
+      </Animated.View>
       {prompt}
     </View>
   );
@@ -1468,10 +1509,12 @@ const look = StyleSheet.create({
   },
   amount: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 56,
     fontSize: 36,
+    lineHeight: 44,
     color: colors.text,
-    paddingVertical: 4,
+    // iOS insets the native text rect by this padding, including placeholders.
+    padding: 0,
     textAlignVertical: 'center',
   },
   coinPill: {
@@ -1752,9 +1795,12 @@ const look = StyleSheet.create({
     flex: 1,
   },
   footer: {
+    overflow: 'hidden',
+    backgroundColor: colors.page,
+  },
+  footerContent: {
     paddingHorizontal: 16,
     paddingTop: 8,
-    backgroundColor: colors.page,
   },
   confirmCard: {
     backgroundColor: '#fff',

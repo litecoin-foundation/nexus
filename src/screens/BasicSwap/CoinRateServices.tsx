@@ -4,14 +4,13 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useKeyboardHeight} from '../../components/BasicSwap/useKeyboardHeight';
 import type {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import SwapTextInput from '../../components/BasicSwap/SwapTextInput';
 import {useAppSelector} from '../../store/hooks';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
 import {getNetwork} from '../../services/basicswap/network';
@@ -66,7 +65,6 @@ const CoinRateServices: React.FC<Props> = () => {
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = getMbsxStyles(SCREEN_HEIGHT);
   const bottom = useBottomInset();
-  const keyboardHeight = useKeyboardHeight();
   const results = useAppSelector(state => state.mbsx.rateResults);
   const [saved, setSaved] = useState<RateServices | null>(null);
   const [draft, setDraftState] = useState<RateServices | null>(null);
@@ -156,7 +154,7 @@ const CoinRateServices: React.FC<Props> = () => {
     setKey: (value: string) => void,
   ) => (
     <>
-      <TextInput
+      <SwapTextInput
         testID={`mbsx-rates-${source}-key`}
         style={styles.input}
         value={key}
@@ -178,7 +176,7 @@ const CoinRateServices: React.FC<Props> = () => {
   );
 
   return (
-    <View style={[styles.container, {paddingBottom: keyboardHeight}]}>
+    <View style={styles.container}>
       <ScrollView
         contentContainerStyle={[styles.scroll, {paddingBottom: bottom}]}>
         {getNetwork() === 'regtest' ? (

@@ -6,15 +6,14 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useKeyboardHeight} from '../../components/BasicSwap/useKeyboardHeight';
 import {useFocusEffect} from '@react-navigation/native';
 import type {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import SwapTextInput from '../../components/BasicSwap/SwapTextInput';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {
@@ -75,7 +74,6 @@ const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = getMbsxStyles(SCREEN_HEIGHT);
   const bottom = useBottomInset();
-  const keyboardHeight = useKeyboardHeight();
   const dispatch = useAppDispatch();
   const storedJson = useAppSelector(state => state.mbsx.settingsStoredJson);
   const {config, setConfig, dirty, saved} = useSettingsDraft();
@@ -259,7 +257,7 @@ const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
   const urlError = url.trim() ? serverUrlError(list, url) : '';
 
   return (
-    <View style={[styles.container, {paddingBottom: keyboardHeight}]}>
+    <View style={styles.container}>
       <ScrollView
         contentContainerStyle={[styles.scroll, {paddingBottom: bottom}]}>
         <View style={swapCards.card}>
@@ -292,7 +290,7 @@ const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
         </View>
         <View style={swapCards.card}>
           <Text style={styles.inputLabel}>URL</Text>
-          <TextInput
+          <SwapTextInput
             testID="mbsx-server-url"
             style={styles.input}
             value={url}
@@ -404,7 +402,7 @@ const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
             <Text style={swapCards.section}>Add CA Certificate</Text>
             <View style={swapCards.card}>
               <Text style={styles.inputLabel}>Label</Text>
-              <TextInput
+              <SwapTextInput
                 testID="mbsx-server-ca-label"
                 style={styles.input}
                 value={certLabel}
@@ -412,7 +410,7 @@ const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
                 autoCapitalize="none"
               />
               <Text style={styles.inputLabel}>Certificate (PEM)</Text>
-              <TextInput
+              <SwapTextInput
                 testID="mbsx-server-ca-pem"
                 style={[styles.input, styles.pemInput]}
                 value={certPem}

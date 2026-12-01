@@ -10,11 +10,9 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useKeyboardHeight} from '../../components/BasicSwap/useKeyboardHeight';
 import Clipboard from '@react-native-clipboard/clipboard';
 import QRCode from 'react-native-qrcode-svg';
 import {AddressType, newAddress} from 'react-native-nitro-lndltc';
@@ -22,6 +20,7 @@ import {useFocusEffect, useIsFocused} from '@react-navigation/native';
 import {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import SwapTextInput from '../../components/BasicSwap/SwapTextInput';
 import {selectedAccountNamesSelector} from '../../reducers/wallets';
 import {useAppSelector} from '../../store/hooks';
 import {triggerLightFeedback} from '../../utils/haptic';
@@ -150,7 +149,6 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
   const styles = getMbsxStyles(SCREEN_HEIGHT);
   const bottom = useBottomInset();
   const scrollRef = useRef<ScrollView>(null);
-  const keyboardHeight = useKeyboardHeight();
   const showRaw = useShowRawStates();
   const showDebug = useShowDebug();
   const {depositId} = route.params;
@@ -355,10 +353,6 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
     (needsTarget &&
       (coinTo === '' ||
         (coinTo !== HOST_COIN && addressToInput.trim() === '')));
-  const walletName = ltcAccount
-    ? `Nexus Wallet: ${ltcAccount}`
-    : 'Nexus Wallet';
-
   const requestWithTarget = async () => {
     triggerLightFeedback();
     setError('');
@@ -402,11 +396,10 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
     <View style={styles.container}>
       <ScrollView
         ref={scrollRef}
-        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.scroll,
-          {paddingBottom: bottom + keyboardHeight},
+          {paddingBottom: bottom},
         ]}>
         <View style={swapCards.card}>
           <View style={swapCards.historyRow}>
@@ -591,7 +584,7 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
               <Text style={styles.inputLabel}>
                 {`Refund Address (${deposit.coin})`}
               </Text>
-              <TextInput
+              <SwapTextInput
                 testID="mbsx-payin-refund-address"
                 style={styles.input}
                 value={refundInput}
@@ -654,7 +647,7 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
                   ? `No offer met ${deposit.min_amount_to} ${deposit.coin_to}. Lower it to try again.`
                   : `Swap the ${deposit.received} ${deposit.coin} received for at least`}
               </Text>
-              <TextInput
+              <SwapTextInput
                 testID="mbsx-payin-floor"
                 style={styles.input}
                 value={floor}
@@ -672,6 +665,7 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
                 }
                 placeholder={`${coinTo} to Receive`}
                 keyboardType="decimal-pad"
+                returnKeyType="done"
               />
               {rateValue ? (
                 <View style={look.quoteRow}>
@@ -688,16 +682,12 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
                   )}% below the ${reference.label}.`}
                 </Text>
               ) : null}
-              {needsTarget && coinTo === HOST_COIN ? (
-                <Text testID="mbsx-payin-to-wallet" style={swapCards.note}>
-                  {`To ${walletName}`}
-                </Text>
-              ) : needsTarget && coinTo !== '' ? (
+              {needsTarget && coinTo !== HOST_COIN && coinTo !== '' ? (
                 <>
                   <Text style={styles.inputLabel}>
                     {`Receive Address (${coinTo})`}
                   </Text>
-                  <TextInput
+                  <SwapTextInput
                     testID="mbsx-payin-address-to"
                     style={styles.input}
                     value={addressToInput}

@@ -9,6 +9,7 @@ import React, {
 import {
   ActivityIndicator,
   BackHandler,
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -41,6 +42,7 @@ import BasicSwapStack, {
 import {selectMainTab} from '../navigation/mainTabs';
 import type {MainStackParamList} from '../navigation/types';
 import {useSwapSession} from '../components/BasicSwap/useSwapSession';
+import {useKeyboardHeight} from '../components/BasicSwap/useKeyboardHeight';
 import StartingScreen from '../components/BasicSwap/StartingScreen';
 import BridgeStatus from '../components/BasicSwap/BridgeStatus';
 import AnchorDispute from '../components/BasicSwap/AnchorDispute';
@@ -124,6 +126,14 @@ const NexusSwap = ({
   const headerHeight =
     getShopHeaderHeight(width, height, insets.top) - getShopSearchBlock(height);
   const bottomBandHeight = getTabBarBandHeight(height, insets.bottom);
+  const keyboardHeight = useKeyboardHeight(true);
+  // Android resizes the activity. On iOS the keyboard covers the full window.
+  const bottomClearance =
+    keyboardHeight > 0
+      ? Platform.OS === 'ios'
+        ? keyboardHeight
+        : 0
+      : bottomBandHeight;
   const desiredHeight = sectionIndex === -1 ? cardHeight : headerHeight;
   const targetHeight = useSharedValue(desiredHeight);
   const finishClose = useCallback(() => {
@@ -227,7 +237,6 @@ const NexusSwap = ({
     height: animatedHeaderHeight.value,
   }));
   const contentStyle = useAnimatedStyle(() => {
-    const offset = animatedHeaderHeight.value - headerHeight;
     return {
       opacity: beneathCut.value
         ? 0
@@ -237,8 +246,7 @@ const NexusSwap = ({
             [0, 1],
             Extrapolation.CLAMP,
           ),
-      bottom: bottomBandHeight + offset,
-      transform: [{translateY: offset}],
+      top: animatedHeaderHeight.value,
     };
   });
   const segmentsStyle = useAnimatedStyle(() => {
@@ -291,10 +299,11 @@ const NexusSwap = ({
           />
         </Animated.View>
         <Animated.View
+          testID="nexus-swap-content"
           style={[
             styles.content,
             {
-              top: headerHeight,
+              bottom: bottomClearance,
               left: insets.left,
               right: insets.right,
             },

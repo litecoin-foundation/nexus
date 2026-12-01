@@ -9,7 +9,6 @@ import mbsxReducer, {draftLoaded} from '../../reducers/basicswap';
 import ElectrumServers from './ElectrumServers';
 import {applyConfig, getInfo, readConfig} from '../../services/basicswap';
 
-jest.mock('../../components/BasicSwap/useKeyboardHeight', () => ({useKeyboardHeight: () => 0}));
 jest.mock('../../components/Buttons/HeaderButton', () => () => null);
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({addListener: () => () => {}, navigate: jest.fn()}),

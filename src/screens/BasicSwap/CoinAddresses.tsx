@@ -11,16 +11,15 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useKeyboardHeight} from '../../components/BasicSwap/useKeyboardHeight';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {StackScreenProps} from '@react-navigation/stack';
 import {useFocusEffect} from '@react-navigation/native';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import SwapTextInput from '../../components/BasicSwap/SwapTextInput';
 import {useAppSelector} from '../../store/hooks';
 import {
   forgetAddress,
@@ -54,7 +53,6 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
   const [address, setAddress] = useState('');
   const [label, setLabel] = useState('');
   const [addressError, setAddressError] = useState('');
-  const keyboardHeight = useKeyboardHeight();
   const scrollRef = useRef<ScrollView>(null);
   const fieldY = useRef<Record<string, number>>({});
   const showField = (key: string) => {
@@ -130,13 +128,12 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
   };
 
   return (
-    <View style={[styles.container, {paddingBottom: keyboardHeight}]}>
+    <View style={styles.container}>
       <ScrollView
         ref={scrollRef}
-        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
           styles.scroll,
-          {paddingBottom: bottom + keyboardHeight},
+          {paddingBottom: bottom},
         ]}
         keyboardShouldPersistTaps="handled">
         <View style={swapCards.card}>
@@ -169,7 +166,7 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
           }}>
           <Text style={styles.inputLabel}>{`${coin} Address`}</Text>
           <View style={look.receiverRow}>
-            <TextInput
+            <SwapTextInput
               testID="mbsx-address-input"
               style={look.receiver}
               placeholder="Address"
@@ -217,7 +214,7 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
             </Text>
           ) : null}
           <Text style={styles.inputLabel}>Label</Text>
-          <TextInput
+          <SwapTextInput
             testID="mbsx-address-label"
             style={look.receiver}
             placeholder="Optional"
@@ -251,7 +248,7 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
               onLayout={event => {
                 fieldY.current[entry.address] = event.nativeEvent.layout.y;
               }}>
-              <TextInput
+              <SwapTextInput
                 testID={`mbsx-saved-label-${entry.address}`}
                 style={look.labelInput}
                 placeholder="Add a Label"

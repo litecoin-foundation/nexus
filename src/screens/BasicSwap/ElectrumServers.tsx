@@ -4,15 +4,14 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useKeyboardHeight} from '../../components/BasicSwap/useKeyboardHeight';
 import {useFocusEffect} from '@react-navigation/native';
 import type {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import SwapTextInput from '../../components/BasicSwap/SwapTextInput';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {coinServers, getInfo, isRunning, serverList} from '../../services/basicswap';
@@ -43,7 +42,6 @@ const ElectrumServers: React.FC<Props> = ({navigation, route}) => {
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = getMbsxStyles(SCREEN_HEIGHT);
   const bottom = useBottomInset();
-  const keyboardHeight = useKeyboardHeight();
   const dispatch = useAppDispatch();
   const storedJson = useAppSelector(state => state.mbsx.settingsStoredJson);
   const {config, setConfig, dirty, saved} = useSettingsDraft();
@@ -115,13 +113,13 @@ const ElectrumServers: React.FC<Props> = ({navigation, route}) => {
   const servers = coinServers(settings);
 
   return (
-    <View style={[styles.container, {paddingBottom: keyboardHeight}]}>
+    <View style={styles.container}>
       <ScrollView
         contentContainerStyle={[styles.scroll, {paddingBottom: bottom}]}>
         {electrum ? (
           <View style={swapCards.card}>
             <Text style={styles.inputLabel}>Kept Connected</Text>
-            <TextInput
+            <SwapTextInput
               testID="mbsx-servers-cap"
               style={styles.input}
               value={
@@ -136,6 +134,7 @@ const ElectrumServers: React.FC<Props> = ({navigation, route}) => {
                 setConfig(prev => editCoinCap(prev, coin, text))
               }
               keyboardType="numeric"
+              returnKeyType="done"
             />
           </View>
         ) : null}

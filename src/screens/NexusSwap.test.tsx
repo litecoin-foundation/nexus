@@ -1,5 +1,12 @@
 import React from 'react';
-import {StyleSheet, Text} from 'react-native';
+import {
+  DeviceEventEmitter,
+  Dimensions,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  Text,
+} from 'react-native';
 import Animated from 'react-native-reanimated';
 import {act, render} from '@testing-library/react-native';
 import {configureStore} from '@reduxjs/toolkit';
@@ -76,6 +83,18 @@ jest.mock('../animations/useNewMainAnims', () => ({
   getFoldedTopHalfHeight: () => 400,
   getNewMainSheetPoints: () => ({}),
 }));
+jest.mock('../animations/useMainTabTransition', () => ({
+  useMainTabTransition: (targetHeight: {value: number}) => ({
+    transition: {value: 1},
+    headerHeight: targetHeight,
+    surfaceOpacity: {value: 1},
+    beneathCut: {value: 0},
+    presented: true,
+    ownsHeader: true,
+    canvasActive: true,
+    close: jest.fn(),
+  }),
+}));
 
 const navigation = {popTo: jest.fn(), dispatch: jest.fn()};
 const mount = (accepted: boolean) => {
@@ -96,9 +115,17 @@ const mount = (accepted: boolean) => {
 beforeEach(() => {
   jest.clearAllMocks();
   jest
+    .spyOn(Keyboard, 'addListener')
+    .mockImplementation((event, listener) =>
+      DeviceEventEmitter.addListener(event, listener),
+    );
+  jest.spyOn(Keyboard, 'scheduleLayoutAnimation').mockImplementation(() => {});
+  jest
     .mocked(useSwapSession)
     .mockReturnValue({checkedConsent: true, retry: jest.fn()});
 });
+
+afterEach(() => jest.restoreAllMocks());
 
 it('shows the shared animated header before mounting any swap content for new consent', () => {
   const {view} = mount(false);
@@ -178,3 +205,60 @@ it('keeps the current form mounted through a native engine reconnect', () => {
   view.unmount();
   expect(unmount).toHaveBeenCalledTimes(1);
 });
+
+it.each(['ios', 'android'] as const)(
+  'reserves keyboard space once and restores tab clearance on %s',
+  platform => {
+    const os = jest.replaceProperty(Platform, 'OS', platform);
+    try {
+      const {view} = mount(true);
+      const bottomEdge = () => {
+        const style = StyleSheet.flatten(
+          view.getByTestId('nexus-swap-content').props.style,
+        );
+        return style.bottom;
+      };
+      const tabClearance = bottomEdge();
+      expect(tabClearance).toBeGreaterThan(0);
+      const changeKeyboard = (height: number) => {
+        act(() => {
+          DeviceEventEmitter.emit(
+            platform === 'ios' ? 'keyboardWillChangeFrame' : 'keyboardDidShow',
+            {
+              duration: 250,
+              easing: 'keyboard',
+              endCoordinates: {
+                height,
+                width: 420,
+                screenX: 0,
+                screenY: Dimensions.get('window').height - height,
+              },
+            },
+          );
+        });
+      };
+      changeKeyboard(347);
+      expect(bottomEdge()).toBe(platform === 'ios' ? 347 : 0);
+      expect(Keyboard.scheduleLayoutAnimation).toHaveBeenCalledWith(
+        expect.objectContaining({duration: 250, easing: 'keyboard'}),
+      );
+      // A keyboard language or accessory change can alter its height.
+      changeKeyboard(391);
+      expect(bottomEdge()).toBe(platform === 'ios' ? 391 : 0);
+      act(() => {
+        DeviceEventEmitter.emit(
+          platform === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+          {duration: 250, easing: 'keyboard'},
+        );
+      });
+      expect(bottomEdge()).toBe(tabClearance);
+      expect(Keyboard.scheduleLayoutAnimation).toHaveBeenLastCalledWith({
+        duration: 250,
+        easing: 'keyboard',
+      });
+      view.unmount();
+    } finally {
+      os.restore();
+    }
+  },
+);

@@ -1,4 +1,5 @@
 import React from 'react';
+import {Keyboard} from 'react-native';
 import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
 import {Provider} from 'react-redux';
 import {configureStore} from '@reduxjs/toolkit';
@@ -111,6 +112,32 @@ const renderScreen = (connected = false, rates = {}) => {
 };
 
 describe('CreateSwap', () => {
+  it('gives every numeric input its own keyboard dismiss control', () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
+    const adapter = jest.requireMock('../../services/basicswap');
+    adapter.requestSwap.mockClear();
+    try {
+      const {getByTestId} = renderScreen();
+      const accessoryIds = new Set<string>();
+      for (const id of [
+        'mbsx-amount-from',
+        'mbsx-usd-from',
+        'mbsx-amount-to',
+        'mbsx-usd-to',
+      ]) {
+        const input = getByTestId(id);
+        expect(input.props.inputAccessoryViewID).toEqual(expect.any(String));
+        accessoryIds.add(input.props.inputAccessoryViewID);
+        fireEvent(input, 'submitEditing');
+      }
+      expect(dismiss).toHaveBeenCalledTimes(4);
+      expect(accessoryIds.size).toBe(4);
+      expect(adapter.requestSwap).not.toHaveBeenCalled();
+    } finally {
+      dismiss.mockRestore();
+    }
+  });
+
   it('uses the selected coin’s saved receiver and requires an explicit refund address', () => {
     const adapter = jest.requireMock('../../services/basicswap');
     adapter.savedAddresses.mockClear();
@@ -230,7 +257,7 @@ describe('CreateSwap', () => {
     expect(getByTestId('mbsx-amount-from')).toBeEnabled();
     expect(getByTestId('mbsx-scan')).toBeDisabled();
     expect(getByTestId('mbsx-addresses')).toBeDisabled();
-    expect(getByTestId('mbsx-submit')).toBeDisabled();
+    expect(queryByTestId('mbsx-submit')).toBeNull();
     expect(getByTestId('mbsx-select-coin-note')).toBeTruthy();
 
     fireEvent.press(getByTestId('mbsx-coin-pill'));
@@ -242,6 +269,51 @@ describe('CreateSwap', () => {
     expect(getByTestId('mbsx-scan')).toBeEnabled();
     expect(getByTestId('mbsx-addresses')).toBeEnabled();
     expect(queryByTestId('mbsx-select-coin-note')).toBeNull();
+  });
+
+  it('shows Get Offers only while the required swap details are complete', () => {
+    const adapter = jest.requireMock('../../services/basicswap');
+    adapter.validateAddress.mockImplementation((_coin: string, address: string) =>
+      address !== 'invalid',
+    );
+    try {
+      const {getByTestId, queryByTestId} = renderScreen();
+      expect(queryByTestId('mbsx-submit')).toBeNull();
+      fireEvent.press(getByTestId('mbsx-coin-pill'));
+      fireEvent.press(getByTestId('mbsx-coin-BTC'));
+      fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
+      fireEvent.changeText(getByTestId('mbsx-amount-to'), '2');
+      expect(queryByTestId('mbsx-submit')).toBeNull();
+      for (const address of ['   ', 'invalid']) {
+        fireEvent.changeText(getByTestId('mbsx-address-to'), address);
+        expect(queryByTestId('mbsx-submit')).toBeNull();
+      }
+      fireEvent.changeText(getByTestId('mbsx-address-to'), 'receiver');
+      expect(getByTestId('mbsx-submit')).toBeTruthy();
+      fireEvent.changeText(getByTestId('mbsx-amount-from'), '0');
+      expect(queryByTestId('mbsx-submit')).toBeNull();
+      fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
+      expect(getByTestId('mbsx-submit')).toBeTruthy();
+      fireEvent.changeText(getByTestId('mbsx-amount-to'), '');
+      expect(queryByTestId('mbsx-submit')).toBeNull();
+    } finally {
+      adapter.validateAddress.mockImplementation(() => true);
+    }
+  });
+
+  it('requires a refund address when paying in to receive Litecoin', () => {
+    const {getByTestId, queryByTestId} = renderScreen();
+    fireEvent.press(getByTestId('mbsx-flip'));
+    fireEvent.press(getByTestId('mbsx-coin-pill'));
+    fireEvent.press(getByTestId('mbsx-coin-BTC'));
+    fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
+    fireEvent.changeText(getByTestId('mbsx-amount-to'), '2');
+    expect(queryByTestId('mbsx-buy-address')).toBeNull();
+    expect(queryByTestId('mbsx-submit')).toBeNull();
+    fireEvent.changeText(getByTestId('mbsx-address-to'), 'my-refund');
+    expect(getByTestId('mbsx-submit')).toBeTruthy();
+    fireEvent.changeText(getByTestId('mbsx-address-to'), '');
+    expect(queryByTestId('mbsx-submit')).toBeNull();
   });
 
   it('flipped, pays in a coin with no host wallet and asks where to refund it', () => {
@@ -362,17 +434,19 @@ describe('CreateSwap', () => {
       connected: true,
       coins: {LTC: {bridge_supported: true}, BTC: {bridge_supported: true}},
     });
-    adapter.getSwapFundingOutputs.mockReturnValueOnce({
+    adapter.getSwapFundingOutputs.mockReturnValue({
       error: "Too small for the swap server's fees: send at least 0.01176 LTC",
       min_amount: '0.01176',
     });
     adapter.isRunning.mockReturnValue(true);
     try {
-      const {getByTestId} = renderScreen();
+      const {getByTestId} = renderScreen(true);
 
       fireEvent.press(getByTestId('mbsx-coin-pill'));
       fireEvent.press(getByTestId('mbsx-coin-BTC'));
+      fireEvent.changeText(getByTestId('mbsx-address-to'), 'receiver');
       fireEvent.changeText(getByTestId('mbsx-amount-from'), '0.0026');
+      fireEvent.changeText(getByTestId('mbsx-amount-to'), '0.0001');
 
       expect(getByTestId('mbsx-bridge-note')).toHaveTextContent(
         "Too small for the swap server's fees: send at least 0.01176 LTC",
@@ -380,6 +454,7 @@ describe('CreateSwap', () => {
       expect(getByTestId('mbsx-submit')).toBeDisabled();
     } finally {
       adapter.isRunning.mockReturnValue(false);
+      adapter.getSwapFundingOutputs.mockReturnValue({error: 'not running'});
     }
   });
 
@@ -416,7 +491,7 @@ describe('CreateSwap', () => {
       fireEvent.changeText(getByTestId('mbsx-address-to'), 'refund');
       fireEvent.changeText(getByTestId('mbsx-buy-address'), 'not FIRO');
       expect(getByTestId('mbsx-buy-address-error')).toBeTruthy();
-      expect(getByTestId('mbsx-submit')).toBeDisabled();
+      expect(queryByTestId('mbsx-submit')).toBeNull();
       fireEvent.changeText(getByTestId('mbsx-buy-address'), 'firo-dest');
       fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
       fireEvent.changeText(getByTestId('mbsx-amount-to'), '2');
@@ -446,7 +521,7 @@ describe('CreateSwap', () => {
     }
   });
 
-  it('stops at a missing field without starting the swap', () => {
+  it('keeps Get Offers hidden for a missing address without starting a swap', () => {
     const adapter = jest.requireMock('../../services/basicswap');
     const haptic = jest.requireMock('../../utils/haptic');
     adapter.selectAndLeasePrevouts.mockClear();
@@ -465,11 +540,7 @@ describe('CreateSwap', () => {
       fireEvent.press(getByTestId('mbsx-coin-BTC'));
       fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
       fireEvent.changeText(getByTestId('mbsx-amount-to'), '2');
-      fireEvent.press(getByTestId('mbsx-submit'));
-
-      expect(getByTestId('mbsx-error')).toHaveTextContent(
-        'Missing receive address',
-      );
+      expect(queryByTestId('mbsx-submit')).toBeNull();
       expect(queryByTestId('mbsx-confirm')).toBeNull();
       expect(haptic.triggerLightFeedback).not.toHaveBeenCalled();
       expect(adapter.selectAndLeasePrevouts).not.toHaveBeenCalled();

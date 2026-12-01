@@ -34,7 +34,6 @@ jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => true,
 }));
 
-jest.mock('../../components/BasicSwap/useKeyboardHeight', () => ({useKeyboardHeight: () => 0}));
 
 jest.mock('react-native-nitro-lndltc', () => ({
   AddressType: {WITNESS_PUBKEY_HASH: 0, UNUSED_WITNESS_PUBKEY_HASH: 2},
@@ -387,9 +386,7 @@ describe('PayInDetail', () => {
       expect(shown.getByTestId('mbsx-payin-requote')).toBeDisabled();
 
       fireEvent.press(shown.getByTestId('mbsx-payin-coin-to-LTC'));
-      expect(shown.getByTestId('mbsx-payin-to-wallet')).toHaveTextContent(
-        'To Nexus Wallet: main',
-      );
+      expect(shown.queryByTestId('mbsx-payin-to-wallet')).toBeNull();
       fireEvent.press(shown.getByTestId('mbsx-payin-requote'));
       await act(async () =>
         shown.UNSAFE_getByType(PinModalContent).props.handleValidationSuccess(),

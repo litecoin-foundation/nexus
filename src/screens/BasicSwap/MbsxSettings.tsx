@@ -12,7 +12,6 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -23,6 +22,7 @@ import notifee from '@notifee/react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import SwapTextInput from '../../components/BasicSwap/SwapTextInput';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {getMbsxStyles} from '../../theme/basicswap';
 import {COIN_ICONS, coinPlate, swapCards} from '../../theme/basicswap/swapCards';
@@ -411,7 +411,7 @@ const MbsxSettings: React.FC = () => {
   );
 
   return (
-    <View style={[styles.container, {paddingBottom: keyboardHeight}]}>
+    <View style={styles.container}>
       <ScrollView
         style={look.scroller}
         contentContainerStyle={[
@@ -732,14 +732,14 @@ const MbsxSettings: React.FC = () => {
             <Text style={[swapCards.section, look.blockTitle]}>Bridge</Text>
             <View style={swapCards.card}>
               <Text style={styles.inputLabel}>Pubkey</Text>
-              <TextInput
+              <SwapTextInput
                 style={styles.input}
                 value={config.bridge_pubkey}
                 onChangeText={bridge_pubkey => edit({bridge_pubkey})}
                 autoCapitalize="none"
               />
               <Text style={styles.inputLabel}>Host</Text>
-              <TextInput
+              <SwapTextInput
                 testID="mbsx-bridge-host"
                 style={styles.input}
                 value={config.bridge_host}
@@ -750,13 +750,14 @@ const MbsxSettings: React.FC = () => {
                 autoCapitalize="none"
               />
               <Text style={styles.inputLabel}>Port</Text>
-              <TextInput
+              <SwapTextInput
                 style={styles.input}
                 value={config.bridge_port ? String(config.bridge_port) : ''}
                 onChangeText={text =>
                   edit({bridge_port: text ? Number(text) : undefined})
                 }
                 keyboardType="numeric"
+                returnKeyType="done"
               />
             </View>
 
@@ -765,7 +766,7 @@ const MbsxSettings: React.FC = () => {
             </Text>
             <View style={swapCards.card}>
               <Text style={styles.inputLabel}>Kept Connected per Coin</Text>
-              <TextInput
+              <SwapTextInput
                 testID="mbsx-max-electrum-servers"
                 style={styles.input}
                 value={
@@ -778,6 +779,7 @@ const MbsxSettings: React.FC = () => {
                   edit({max_electrum_servers: text ? Number(text) : undefined})
                 }
                 keyboardType="numeric"
+                returnKeyType="done"
               />
             </View>
 
@@ -823,7 +825,7 @@ const MbsxSettings: React.FC = () => {
             </Text>
             <View style={swapCards.card}>
               <Text style={styles.inputLabel}>Label</Text>
-              <TextInput
+              <SwapTextInput
                 testID="mbsx-cert-label"
                 style={styles.input}
                 value={certLabel}
@@ -833,7 +835,7 @@ const MbsxSettings: React.FC = () => {
               <Text style={styles.inputLabel}>
                 Host (Blank for Every Server)
               </Text>
-              <TextInput
+              <SwapTextInput
                 testID="mbsx-cert-host"
                 style={styles.input}
                 value={certHost}
@@ -841,15 +843,16 @@ const MbsxSettings: React.FC = () => {
                 autoCapitalize="none"
               />
               <Text style={styles.inputLabel}>Port</Text>
-              <TextInput
+              <SwapTextInput
                 testID="mbsx-cert-port"
                 style={styles.input}
                 value={certPort}
                 onChangeText={setCertPort}
                 keyboardType="numeric"
+                returnKeyType="done"
               />
               <Text style={styles.inputLabel}>Certificate (PEM)</Text>
-              <TextInput
+              <SwapTextInput
                 testID="mbsx-cert-pem"
                 style={[styles.input, styles.pemInput]}
                 value={certPem}
