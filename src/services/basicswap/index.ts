@@ -56,7 +56,7 @@ import {
   restoreBirthday,
   storedSeedKeyId,
 } from './mainKey';
-import {consentDue} from './consent';
+import {consentDueLocally} from './consent';
 import {notifySignatureWait, notifySwapEnded} from './notify';
 import {scheduleWakes} from './wake';
 
@@ -698,7 +698,7 @@ export const resumeIfNeeded = async () => {
   await removeRetiredData().catch(error =>
     console.warn('mbsx could not finish old wallet cleanup', error),
   );
-  if (await consentDue().catch(() => true)) {
+  if (await consentDueLocally().catch(() => true)) {
     return false;
   }
   if (isRunning() || starting) {

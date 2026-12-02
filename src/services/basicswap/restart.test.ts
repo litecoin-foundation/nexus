@@ -17,7 +17,7 @@ import {
   swapDataOwnershipIssue,
   start,
 } from './index';
-import {consentDue} from './consent';
+import {consentDueLocally} from './consent';
 import {
   loadOrCreateConfig,
   MBSX_DATA_DIR,
@@ -92,7 +92,7 @@ jest.mock('./mainKey', () => ({
 }));
 jest.mock('./notify', () => ({notifySwapEnded: jest.fn()}));
 jest.mock('./consent', () => ({
-  consentDue: jest.fn(() => Promise.resolve(false)),
+  consentDueLocally: jest.fn(() => Promise.resolve(false)),
 }));
 jest.mock('./wake', () => ({scheduleWakes: jest.fn()}));
 
@@ -428,7 +428,7 @@ describe('saveWalletSeed', () => {
 
   it('finishes a retired directory on the next launch even without new consent', async () => {
     paths.add(retired);
-    (consentDue as jest.Mock).mockResolvedValueOnce(true);
+    (consentDueLocally as jest.Mock).mockResolvedValueOnce(true);
     await expect(resumeIfNeeded()).resolves.toBe(false);
     expect(paths.has(retired)).toBe(false);
     expect(paths.has(keyIdPath)).toBe(true);
@@ -800,11 +800,11 @@ describe('resumeIfNeeded', () => {
       coins: {},
     });
 
-    (consentDue as jest.Mock).mockResolvedValueOnce(true);
+    (consentDueLocally as jest.Mock).mockResolvedValueOnce(true);
     expect(await resumeIfNeeded()).toBe(false);
     expect(nitro.initialise).not.toHaveBeenCalled();
 
-    (consentDue as jest.Mock).mockResolvedValueOnce(false);
+    (consentDueLocally as jest.Mock).mockResolvedValueOnce(false);
     expect(await resumeIfNeeded()).toBe(true);
     expect(nitro.initialise).toHaveBeenCalledTimes(1);
   });

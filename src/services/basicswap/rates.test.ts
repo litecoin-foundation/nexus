@@ -1,6 +1,6 @@
 import {getItem} from '../../utils/keychain';
 import {getTor, isTorReady} from '../../utils/tor';
-import {consentDue} from './consent';
+import {consentDueLocally} from './consent';
 import {readConfig} from './config';
 import {getNetwork} from './network';
 import {
@@ -21,7 +21,7 @@ jest.mock('../../utils/tor', () => ({
   getTor: jest.fn(),
   isTorReady: jest.fn(),
 }));
-jest.mock('./consent', () => ({consentDue: jest.fn()}));
+jest.mock('./consent', () => ({consentDueLocally: jest.fn()}));
 jest.mock('./config', () => ({readConfig: jest.fn()}));
 jest.mock('./network', () => ({getNetwork: jest.fn(() => 'mainnet')}));
 
@@ -317,7 +317,7 @@ describe('startRateFetcher', () => {
     jest.clearAllMocks();
     global.fetch = fetchMock as any;
     (getNetwork as jest.Mock).mockReturnValue('mainnet');
-    (consentDue as jest.Mock).mockResolvedValue(false);
+    (consentDueLocally as jest.Mock).mockResolvedValue(false);
     (readConfig as jest.Mock).mockResolvedValue({
       coins: {
         ltc: {enabled: true},
@@ -333,12 +333,12 @@ describe('startRateFetcher', () => {
   afterEach(() => stop());
 
   it('waits for saved consent before contacting a rate provider', async () => {
-    (consentDue as jest.Mock).mockResolvedValue(true);
+    (consentDueLocally as jest.Mock).mockResolvedValue(true);
     (getItem as jest.Mock).mockResolvedValue(null);
     stop = startRateFetcher(jest.fn(), () => false);
     await settle();
     expect(fetchMock).not.toHaveBeenCalled();
-    (consentDue as jest.Mock).mockResolvedValue(false);
+    (consentDueLocally as jest.Mock).mockResolvedValue(false);
     refreshRates();
     await settle();
     expect(fetchMock).toHaveBeenCalledTimes(2);

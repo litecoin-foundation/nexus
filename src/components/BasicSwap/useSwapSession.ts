@@ -53,7 +53,7 @@ export const useSwapSession = () => {
       dispatch(setStartupStep(null));
       dispatch(setTorApplied(null));
       dispatch(setFirstStart(null));
-      const needsConsent = await consentDue().catch(() => true);
+      const needsConsent = await consentDue(tor === true).catch(() => true);
       if (left) {
         return;
       }

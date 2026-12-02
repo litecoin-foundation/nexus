@@ -2,7 +2,7 @@ import type {AppDispatch} from '../../store';
 import {getItem, setItem} from '../../utils/keychain';
 import {getTor, isTorReady} from '../../utils/tor';
 import {readConfig} from './config';
-import {consentDue} from './consent';
+import {consentDueLocally} from './consent';
 import {ratesCleared, ratesFetched} from '../../reducers/basicswap';
 import {getNetwork} from './network';
 
@@ -401,7 +401,7 @@ export const startRateFetcher = (
     }
     busy = true;
     try {
-      if (await consentDue()) {
+      if (await consentDueLocally()) {
         return;
       }
       const services = await readRateServices();
