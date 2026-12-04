@@ -25,6 +25,7 @@ import {addressesCleared} from '../../reducers/basicswapAddresses';
 import {mbsxCleared, setError, setRunning, setTorApplied} from '../../reducers/basicswap';
 import {
   applyTorSetting,
+  autoRemoveDays,
   loadOrCreateConfig,
   MBSX_DATA_DIR,
   MBSX_ROOT_DIR,
@@ -60,6 +61,7 @@ import {notifySignatureWait, notifySwapEnded} from './notify';
 import {scheduleWakes} from './wake';
 
 export {
+  autoRemoveDays,
   coinServers,
   defaultConfig,
   electrumUrlError,
@@ -1508,6 +1510,64 @@ export const removeRequests = async (
     }
   }
   return {removed, refused};
+};
+
+const isoSeconds = (iso: unknown) => Date.parse(`${iso}Z`) / 1000;
+
+// The latest time anything under the request moved: its own times, its swaps'
+// and their events. NaN when one does not read, which no cutoff passes.
+export const requestSettledAt = (
+  request: SwapRequestDetails,
+  swaps: SwapDetails[],
+): number =>
+  Math.max(
+    ...[
+      request.created_at,
+      request.expire_at,
+      ...swaps.flatMap(swap => [
+        swap.created_at,
+        swap.expire_at,
+        ...(swap.events ?? []).map(event => event.time ?? event.created_at),
+      ]),
+    ].map(isoSeconds),
+  );
+
+/** Removes what Remove Finished and Remove Expired would, once settled that many days. */
+export const autoRemoveRequests = (days: number, now: number) =>
+  removeRequests(request => {
+    if (!requestFinished(request) && !requestExpired(request)) {
+      return false;
+    }
+    const swaps = swapsOf(request);
+    return (
+      swaps !== null &&
+      requestSettledAt(request, swaps) <= now - days * 24 * 60 * 60
+    );
+  });
+
+const AUTO_REMOVE_MS = 60 * 60 * 1000;
+
+export const startAutoRemover = (): (() => void) => {
+  let busy = false;
+  const tick = async () => {
+    if (busy || !isRunning()) {
+      return;
+    }
+    busy = true;
+    try {
+      const days = autoRemoveDays(await readConfig());
+      if (days !== null) {
+        await autoRemoveRequests(days, Math.floor(Date.now() / 1000));
+      }
+    } catch (e) {
+      console.warn('mbsx auto remove failed', e);
+    } finally {
+      busy = false;
+    }
+  };
+  void tick();
+  const timer = setInterval(() => void tick(), AUTO_REMOVE_MS);
+  return () => clearInterval(timer);
 };
 
 export const describeRemoval = (

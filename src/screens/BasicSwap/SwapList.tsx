@@ -31,7 +31,11 @@ import CoinPair from '../../components/BasicSwap/CoinPair';
 import {TimeLine} from '../../components/BasicSwap/Clock';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
 import {swapCards} from '../../theme/basicswap/swapCards';
-import {swapStateText, useShowRawStates} from '../../utils/basicswap/stateText';
+import {
+  swapStateText,
+  useAutoRemove,
+  useShowRawStates,
+} from '../../utils/basicswap/stateText';
 import {swapSides, walletTitle} from '../../utils/basicswap/walletText';
 import type {BasicSwapStackParamList} from '../../navigation/types';
 import type {SwapSummary} from '../../services/basicswap/types';
@@ -47,6 +51,7 @@ const SwapList: React.FC<Props> = ({navigation}) => {
   const recovering = useSwapRecovery();
   const error = useAppSelector(state => state.mbsx.error);
   const showRaw = useShowRawStates();
+  const autoRemove = useAutoRemove();
   const [swaps, setSwaps] = useState<SwapSummary[]>([]);
   const [reserved, setReserved] = useState<bigint | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -114,17 +119,19 @@ const SwapList: React.FC<Props> = ({navigation}) => {
         </TouchableOpacity>
         {/* Removes the request each finished swap belongs to, since a swap on
             its own leaves the request that funded it behind. */}
-        <RemoveButton
-          testID="mbsx-remove-finished"
-          label="Remove Finished"
-          confirm="Permanently delete every finished swap, with its history and keys, and the requests they belong to?"
-          disabled={!running}
-          onConfirm={async () => {
-            const rv = await removeRequests(requestFinished);
-            fetchSwaps();
-            return describeRemoval(rv, 'Nothing finished to remove');
-          }}
-        />
+        {autoRemove ? null : (
+          <RemoveButton
+            testID="mbsx-remove-finished"
+            label="Remove Finished"
+            confirm="Permanently delete every finished swap, with its history and keys, and the requests they belong to?"
+            disabled={!running}
+            onConfirm={async () => {
+              const rv = await removeRequests(requestFinished);
+              fetchSwaps();
+              return describeRemoval(rv, 'Nothing finished to remove');
+            }}
+          />
+        )}
       </View>
       {reserved !== null && reserved > 0n ? (
         <Text style={styles.empty}>

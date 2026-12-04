@@ -67,6 +67,9 @@ export type MbsxConfig = {
   proxy?: {host: string; port: number; timeout_seconds?: number};
   // Nexus's own; the module ignores keys it does not read.
   revoke_open_requests_on_exit?: boolean;
+  // Absent means on, after AUTO_REMOVE_DAYS.
+  auto_remove?: boolean;
+  auto_remove_days?: number;
   show_raw_states?: boolean;
   notify_swaps?: boolean;
   show_debug?: boolean;
@@ -75,6 +78,18 @@ export type MbsxConfig = {
 };
 
 export const CONFIG_VERSION = 7;
+
+export const AUTO_REMOVE_DAYS = 30;
+export const AUTO_REMOVE_MIN_DAYS = 2;
+
+// Null when off. A hand-edited value below the minimum counts as the minimum.
+export const autoRemoveDays = (config: MbsxConfig | null): number | null =>
+  config?.auto_remove === false
+    ? null
+    : Math.max(
+        AUTO_REMOVE_MIN_DAYS,
+        config?.auto_remove_days ?? AUTO_REMOVE_DAYS,
+      );
 
 const CLIENT_NAME = 'nexus';
 

@@ -23,6 +23,7 @@ import type {
 } from '../../services/basicswap';
 import {draftChanged, draftLoaded, draftSaved, setError} from '../../reducers/basicswap';
 import {getNetwork} from '../../services/basicswap/network';
+import {AUTO_REMOVE_MIN_DAYS} from '../../services/basicswap/config';
 
 const SETTINGS_ROUTES = [
   'MbsxSettings',
@@ -298,6 +299,17 @@ export const draftProblem = (config: MbsxConfig): DraftProblem | null => {
   if (badCap(config.max_electrum_servers)) {
     return {
       message: 'Servers kept connected must be a whole number, at least 1',
+      coin: '',
+    };
+  }
+  const days = config.auto_remove_days;
+  if (
+    config.auto_remove !== false &&
+    days !== undefined &&
+    !(Number.isInteger(days) && days >= AUTO_REMOVE_MIN_DAYS)
+  ) {
+    return {
+      message: `Remove after must be a whole number of days, at least ${AUTO_REMOVE_MIN_DAYS}`,
       coin: '',
     };
   }

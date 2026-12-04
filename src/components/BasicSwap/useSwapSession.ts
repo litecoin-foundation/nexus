@@ -10,6 +10,7 @@ import {
   reconcileNow,
   mountSection,
   start,
+  startAutoRemover,
 } from '../../services/basicswap';
 import {consentDue} from '../../services/basicswap/consent';
 import {startRateFetcher} from '../../services/basicswap/rates';
@@ -34,6 +35,7 @@ export const useSwapSession = () => {
   const torEnabled = useAppSelector(state => state.settings.torEnabled);
   const torRef = useRef(torEnabled);
   torRef.current = torEnabled;
+  const running = useAppSelector(state => state.mbsx.running);
 
   useEffect(() => {
     const subscription = onStartup(step => dispatch(setStartupStep(step)));
@@ -123,6 +125,8 @@ export const useSwapSession = () => {
     () => startRateFetcher(dispatch, () => torRef.current === true),
     [dispatch],
   );
+
+  useEffect(() => (running ? startAutoRemover() : undefined), [running]);
 
   // Seeded first: the event fires only on a change, never on the current state.
   useEffect(() => {

@@ -1,7 +1,7 @@
 import {useCallback, useState} from 'react';
 import {useFocusEffect} from '@react-navigation/native';
 
-import {readConfig} from '../../services/basicswap';
+import {autoRemoveDays, readConfig} from '../../services/basicswap';
 
 const COIN_NAMES: Record<string, string> = {
   LTC: 'Litecoin',
@@ -113,6 +113,25 @@ const useConfigFlag = (
         live = false;
       };
     }, [flag]),
+  );
+  return on;
+};
+
+// On until the config is read, so the bulk remove buttons never flash up
+export const useAutoRemove = () => {
+  const [on, setOn] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      readConfig().then(config => {
+        if (live) {
+          setOn(autoRemoveDays(config) !== null);
+        }
+      });
+      return () => {
+        live = false;
+      };
+    }, []),
   );
   return on;
 };
