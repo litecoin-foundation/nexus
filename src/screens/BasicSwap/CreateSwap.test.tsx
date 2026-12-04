@@ -58,6 +58,7 @@ jest.mock('../../services/basicswap', () => ({
   selectAndLeasePrevouts: jest.fn(),
   serialisePrevout: jest.fn(),
   swapBalances: jest.fn(() => Promise.resolve(null)),
+  addressErrorText: jest.fn((coin: string) => `Not a ${coin} address`),
   validateAddress: jest.fn(() => true),
 }));
 

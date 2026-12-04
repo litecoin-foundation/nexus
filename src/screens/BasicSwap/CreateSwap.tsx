@@ -59,6 +59,7 @@ import {
   selectAndLeasePrevouts,
   serialisePrevout,
   swapBalances,
+  addressErrorText,
   validateAddress,
   rememberAddress,
   type SavedAddress,
@@ -552,7 +553,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
       };
     }
     if (!validateAddress(coinTo, addressTo)) {
-      return {message: `Not a ${coinTo} address`};
+      return {message: addressErrorText(coinTo, addressTo)};
     }
     // Amounts are entered in whole coins; the module holds the only conversion.
     try {
@@ -584,7 +585,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
         return {message: 'Missing receive address'};
       }
       if (!validateAddress(buyCoin, buyAddress)) {
-        return {message: `Not a ${buyCoin} address`};
+        return {message: addressErrorText(buyCoin, buyAddress)};
       }
     }
     return null;
@@ -1028,7 +1029,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
       />
       {addressInvalid ? (
         <Text testID="mbsx-address-error" style={styles.error}>
-          Not a {coinTo} address
+          {addressErrorText(coinTo, addressTo)}
         </Text>
       ) : null}
       {addressTools({
@@ -1198,7 +1199,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
               />
               {buyAddressInvalid ? (
                 <Text testID="mbsx-buy-address-error" style={styles.error}>
-                  Not a {buyCoin} address
+                  {addressErrorText(buyCoin, buyAddress)}
                 </Text>
               ) : null}
               {addressTools({

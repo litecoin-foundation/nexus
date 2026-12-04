@@ -1,10 +1,14 @@
 import NitroBSX from 'react-native-nitro-bsx';
 
-import {start, validateAddress} from './index';
+import {addressErrorText, start, validateAddress} from './index';
 
 jest.mock('react-native-nitro-bsx', () => ({
   __esModule: true,
-  default: {isRunning: jest.fn(() => true), validateAddress: jest.fn()},
+  default: {
+    isRunning: jest.fn(() => true),
+    validateAddress: jest.fn(),
+    addressError: jest.fn(),
+  },
 }));
 jest.mock('@dr.pogodin/react-native-fs', () => ({
   exists: jest.fn(async () => false),
@@ -25,6 +29,7 @@ jest.mock('./notify', () => ({}));
 jest.mock('./wake', () => ({}));
 
 const nativeValidate = NitroBSX.validateAddress as jest.Mock;
+const nativeError = NitroBSX.addressError as jest.Mock;
 
 describe('validateAddress', () => {
   beforeAll(() => start());
@@ -40,5 +45,27 @@ describe('validateAddress', () => {
       throw new Error("Unable to get coin interface for 'FIRO'");
     });
     expect(validateAddress('FIRO', 'a-firo-address')).toBe(false);
+  });
+});
+
+describe('addressErrorText', () => {
+  it('says which format the coin needs', () => {
+    nativeError.mockReturnValueOnce('base58');
+    expect(addressErrorText('BTC', '1legacy')).toBe(
+      'Invalid format (requires a bech32 segwit address)',
+    );
+    nativeError.mockReturnValueOnce('witness_version');
+    expect(addressErrorText('BTC', 'bc1ptaproot')).toBe(
+      "Invalid format (Taproot isn't supported, use a segwit v0 address)",
+    );
+  });
+
+  it('names the coin for anything else', () => {
+    nativeError.mockReturnValueOnce('invalid');
+    expect(addressErrorText('LTC', 'junk')).toBe('Not a LTC address');
+    nativeError.mockImplementationOnce(() => {
+      throw new Error("Unable to get coin interface for 'FIRO'");
+    });
+    expect(addressErrorText('FIRO', 'junk')).toBe('Not a FIRO address');
   });
 });
