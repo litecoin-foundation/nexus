@@ -536,18 +536,16 @@ const SwapDetail: React.FC<Props> = ({route, navigation}) => {
             onPress={() => navigation.goBack()}>
             <Text style={styles.buttonText}>Done</Text>
           </TouchableOpacity>
-          {complete ? null : (
-            <RemoveButton
-              testID="mbsx-remove-swap"
-              label="Delete Swap"
-              confirm="Permanently delete this swap, its history and its keys? Anything it still holds can't be recovered afterwards."
-              onConfirm={async () => {
-                removeSwap(swapId);
-                navigation.popTo('SwapList');
-                return 'Removed';
-              }}
-            />
-          )}
+          <RemoveButton
+            testID="mbsx-remove-swap"
+            label="Delete Swap"
+            confirm="Permanently delete this swap, its history and its keys? Anything it still holds can't be recovered afterwards."
+            onConfirm={async () => {
+              removeSwap(swapId);
+              navigation.popTo('SwapList');
+              return 'Removed';
+            }}
+          />
         </ScrollView>
       </View>
     );
@@ -634,19 +632,6 @@ const SwapDetail: React.FC<Props> = ({route, navigation}) => {
           valueStyle={look.idValue}
         />
 
-        {/* Removes this swap alone; the request that funded it stays. */}
-        {isTerminalState(swap.state) ? (
-          <RemoveButton
-            testID="mbsx-remove-swap"
-            label="Delete Swap"
-            confirm="Permanently delete this swap, its history and its keys? Anything it still holds can't be recovered afterwards."
-            onConfirm={async () => {
-              removeSwap(swapId);
-              navigation.popTo('SwapList');
-              return 'Removed';
-            }}
-          />
-        ) : null}
         {showDebug ? (
           <RemoveButton
             testID="mbsx-abandon-swap"
