@@ -6,18 +6,35 @@ import {consentDue} from './consent';
 import {ratesCleared, ratesFetched} from '../../reducers/basicswap';
 import {getNetwork} from './network';
 
-export type RateSource = 'coingecko' | 'coinpaprika' | 'mexc';
+export type RateSource =
+  | 'coinbase'
+  | 'coingecko'
+  | 'coinpaprika'
+  | 'mexc'
+  | 'kraken';
 
-export const RATE_SOURCES: RateSource[] = ['coingecko', 'coinpaprika', 'mexc'];
+export const RATE_SOURCES: RateSource[] = [
+  'coinbase',
+  'coingecko',
+  'coinpaprika',
+  'mexc',
+  'kraken',
+];
 
 export const SOURCE_NAMES: Record<RateSource, string> = {
+  coinbase: 'Coinbase',
   coingecko: 'CoinGecko',
   coinpaprika: 'CoinPaprika',
   mexc: 'MEXC',
+  kraken: 'Kraken',
 };
 
-// basicswap's chainparams rate_ids
+// basicswap's chainparams rate_ids, and the pairs Coinbase and Kraken list
 const RATE_IDS: Record<RateSource, Record<string, string>> = {
+  coinbase: {
+    LTC: 'LTC-USD',
+    BTC: 'BTC-USD',
+  },
   coingecko: {
     LTC: 'litecoin',
     BTC: 'bitcoin',
@@ -37,7 +54,9 @@ const RATE_IDS: Record<RateSource, Record<string, string>> = {
     BTC: 'BTCUSDT',
     PART: 'PARTUSDT',
     FIRO: 'FIROUSDT',
-    XMR: 'XMRUSDT',
+  },
+  kraken: {
+    XMR: 'XXMRZUSD',
   },
 };
 
@@ -165,6 +184,22 @@ const perCoin = async (
   return rates;
 };
 
+const fetchCoinbase: Fetcher = (coins, _services, viaTor, now) =>
+  perCoin(coins, async coin => {
+    const js = await getJson(
+      `https://api.exchange.coinbase.com/products/${RATE_IDS.coinbase[coin]}/ticker`,
+      {},
+      viaTor,
+    );
+    const usd = Number(js?.price);
+    // ECMAScript's date format has milliseconds; Coinbase sends nanoseconds
+    const traded =
+      Date.parse(String(js?.time ?? '').replace(/(\.\d{3})\d+/, '$1')) / 1000;
+    return Number.isFinite(usd) && usd > 0 && traded >= now - SOURCE_MAX_AGE
+      ? usd
+      : null;
+  });
+
 const fetchCoinGecko: Fetcher = async (coins, services, viaTor, now) => {
   const {key, plan} = services.coingecko;
   const root =
@@ -228,10 +263,28 @@ const fetchMexc: Fetcher = (coins, _services, viaTor) =>
     return Number.isFinite(usd) && usd > 0 ? usd : null;
   });
 
+// Kraken answers an unknown pair with HTTP 200 and the reason in its error list
+const fetchKraken: Fetcher = (coins, _services, viaTor) =>
+  perCoin(coins, async coin => {
+    const pair = RATE_IDS.kraken[coin];
+    const js = await getJson(
+      `https://api.kraken.com/0/public/Ticker?pair=${pair}`,
+      {},
+      viaTor,
+    );
+    if (Array.isArray(js?.error) && js.error.length > 0) {
+      throw new Error(js.error.join(', '));
+    }
+    const usd = Number(js?.result?.[pair]?.c?.[0]);
+    return Number.isFinite(usd) && usd > 0 ? usd : null;
+  });
+
 const FETCHERS: Record<RateSource, Fetcher> = {
+  coinbase: fetchCoinbase,
   coingecko: fetchCoinGecko,
   coinpaprika: fetchCoinPaprika,
   mexc: fetchMexc,
+  kraken: fetchKraken,
 };
 
 export type Backoff = Partial<

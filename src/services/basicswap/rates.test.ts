@@ -47,6 +47,17 @@ const paprika = (usd: number, updated = NOW) => ({
   last_updated: new Date(updated * 1000).toISOString(),
 });
 
+// The exchange ticker's trade time carries nanoseconds
+const coinbase = (usd: number, traded = NOW) => ({
+  price: String(usd),
+  time: new Date(traded * 1000).toISOString().replace('Z', '760879Z'),
+});
+
+const kraken = (usd: number) => ({
+  error: [],
+  result: {XXMRZUSD: {a: ['1', '1', '1.000'], c: [String(usd), '0.2']}},
+});
+
 const fetchMock = jest.fn();
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
@@ -62,30 +73,76 @@ describe('fetchRates', () => {
     global.fetch = fetchMock as any;
   });
 
-  it('asks CoinGecko first, then later sources only for what is missing', async () => {
+  it('asks Coinbase first, then later sources only for what is missing', async () => {
     fetchMock.mockImplementation((url: string) =>
-      url.includes('coingecko')
-        ? reply(gecko({litecoin: 80, bitcoin: 100000}))
-        : reply(paprika(0.2)),
+      url.includes('coinbase')
+        ? reply(coinbase(url.includes('LTC') ? 80 : 100000))
+        : url.includes('coingecko')
+          ? reply(gecko({particl: 0.2}))
+          : url.includes('coinpaprika')
+            ? reply({}, 404)
+            : reply(kraken(350)),
     );
     const {rates, results} = await fetchRates(
-      ['LTC', 'BTC', 'PART'],
+      ['LTC', 'BTC', 'PART', 'XMR'],
       DEFAULT_RATE_SERVICES,
       false,
       {},
       NOW,
     );
     expect(rates).toEqual({
-      LTC: {usd: 80, source: 'coingecko', at: NOW},
-      BTC: {usd: 100000, source: 'coingecko', at: NOW},
-      PART: {usd: 0.2, source: 'coinpaprika', at: NOW},
+      LTC: {usd: 80, source: 'coinbase', at: NOW},
+      BTC: {usd: 100000, source: 'coinbase', at: NOW},
+      PART: {usd: 0.2, source: 'coingecko', at: NOW},
+      XMR: {usd: 350, source: 'kraken', at: NOW},
     });
     const urls = fetchMock.mock.calls.map(call => call[0]);
     expect(urls).toEqual([
-      'https://api.coingecko.com/api/v3/simple/price?ids=litecoin,bitcoin,particl&vs_currencies=usd&include_last_updated_at=true',
-      'https://api.coinpaprika.com/v1/tickers/part-particl?quotes=USD',
+      'https://api.exchange.coinbase.com/products/LTC-USD/ticker',
+      'https://api.exchange.coinbase.com/products/BTC-USD/ticker',
+      'https://api.coingecko.com/api/v3/simple/price?ids=particl,monero&vs_currencies=usd&include_last_updated_at=true',
+      'https://api.coinpaprika.com/v1/tickers/xmr-monero?quotes=USD',
+      'https://api.kraken.com/0/public/Ticker?pair=XXMRZUSD',
     ]);
     expect(results.mexc).toBeUndefined();
+  });
+
+  it('passes a stale Coinbase trade on to the next source', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      url.includes('coinbase')
+        ? reply(coinbase(79, NOW - 16 * 60))
+        : reply(gecko({litecoin: 80})),
+    );
+    const {rates, results} = await fetchRates(
+      ['LTC'],
+      DEFAULT_RATE_SERVICES,
+      false,
+      {},
+      NOW,
+    );
+    expect(rates.LTC).toEqual({usd: 80, source: 'coingecko', at: NOW});
+    expect(results.coinbase).toEqual({kind: 'ok', at: NOW, coins: []});
+  });
+
+  it("reports Kraken's error list as a failure", async () => {
+    fetchMock.mockImplementation((url: string) =>
+      url.includes('kraken')
+        ? reply({error: ['EQuery:Unknown asset pair']})
+        : reply({}, 500),
+    );
+    const {rates, results} = await fetchRates(
+      ['XMR'],
+      DEFAULT_RATE_SERVICES,
+      false,
+      {},
+      NOW,
+    );
+    expect(rates).toEqual({});
+    expect(results.kraken).toEqual({
+      kind: 'failed',
+      at: NOW,
+      message: 'EQuery:Unknown asset pair',
+    });
   });
 
   it('drops a quote older than its source allows', async () => {
@@ -146,7 +203,7 @@ describe('fetchRates', () => {
       url.includes('coingecko') ? reply({}) : reply(paprika(80)),
     );
     await fetchRates(
-      ['LTC'],
+      ['PART'],
       withKeys({
         coingecko: {key: 'gk', plan: 'demo'},
         coinpaprika: {key: 'pk'},
@@ -168,7 +225,7 @@ describe('fetchRates', () => {
 
     fetchMock.mockClear();
     await fetchRates(
-      ['LTC'],
+      ['PART'],
       withKeys({coingecko: {key: 'gk', plan: 'pro'}}),
       false,
       {},
@@ -187,10 +244,12 @@ describe('fetchRates', () => {
   });
 
   it('with Tor on asks only through Tor, and nothing while it is not ready', async () => {
-    const httpGet = jest.fn(() =>
+    const httpGet = jest.fn(({url}: {url: string}) =>
       Promise.resolve({
         status_code: 200,
-        body: JSON.stringify(gecko({litecoin: 80})),
+        body: JSON.stringify(
+          url.includes('coinbase') ? coinbase(80) : gecko({litecoin: 80}),
+        ),
         error: '',
       }),
     );
@@ -282,7 +341,7 @@ describe('startRateFetcher', () => {
     (consentDue as jest.Mock).mockResolvedValue(false);
     refreshRates();
     await settle();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('keeps rates offline if saved preferences cannot be read', async () => {
@@ -301,7 +360,10 @@ describe('startRateFetcher', () => {
     const dispatch = jest.fn();
     stop = startRateFetcher(dispatch, () => false);
     await settle();
-    expect(fetchMock.mock.calls[0][0]).toContain('ids=litecoin,particl&');
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      'https://api.exchange.coinbase.com/products/LTC-USD/ticker',
+      expect.stringContaining('ids=litecoin,particl&'),
+    ]);
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({type: 'mbsx/ratesFetched'}),
     );
@@ -318,7 +380,7 @@ describe('startRateFetcher', () => {
     (getItem as jest.Mock).mockResolvedValue(JSON.stringify({enabled: true}));
     refreshRates();
     await settle();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('never fetches on regtest', async () => {
