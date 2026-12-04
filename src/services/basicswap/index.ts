@@ -1637,6 +1637,21 @@ export const validateAddress = (coin: string, address: string): boolean => {
   }
 };
 
+/** What to show for an address validateAddress refuses. */
+export const addressErrorText = (coin: string, address: string): string => {
+  let reason = 'invalid';
+  try {
+    reason = NitroBSX.addressError(coin, address);
+  } catch {}
+  if (reason === 'base58') {
+    return 'Invalid format (requires a bech32 segwit address)';
+  }
+  if (reason === 'witness_version') {
+    return "Invalid format (Taproot isn't supported, use a segwit v0 address)";
+  }
+  return `Not a ${coin} address`;
+};
+
 export const acceptOffer = (offerId: string) =>
   NitroBSX.acceptOffer(offerId) as Promise<MbsxResult<{}>>;
 

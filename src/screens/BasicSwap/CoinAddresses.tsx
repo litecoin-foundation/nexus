@@ -26,6 +26,7 @@ import {
   forgetAddress,
   getCoinPrices,
   rememberAddress,
+  addressErrorText,
   validateAddress,
 } from '../../services/basicswap';
 import {useSavedAddresses} from '../../components/BasicSwap/useSavedAddresses';
@@ -96,7 +97,7 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
       return;
     }
     if (!validateAddress(coin, trimmed)) {
-      setAddressError(`Not a ${coin} address`);
+      setAddressError(addressErrorText(coin, trimmed));
       return;
     }
     try {
