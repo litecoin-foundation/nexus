@@ -22,13 +22,17 @@ import {
   Image,
   LinearGradient,
   Path,
+  PathOp,
   RoundedRect,
   Skia,
+  StrokeCap,
+  StrokeJoin,
   useImage,
   vec,
 } from '@shopify/react-native-skia';
 import type {SkImage, SkPath} from '@shopify/react-native-skia';
 
+import {basicswapMarkPath} from '../assets/icons/basicswapLogo';
 import GlassTxCanvas from './GlassTxCanvas';
 import {
   BORDER_GRADIENT_COLORS,
@@ -102,15 +106,29 @@ const buildWalletPaths = (cx: number, cy: number, s: number) => {
   return {filled, outline};
 };
 
+// BasicSwap's mark is a filled shape with lines about 5.5% of the icon, so it is
+// filled, thickened by a stroke round its edge to the stroked icons' 8.5% line,
+// and keeps that weight when selected.
 const buildSwapPaths = (cx: number, cy: number, size: number) => {
-  const outline = Skia.Path.MakeFromSVGString(
-    'M17 2 L21 6 L17 10 M3 11 V9 A4 4 0 0 1 7 5 H21 M7 22 L3 18 L7 14 M21 13 V15 A4 4 0 0 1 17 19 H3',
-  )!;
+  const mark = Skia.Path.MakeFromSVGString(basicswapMarkPath)!;
+  const bounds = mark.computeTightBounds();
+  const scale = (size * 20) / 24 / bounds.height;
   const transform = Skia.Matrix();
-  transform.translate(cx - size / 2, cy - size / 2);
-  transform.scale(size / 24, size / 24);
-  outline.transform(transform);
-  return {filled: null, outline};
+  transform.translate(
+    cx - (bounds.width * scale) / 2,
+    cy - (bounds.height * scale) / 2,
+  );
+  transform.scale(scale, scale);
+  transform.translate(-bounds.x, -bounds.y);
+  mark.transform(transform);
+  const edge = Skia.Path.Stroke(mark, {
+    width: size * 0.03,
+    cap: StrokeCap.Round,
+    join: StrokeJoin.Round,
+  });
+  const outline =
+    (edge && Skia.Path.MakeFromOp(mark, edge, PathOp.Union)) ?? mark;
+  return {filled: outline, outline, outlineFill: true};
 };
 
 interface TabIconProps {
@@ -127,7 +145,11 @@ interface TabIconProps {
 const TabIcon: React.FC<TabIconProps> = props => {
   const {kind, cx, cy, size, disabled, image, thumbCenter, slotSpacing} = props;
 
-  const paths = useMemo((): {filled: SkPath | null; outline: SkPath} => {
+  const paths = useMemo((): {
+    filled: SkPath | null;
+    outline: SkPath;
+    outlineFill?: boolean;
+  } => {
     if (kind === 'wallet') {
       return buildWalletPaths(cx, cy, size);
     }
@@ -174,7 +196,7 @@ const TabIcon: React.FC<TabIconProps> = props => {
       <Group opacity={outlineOpacity}>
         <Path
           path={paths.outline}
-          style="stroke"
+          style={paths.outlineFill ? 'fill' : 'stroke'}
           strokeWidth={size * 0.085}
           strokeCap="round"
           strokeJoin="round"
