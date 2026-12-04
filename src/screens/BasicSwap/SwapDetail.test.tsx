@@ -215,6 +215,18 @@ describe('SwapDetail', () => {
     expect(view.getByText('bcrt1qpayout')).toBeTruthy();
   });
 
+  it('offers Delete Swap once a swap has finished, completed included', async () => {
+    const moving = await renderSwap(false, false, []);
+    expect(moving.queryByTestId('mbsx-remove-swap')).toBeNull();
+    moving.unmount();
+
+    for (const state of ['COMPLETED', 'FAILED_REFUNDED']) {
+      const view = await renderSwap(false, false, [], {state});
+      expect(view.getByTestId('mbsx-remove-swap')).toBeTruthy();
+      view.unmount();
+    }
+  });
+
   it('shows no transactions section before there are any', async () => {
     const {queryByText} = await renderSwap(false, false, []);
     expect(queryByText('Transactions')).toBeNull();
