@@ -205,6 +205,14 @@ const CoinRateServices: React.FC<Props> = () => {
         </View>
 
         <Text style={[swapCards.section, look.blockTitle]}>
+          {SOURCE_NAMES.coinbase}
+        </Text>
+        <View style={swapCards.card}>
+          {sourceStatus('coinbase')}
+          <Text style={look.note}>No key needed.</Text>
+        </View>
+
+        <Text style={[swapCards.section, look.blockTitle]}>
           {SOURCE_NAMES.coingecko}
         </Text>
         <View style={swapCards.card}>
@@ -258,6 +266,14 @@ const CoinRateServices: React.FC<Props> = () => {
         </Text>
         <View style={swapCards.card}>
           {sourceStatus('mexc')}
+          <Text style={look.note}>No key needed.</Text>
+        </View>
+
+        <Text style={[swapCards.section, look.blockTitle]}>
+          {SOURCE_NAMES.kraken}
+        </Text>
+        <View style={swapCards.card}>
+          {sourceStatus('kraken')}
           <Text style={look.note}>No key needed.</Text>
         </View>
 
