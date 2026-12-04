@@ -3,6 +3,7 @@ import * as RNFS from '@dr.pogodin/react-native-fs';
 import {fileExists} from '../../utils/file';
 import {
   CONFIG_VERSION,
+  autoRemoveDays,
   MbsxConfig,
   defaultConfig,
   electrumUrlError,
@@ -454,5 +455,18 @@ describe('updateConfig', () => {
     } finally {
       [exists, readFile, writeFile, moveFile].forEach(mock => mock.mockReset());
     }
+  });
+});
+
+describe('autoRemoveDays', () => {
+  it('is on at 30 days unless turned off, and never under 2', () => {
+    const config = defaultConfig();
+    expect(autoRemoveDays(null)).toBe(30);
+    expect(autoRemoveDays(config)).toBe(30);
+    expect(autoRemoveDays({...config, auto_remove_days: 7})).toBe(7);
+    expect(autoRemoveDays({...config, auto_remove_days: 1})).toBe(2);
+    expect(
+      autoRemoveDays({...config, auto_remove: false, auto_remove_days: 7}),
+    ).toBeNull();
   });
 });

@@ -10,6 +10,7 @@ import {
   start,
   mountSection,
   reconcileNow,
+  startAutoRemover,
 } from '../../services/basicswap';
 import {useSwapSession} from './useSwapSession';
 
@@ -22,6 +23,7 @@ jest.mock('../../services/basicswap', () => ({
   start: jest.fn(() => Promise.resolve()),
   mountSection: jest.fn(),
   reconcileNow: jest.fn(() => Promise.resolve()),
+  startAutoRemover: jest.fn(),
   getInfo: jest.fn(() => null),
   onStartup: jest.fn(() => ({remove: jest.fn()})),
   onMessage: jest.fn(() => ({remove: jest.fn()})),
@@ -29,12 +31,14 @@ jest.mock('../../services/basicswap', () => ({
 }));
 
 const leave = jest.fn(() => Promise.resolve(true));
+const stopRemover = jest.fn();
 
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(consentDue).mockResolvedValue(true);
   jest.mocked(firstStartDue).mockResolvedValue(null);
   jest.mocked(mountSection).mockReturnValue(leave);
+  jest.mocked(startAutoRemover).mockReturnValue(stopRemover);
 });
 
 const mountSession = () => {
@@ -56,6 +60,7 @@ it('waits for agreement, then starts once and releases the session on exit', asy
   expect(session.store.getState().mbsx.consentDue).toBe(true);
   expect(firstStartDue).not.toHaveBeenCalled();
   expect(start).not.toHaveBeenCalled();
+  expect(startAutoRemover).not.toHaveBeenCalled();
 
   jest.mocked(consentDue).mockResolvedValue(false);
   act(() => session.result.current.retry());
@@ -63,10 +68,12 @@ it('waits for agreement, then starts once and releases the session on exit', asy
   expect(start).toHaveBeenCalledWith(true);
   expect(session.store.getState().mbsx.consentDue).toBe(false);
   await waitFor(() => expect(reconcileNow).toHaveBeenCalledTimes(1));
+  expect(startAutoRemover).toHaveBeenCalledTimes(1);
 
   session.unmount();
   await act(async () => {});
   expect(leave).toHaveBeenCalledTimes(1);
+  expect(stopRemover).toHaveBeenCalledTimes(1);
 });
 
 it('waits for first-start choices before starting the native module', async () => {

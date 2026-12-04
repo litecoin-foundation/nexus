@@ -40,6 +40,7 @@ import {
   depositStateText,
   requestStateText,
   swapStateText,
+  useAutoRemove,
   useShowRawStates,
 } from '../../utils/basicswap/stateText';
 import type {BasicSwapStackParamList} from '../../navigation/types';
@@ -71,6 +72,7 @@ const RequestList: React.FC<Props> = ({navigation}) => {
   const running = useAppSelector(state => state.mbsx.running);
   const recovering = useSwapRecovery();
   const showRaw = useShowRawStates();
+  const autoRemove = useAutoRemove();
   const [requests, setRequests] = useState<SwapRequestSummary[]>([]);
   const [swaps, setSwaps] = useState<SwapSummary[]>([]);
   const [deposits, setDeposits] = useState<Deposit[]>([]);
@@ -147,19 +149,21 @@ const RequestList: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={styles.container}>
-      <View style={styles.headerAction}>
-        <RemoveButton
-          testID="mbsx-remove-expired"
-          label="Remove Expired"
-          confirm="Permanently delete every request that drew no offer it can still accept?"
-          disabled={!running}
-          onConfirm={async () => {
-            const rv = await removeRequests(requestExpired);
-            fetchRequests();
-            return describeRemoval(rv, 'Nothing expired to remove');
-          }}
-        />
-      </View>
+      {autoRemove ? null : (
+        <View style={styles.headerAction}>
+          <RemoveButton
+            testID="mbsx-remove-expired"
+            label="Remove Expired"
+            confirm="Permanently delete every request that drew no offer it can still accept?"
+            disabled={!running}
+            onConfirm={async () => {
+              const rv = await removeRequests(requestExpired);
+              fetchRequests();
+              return describeRemoval(rv, 'Nothing expired to remove');
+            }}
+          />
+        </View>
+      )}
       <ScrollView
         contentContainerStyle={[styles.scroll, {paddingBottom: bottom}]}
         refreshControl={

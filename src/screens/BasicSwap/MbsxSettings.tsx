@@ -47,6 +47,10 @@ import {
 } from '../../services/basicswap';
 import type {CaCert, CoinUse, MbsxConfig} from '../../services/basicswap';
 import {
+  AUTO_REMOVE_DAYS,
+  AUTO_REMOVE_MIN_DAYS,
+} from '../../services/basicswap/config';
+import {
   changedElsewhere,
   coinInUseProblem,
   editBridgeHost,
@@ -436,6 +440,36 @@ const MbsxSettings: React.FC = () => {
           <Text style={look.note}>
             Leaving the BasicSwap section withdraws any request that has not
             accepted an offer, and frees the coins held for it.
+          </Text>
+          <View style={look.cardRow}>
+            <Text style={[styles.label, look.rowLabel]}>Auto Remove</Text>
+            <Switch
+              testID="mbsx-auto-remove"
+              value={config.auto_remove !== false}
+              onValueChange={value => edit({auto_remove: value})}
+            />
+          </View>
+          {config.auto_remove !== false ? (
+            <>
+              <Text style={styles.inputLabel}>Remove After (Days)</Text>
+              <TextInput
+                testID="mbsx-auto-remove-days"
+                style={styles.input}
+                value={
+                  config.auto_remove_days !== undefined
+                    ? String(config.auto_remove_days)
+                    : ''
+                }
+                placeholder={String(AUTO_REMOVE_DAYS)}
+                onChangeText={text =>
+                  edit({auto_remove_days: text ? Number(text) : undefined})
+                }
+                keyboardType="numeric"
+              />
+            </>
+          ) : null}
+          <Text style={look.note}>
+            {`Deletes each finished or expired request, with its swaps' history and keys, once nothing under it has changed for that many days, at least ${AUTO_REMOVE_MIN_DAYS}. A swap whose coins may still be at stake is kept.`}
           </Text>
           <TouchableOpacity
             testID="mbsx-recover-swaps"

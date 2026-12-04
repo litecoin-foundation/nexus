@@ -433,3 +433,48 @@ describe('MbsxSettings coins in use', () => {
     );
   });
 });
+
+describe('MbsxSettings auto remove', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (readConfig as jest.Mock).mockImplementation(() =>
+      Promise.resolve(stored([{url: 'tcp://a:1'}])),
+    );
+  });
+
+  it('is on at 30 days, refuses fewer than 2 and saves the days', async () => {
+    const {getByTestId} = renderSettings();
+    const toggle = await waitFor(() => getByTestId('mbsx-auto-remove'));
+    expect(toggle.props.value).toBe(true);
+    expect(getByTestId('mbsx-auto-remove-days').props.placeholder).toBe('30');
+
+    fireEvent.changeText(getByTestId('mbsx-auto-remove-days'), '1');
+    fireEvent.press(getByTestId('mbsx-settings-save'));
+    await waitFor(() =>
+      expect(getByTestId('mbsx-settings-error')).toHaveTextContent(
+        'Remove after must be a whole number of days, at least 2',
+      ),
+    );
+    expect(applyConfig).not.toHaveBeenCalled();
+
+    fireEvent.changeText(getByTestId('mbsx-auto-remove-days'), '2');
+    fireEvent.press(getByTestId('mbsx-settings-save'));
+    await waitFor(() => expect(applyConfig).toHaveBeenCalled());
+    expect((applyConfig as jest.Mock).mock.calls[0][0].auto_remove_days).toBe(
+      2,
+    );
+  });
+
+  it('turned off hides the days and saves it off', async () => {
+    const {getByTestId, queryByTestId} = renderSettings();
+    fireEvent(
+      await waitFor(() => getByTestId('mbsx-auto-remove')),
+      'valueChange',
+      false,
+    );
+    expect(queryByTestId('mbsx-auto-remove-days')).toBeNull();
+    fireEvent.press(getByTestId('mbsx-settings-save'));
+    await waitFor(() => expect(applyConfig).toHaveBeenCalled());
+    expect((applyConfig as jest.Mock).mock.calls[0][0].auto_remove).toBe(false);
+  });
+});

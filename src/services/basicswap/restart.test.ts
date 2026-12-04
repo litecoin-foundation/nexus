@@ -7,6 +7,7 @@ import {mbsxCleared, setTorApplied} from '../../reducers/basicswap';
 import {canUseTorOnThisDevice} from '../../utils/tor';
 import {
   applyConfig,
+  autoRemoveRequests,
   saveWalletSeed,
   coinsInUse,
   confirmLegacyOwner,
@@ -77,7 +78,9 @@ jest.mock('./config', () => ({
   updateConfig: jest.fn(() => Promise.resolve()),
   writeConfig: jest.fn(() => Promise.resolve()),
 }));
-jest.mock('./leases', () => ({}));
+jest.mock('./leases', () => ({
+  releaseRemovedRequestLeases: jest.fn(() => Promise.resolve()),
+}));
 jest.mock('./prevouts', () => ({}));
 jest.mock('./signTx', () => ({}));
 jest.mock('./mainKey', () => ({
@@ -804,5 +807,61 @@ describe('resumeIfNeeded', () => {
     (consentDue as jest.Mock).mockResolvedValueOnce(false);
     expect(await resumeIfNeeded()).toBe(true);
     expect(nitro.initialise).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('autoRemoveRequests', () => {
+  const nitro = NitroBSX as unknown as Record<string, jest.Mock>;
+  const NOW = 1_800_000_000;
+  const DAY = 24 * 60 * 60;
+  // The module's times: ISO without the zone
+  const iso = (at: number) => new Date(at * 1000).toISOString().slice(0, 19);
+  const old = {created_at: iso(NOW - 40 * DAY), expire_at: iso(NOW - 39 * DAY)};
+
+  it('removes what is finished or expired once settled that many days, and nothing still moving', async () => {
+    let running = false;
+    nitro.isRunning.mockImplementation(() => running);
+    nitro.initialise.mockReset().mockImplementation(() => {
+      running = true;
+      return Promise.resolve(0);
+    });
+    await start();
+    const requests: Record<string, object> = {
+      finished: {...old, state: 'ACCEPT_SENT', swapids: ['s1']},
+      recent: {...old, state: 'ACCEPT_SENT', swapids: ['s2']},
+      lapsed: {
+        created_at: iso(NOW - 40 * DAY),
+        expire_at: iso(NOW - 31 * DAY),
+        state: 'EXPIRED',
+        swapids: [],
+      },
+      moving: {...old, state: 'ACCEPT_SENT', swapids: ['s3']},
+      unread: {...old, state: 'ACCEPT_SENT', swapids: ['s4']},
+    };
+    const swaps: Record<string, object> = {
+      s1: {...old, state: 'COMPLETED', events: [{time: iso(NOW - 31 * DAY)}]},
+      s2: {
+        ...old,
+        state: 'FAILED_REFUNDED',
+        events: [{time: iso(NOW - 29 * DAY)}, {time: iso(NOW - 38 * DAY)}],
+      },
+      s3: {...old, state: 'SCRIPT_COIN_LOCKED', events: []},
+      s4: {...old, state: 'COMPLETED', events: [{time: 'never'}]},
+    };
+    nitro.listRequests.mockReturnValue({
+      requests: Object.keys(requests).map(id => ({id})),
+    });
+    nitro.getRequestInfo.mockImplementation((id: string) => ({
+      id,
+      ...requests[id],
+    }));
+    nitro.getSwapInfo.mockImplementation((id: string) => ({id, ...swaps[id]}));
+    nitro.removeRequest.mockReturnValue({});
+
+    expect(await autoRemoveRequests(30, NOW)).toEqual({removed: 2, refused: 0});
+    expect(nitro.removeRequest.mock.calls.map(call => call[0])).toEqual([
+      'finished',
+      'lapsed',
+    ]);
   });
 });
