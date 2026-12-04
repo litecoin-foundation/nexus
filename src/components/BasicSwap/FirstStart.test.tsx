@@ -42,7 +42,7 @@ describe('FirstStart', () => {
     expect(shown.getByText('Always on')).toBeTruthy();
     expect(
       shown.getByText(
-        /Without it, open swaps can lose their coins; Recover Swaps in Settings finds them later\.$/,
+        /If you skip this, those coins could be lost\. .*You can also do this later in Settings\.$/,
       ),
     ).toBeTruthy();
     expect(shown.getByTestId('mbsx-first-start-recover')).toHaveProp(

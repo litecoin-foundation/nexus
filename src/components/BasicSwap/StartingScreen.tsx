@@ -28,8 +28,8 @@ const STEP_TEXT: Record<string, string> = {
   swaps: 'Resuming swaps',
   block_index: 'Loading block headers',
   anchors: 'Checking chain anchors',
-  servers: 'Connecting to servers',
-  bridge: 'Connecting to the swap server',
+  servers: 'Connecting to relay',
+  bridge: 'Connecting to relay',
 };
 
 type Props = {onRetry: () => void};

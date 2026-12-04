@@ -82,7 +82,6 @@ import {
   NO_OFFERS_WARNING,
   offersAvailable,
   offersEstimateText,
-  providersText,
   useOffersEstimate,
 } from '../../components/BasicSwap/useOffersEstimate';
 import {
@@ -806,7 +805,6 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
   }, [confirming]);
   const noOffers =
     payIn && estimate?.state === 'answered' && !offersAvailable(estimate);
-  const providersLine = providersText(estimate);
 
   const confirmSwap = () => {
     setRequestId('');
@@ -1014,7 +1012,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
         <Text testID="mbsx-select-coin-note" style={styles.rowMessage}>
           {payIn
             ? 'Select the coin to pay first'
-            : 'Select the coin to receive first'}
+            : 'Select the coin to receive'}
         </Text>
       )}
       <TextInput
@@ -1223,7 +1221,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
           <View testID="mbsx-quote" style={look.quote}>
             {rateLine !== '' ? (
               <View style={look.quoteRow}>
-                <Text style={look.quoteLabel}>Rate</Text>
+                <Text style={look.quoteLabel}>Your minimum rate</Text>
                 <Text style={look.quoteValue}>{rateLine}</Text>
               </View>
             ) : null}
@@ -1270,10 +1268,10 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
         {advanced ? (
           <View style={look.card}>
             <View style={look.settingRow}>
-              <Text style={look.settingLabel}>Fix Rate</Text>
+              <Text style={look.settingLabel}>Fill In at Market Rate</Text>
               <GlassSwitch
                 testID="mbsx-fix-rate"
-                accessibilityLabel="Fixed exchange rate"
+                accessibilityLabel="Fill in at market rate"
                 initialValue={fixedRate}
                 onPress={setFixedRate}
                 scheme="light"
@@ -1281,7 +1279,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
             </View>
             {fixedRate ? (
               <View style={[look.settingRow, look.settingRowLine]}>
-                <Text style={look.settingLabel}>Slippage</Text>
+                <Text style={look.settingLabel}>Max Slippage</Text>
                 <Text style={look.settingValue}>{slippageLabel}</Text>
               </View>
             ) : null}
@@ -1367,9 +1365,6 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
                 <Text testID="mbsx-offers-estimate" style={look.confirmLine}>
                   {`Offers Now: ${offersEstimateText(estimate)}`}
                 </Text>
-                {providersLine ? (
-                  <Text style={look.confirmLine}>{providersLine}</Text>
-                ) : null}
                 <Text style={look.confirmNote}>
                   An estimate: offers can be withdrawn before your payment
                   confirms.

@@ -442,7 +442,7 @@ const MbsxSettings: React.FC = () => {
             style={styles.buttonSecondary}
             disabled={!isRunning()}
             onPress={recoverSwaps}>
-            <Text style={styles.buttonSecondaryText}>Recover Swaps</Text>
+            <Text style={styles.buttonSecondaryText}>Find Earlier Swaps</Text>
           </TouchableOpacity>
           {recoveryAsked ? (
             <Text testID="mbsx-recover-swaps-started" style={look.note}>
@@ -543,9 +543,10 @@ const MbsxSettings: React.FC = () => {
                     />
                   </View>
                   <Text style={look.note}>
-                    Each block is checked against the stake that signed it, and
-                    a swap confirms only once that check reaches it. Off, the
-                    server's word is taken for the chain.
+                    Nexus checks each Particl block itself instead of trusting
+                    the relay. Keep this on: with it off, a dishonest server
+                    could make a payment look confirmed when it isn't, and you
+                    could lose coins.
                   </Text>
                   {(failedBlocks[coin] ?? 0) > 0 ? (
                     <>
@@ -575,7 +576,7 @@ const MbsxSettings: React.FC = () => {
                     disabled={!isRunning()}
                     onPress={() => rescan(coin)}>
                     <Text style={styles.buttonSecondaryText}>
-                      Rescan Pay-In Addresses
+                      Find Payments from Other Wallets
                     </Text>
                   </TouchableOpacity>
                   {rescanned === coin ? (
@@ -596,7 +597,7 @@ const MbsxSettings: React.FC = () => {
           );
         })}
 
-        <Text style={swapCards.section}>Servers</Text>
+        <Text style={swapCards.section}>Public Servers</Text>
         <View style={swapCards.card}>
           {shownCoins
             .filter(coin => config.coins[coin].enabled === true)

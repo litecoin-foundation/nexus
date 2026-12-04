@@ -62,7 +62,7 @@ describe('StartingScreen', () => {
     act(() => {
       store.dispatch(setStartupStep('servers'));
     });
-    expect(view.getByText('Connecting to servers')).toBeTruthy();
+    expect(view.getByText('Connecting to relay')).toBeTruthy();
   });
 
   it('shows a failed start with a retry', () => {
@@ -136,7 +136,7 @@ describe('StartingScreen', () => {
       store.dispatch(setStartupStep('bridge'));
       store.dispatch(setRunning(true));
     });
-    expect(view.getByText('Connecting to the swap server')).toBeTruthy();
+    expect(view.getByText('Connecting to relay')).toBeTruthy();
     act(() => {
       store.dispatch(setStartupStep('ready'));
     });

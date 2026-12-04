@@ -75,7 +75,7 @@ const FirstStart: React.FC<Props> = ({recovered, onDone}) => {
         <Text style={swapCards.section}>Recovery</Text>
         <View style={look.row}>
           <Text style={[styles.label, look.rowLabel]}>
-            Recover Swaps and Pay-Ins
+            Find Earlier Swaps
           </Text>
           <Switch
             testID="mbsx-first-start-recover"
@@ -84,9 +84,13 @@ const FirstStart: React.FC<Props> = ({recovered, onDone}) => {
           />
         </View>
         <Text style={look.note}>
-          Looks for the pay-ins and open swaps this seed phrase made before, on
-          each coin's chain and on the swap server. Without it, open swaps can
-          lose their coins; Recover Swaps in Settings finds them later.
+          Turn this on if you've used swaps with this seed phrase before, for
+          example on another phone or before reinstalling. Nexus will find any
+          swaps and payments from other wallets that hadn't finished, so it can
+          complete or refund them in time. If you skip this, those coins could
+          be lost. If you've never swapped with this seed phrase, leave it off:
+          it can make the first sync take a long time, especially for Monero.
+          You can also do this later in Settings.
         </Text>
       </View>
       {error !== '' ? (

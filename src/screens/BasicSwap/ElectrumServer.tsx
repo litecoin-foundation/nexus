@@ -456,7 +456,10 @@ const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
                     onValueChange={value => edit({haveverbosetx: value})}
                   />
                 </View>
-                <Text style={look.note}>Off for electrs servers.</Text>
+                <Text style={look.note}>
+                  Turn this off if the server runs electrs, which doesn't
+                  support it. If you're not sure, leave it on.
+                </Text>
               </>
             ) : null}
             <TouchableOpacity
