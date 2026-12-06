@@ -830,6 +830,8 @@ const MbsxSettings: React.FC = () => {
                 value={certLabel}
                 onChangeText={setCertLabel}
                 autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="visible-password"
               />
               <Text style={styles.inputLabel}>
                 Host (Blank for Every Server)
@@ -840,6 +842,8 @@ const MbsxSettings: React.FC = () => {
                 value={certHost}
                 onChangeText={setCertHost}
                 autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="visible-password"
               />
               <Text style={styles.inputLabel}>Port</Text>
               <TextInput
