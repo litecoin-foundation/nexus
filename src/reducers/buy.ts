@@ -663,10 +663,10 @@ const checkMoonpayAllowed = (): AppThunk => async (dispatch, getState) => {
       // country alpha2 does not exist in moonpay's supported list
       canBuyCC = false;
       canSellCC = false;
+    } else {
+      canBuyCC = country.isBuyAllowed;
+      canSellCC = country.isSellAllowed;
     }
-
-    canBuyCC = country.isBuyAllowed;
-    canSellCC = country.isSellAllowed;
 
     // only allow if both country check and ip check are positive
     dispatch(
@@ -1179,7 +1179,7 @@ export const moonpayCountries = [
   'DE',
   'EE',
   'IE',
-  'EL',
+  'GR',
   'ES',
   'FR',
   'HR',
