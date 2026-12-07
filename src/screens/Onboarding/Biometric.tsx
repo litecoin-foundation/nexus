@@ -2,7 +2,6 @@ import React, {useContext} from 'react';
 import {View, StyleSheet} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {StackNavigationProp} from '@react-navigation/stack';
-import {useTranslation} from 'react-i18next';
 
 import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
 import WhiteClearButtonV2 from '../../components/ButtonsV2/WhiteClearButtonV2';
@@ -41,8 +40,6 @@ const Biometric: React.FC<Props> = props => {
   const {rects, paddingHorizontal} = useScreenHeaderLayout();
   const headerFadeStyle = useScreenHeaderArrival();
   const fixedBottomStyle = useFixedBottomStyle();
-
-  const {t} = useTranslation('onboarding');
 
   const faceIDSupported = useAppSelector(
     state => state.authentication.faceIDSupported,
@@ -94,7 +91,6 @@ const Biometric: React.FC<Props> = props => {
       <ScreenHeader
         rects={rects}
         paddingHorizontal={paddingHorizontal}
-        titleValue={t('enable_biometric', {biometricType: biometryType})}
         fadeStyle={headerFadeStyle}
       />
     </LinearGradient>

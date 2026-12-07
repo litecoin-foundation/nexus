@@ -32,10 +32,12 @@ import {
   SKIN_GRADIENT_LOCATIONS,
 } from '../../components/FoldedSkinView';
 import {
+  defaultExplorerSelector,
   satsToSubunitSelector,
   subunitCodeSelector,
 } from '../../reducers/settings';
 import {fiatValueSelector} from '../../reducers/ticker';
+import {txDetailSelector} from '../../reducers/transaction';
 import {useAppSelector} from '../../store/hooks';
 import {MainStackParamList} from '../../navigation/types';
 import {isLongAmount} from '../../utils/satoshis';
@@ -52,6 +54,9 @@ type RootStackParamList = {
     amount: number;
     toAddress: string;
   };
+  WebPage: {
+    uri: string;
+  };
   Main: NavigatorScreenParams<MainStackParamList>;
 };
 
@@ -65,7 +70,6 @@ const SuccessSend: React.FC<Props> = ({route}) => {
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
   const insets = useSafeAreaInsets();
-  const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT, insets);
   const fixedBottomStyle = useFixedBottomStyle();
 
   const {txid, amount, toAddress} = route.params;
@@ -74,6 +78,20 @@ const SuccessSend: React.FC<Props> = ({route}) => {
     satsToSubunitSelector(state),
   );
   const calculateFiatAmount = useAppSelector(state => fiatValueSelector(state));
+  const explorerUrl = useAppSelector(state =>
+    defaultExplorerSelector(state, txid),
+  );
+  const isMwebTx = useAppSelector(
+    state =>
+      toAddress.startsWith('ltcmweb') ||
+      !!txDetailSelector(state).find(tx => tx.hash === txid)?.isMweb,
+  );
+  const styles = getStyles(
+    SCREEN_WIDTH,
+    SCREEN_HEIGHT,
+    insets,
+    isMwebTx ? 1 : 2,
+  );
 
   const amountInSubunit = convertToSubunit(amount);
   const longAmount = isLongAmount(amountInSubunit);
@@ -130,16 +148,16 @@ const SuccessSend: React.FC<Props> = ({route}) => {
       </View>
 
       <View style={[fixedBottomStyle, styles.buttons]}>
-        <WhiteButtonV2
-          textKey="view_transaction"
-          textDomain="sendTab"
-          onPress={() => {
-            navigation.popTo('Main', {
-              screen: 'MainScreen',
-              params: {isInitial: true, openSearch: true},
-            });
-          }}
-        />
+        {isMwebTx ? null : (
+          <WhiteButtonV2
+            textKey="view_on_blockchain"
+            textDomain="main"
+            disabled={!txid}
+            onPress={() => {
+              navigation.navigate('WebPage', {uri: explorerUrl});
+            }}
+          />
+        )}
         <BlueButtonV2
           textKey="back_to_wallet"
           textDomain="settingsTab"
@@ -159,6 +177,7 @@ const getStyles = (
   screenWidth: number,
   screenHeight: number,
   insets: {top: number; bottom: number},
+  buttonCount: number,
 ) =>
   StyleSheet.create({
     container: {
@@ -182,8 +201,8 @@ const getStyles = (
       paddingTop: screenWidth * 0.03,
       paddingHorizontal: screenWidth * 0.03,
       paddingBottom:
-        screenHeight * BUTTON_HEIGHT_RATIO * 2 +
-        screenHeight * BUTTONS_GAP_RATIO +
+        screenHeight * BUTTON_HEIGHT_RATIO * buttonCount +
+        screenHeight * BUTTONS_GAP_RATIO * (buttonCount - 1) +
         screenWidth * GAP_RATIO * 2,
       overflow: 'hidden',
     },

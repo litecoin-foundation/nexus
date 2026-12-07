@@ -1,17 +1,15 @@
-import React, {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {StyleSheet, View} from 'react-native';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {WalletState} from 'react-native-nitro-lndltc';
 
 import Auth from '../../components/Auth';
 import {UnlockPhase} from '../../components/PasscodeInput';
 import {requestMainIntro} from '../../components/MainIntroOverlay';
-import HeaderButton from '../../components/Buttons/HeaderButton';
+import ScreenHeader, {
+  useScreenHeaderArrival,
+  useScreenHeaderLayout,
+} from '../../components/ScreenHeader';
 import {
   unlockWalletWithPin,
   unlockWalletWithBiometric,
@@ -41,7 +39,10 @@ const AuthScreen: React.FC<Props> = props => {
   const {navigation} = props;
   const dispatch = useAppDispatch();
 
-  const pin = useAppSelector(state => state.authpad!.pin);
+  const {rects, paddingHorizontal} = useScreenHeaderLayout();
+  const headerFadeStyle = useScreenHeaderArrival();
+
+  const pin =useAppSelector(state => state.authpad!.pin);
   const biometricsEnabled = useAppSelector(
     state => state.authentication!.biometricsEnabled,
   );
@@ -56,24 +57,10 @@ const AuthScreen: React.FC<Props> = props => {
   const lndAccepted =
     walletState === WalletState.UNLOCKED || isWalletRpcReady(walletState);
 
-  // Owns the header: 'Forgot Pincode?' hides while unlocking and comes
-  // back if the watchdog returns the pad.
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerTitle: '',
-      headerRight:
-        unlockPhase === 'idle'
-          ? () => (
-              <HeaderButton
-                textKey="forgot_pin"
-                textDomain="onboarding"
-                onPress={() => navigation.navigate('Forgot')}
-                rightPadding={true}
-              />
-            )
-          : () => null,
-    });
-  }, [navigation, unlockPhase]);
+  const openForgot = useCallback(
+    () => navigation.navigate('Forgot'),
+    [navigation],
+  );
 
   // Presents Biometric authentication on launch
   // If biometricEnabled & wallet is locked, present Biometric auth request
@@ -143,22 +130,41 @@ const AuthScreen: React.FC<Props> = props => {
   };
 
   return (
-    <Auth
-      handleValidationSuccess={() => {
-        // Start the wave right away; the squares keep their filled look
-        // after the pin is wiped.
-        setUnlockInitiated(true);
-        setUnlockPhase('waiting');
-        submitPin();
-        dispatch(clearValues());
-      }}
-      // Submitted so the failed attempt counts; deliberately doesn't
-      // arm unlockInitiated.
-      handleValidationFailure={() => submitPin()}
-      unlockPhase={unlockPhase}
-      onOutroComplete={handleOutroComplete}
-    />
+    <View style={styles.container}>
+      <Auth
+        handleValidationSuccess={() => {
+          // Start the wave right away; the squares keep their filled look
+          // after the pin is wiped.
+          setUnlockInitiated(true);
+          setUnlockPhase('waiting');
+          submitPin();
+          dispatch(clearValues());
+        }}
+        // Submitted so the failed attempt counts; deliberately doesn't
+        // arm unlockInitiated.
+        handleValidationFailure={() => submitPin()}
+        unlockPhase={unlockPhase}
+        onOutroComplete={handleOutroComplete}
+      />
+      {/* 'Forgot Pincode?' hides while unlocking and comes back if the
+          watchdog returns the pad. */}
+      <ScreenHeader
+        rects={rects}
+        paddingHorizontal={paddingHorizontal}
+        hideBack
+        rightTextKey="forgot_pin"
+        rightTextDomain="onboarding"
+        onRightPress={unlockPhase === 'idle' ? openForgot : undefined}
+        fadeStyle={headerFadeStyle}
+      />
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+});
 
 export default AuthScreen;

@@ -2,6 +2,7 @@
   "onboarding": {
     "forgot_pin": "忘记密码?",
     "forgot_pin_description": "忘记你的密码？\n输入您的恢复短语以重置您的密码。",
+    "recover_with_seed": "使用种子短语找回",
     "enter_pin": "输入您的密码",
     "reenter_pin": "重新输入您的密码",
     "attempts_left_one": "还有{{count}} 剩余尝试次数.",
@@ -21,7 +22,7 @@
     "verify_pin": "核实你的安全密码",
     "seed_phrase": "您的恢复短语/种子短语",
     "seed_phrase_description": "以下的24单词是你的恢复短语/种子短语.",
-    "seed_phrase_description_2": "你的恢复短语/种子短语是你的密码登陆莱特币与钱包. 请记下来然后保存在一个安全的地方!",
+    "seed_phrase_description_2": "你的恢复短语/种子短语是你的莱特币的钥匙. 请记下来然后保存在一个安全的地方!",
     "seed_warning": "如果忘记了这些恢复短语/种子短语，你就无法登陆你的钱包",
     "scroll_right": "向右滑动",
     "confirm_written": "我已经写下来了",
@@ -46,7 +47,7 @@
     "cancel": "取消",
     "ok": "确定",
     "txs_take_time_to_appear": "虽然您的交易记录已加载，但可能需要一些时间才能显示并重新计算您的余额。请保持应用程序处于开启状态。",
-    "recover_pin": "确认PIN",
+    "unlock_wallet": "解锁钱包",
     "incorrect": "错误！",
     "verify_failed_title": "验证失败",
     "verify_failed_description": "错误尝试次数过多。请重新检查您的恢复短语。"
@@ -199,7 +200,6 @@
     "price_alerts": "到价提示",
     "create_alerts_note": "创建提示当莱特币价格触及目标值.",
     "alerts_appear_here": "您的警报将出现在这里.",
-    "set_alerts": "设置提醒",
     "alert_me": "提醒我当",
     "when_ltc": "莱特币价格",
     "below": "低于",

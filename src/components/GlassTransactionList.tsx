@@ -71,6 +71,9 @@ const SHEET_PULL_SLOP = 8;
 
 const IS_ANDROID = Platform.OS === 'android';
 
+const STALL_MS = 7000;
+let progressMark = {value: NaN, since: 0};
+
 // What a list with no sheet folds nothing.
 const noSheetFold = (_unfold: boolean) => {};
 
@@ -196,8 +199,27 @@ const GlassTransactionList: React.FC<Props> = props => {
         : Math.floor(decProgress * 10 * 100) / 10
       : 0.1;
 
+  const [stalledAt, setStalledAt] = useState<number | null>(() =>
+    progressMark.value === percentageProgress &&
+    Date.now() - progressMark.since >= STALL_MS
+      ? percentageProgress
+      : null,
+  );
+  useEffect(() => {
+    if (progressMark.value !== percentageProgress) {
+      progressMark = {value: percentageProgress, since: Date.now()};
+    }
+    const stallTimeout = setTimeout(
+      () => setStalledAt(percentageProgress),
+      Math.max(0, progressMark.since + STALL_MS - Date.now()),
+    );
+    return () => clearTimeout(stallTimeout);
+  }, [percentageProgress]);
+  const isStalled = stalledAt === percentageProgress;
+
   const isAlmostDone = percentageProgress >= 99.9 && percentageProgress < 100;
   const showSpinner =
+    isStalled ||
     isAlmostDone ||
     (recoveryMode && (percentageProgress <= 1.5 || percentageProgress >= 100));
 

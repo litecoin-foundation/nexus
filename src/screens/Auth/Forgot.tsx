@@ -1,20 +1,18 @@
-import React, {useContext} from 'react';
-import {StyleSheet, Alert, View, Platform} from 'react-native';
+import React from 'react';
+import {StyleSheet, Alert} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import {
-  StackNavigationOptions,
-  StackNavigationProp,
-} from '@react-navigation/stack';
+import {StackNavigationProp} from '@react-navigation/stack';
 import {useTranslation} from 'react-i18next';
 
 import RecoveryField from '../../components/RecoveryField';
-import HeaderButton from '../../components/Buttons/HeaderButton';
-import TranslateText from '../../components/TranslateText';
+import ScreenHeader, {
+  useScreenHeaderArrival,
+  useScreenHeaderLayout,
+} from '../../components/ScreenHeader';
 
 import {useAppSelector} from '../../store/hooks';
 
 import CustomSafeAreaView from '../../components/CustomSafeAreaView';
-import {ScreenSizeContext} from '../../context/screenSize';
 
 type RootStackParamList = {
   Forgot: undefined;
@@ -30,6 +28,9 @@ interface Props {
 const Forgot: React.FC<Props> = ({navigation}) => {
   const {seed} = useAppSelector(state => state.onboarding);
   const {t} = useTranslation('onboarding');
+
+  const {rects, paddingHorizontal, titleLeft} = useScreenHeaderLayout();
+  const headerFadeStyle = useScreenHeaderArrival();
 
   const attemptLogin = async (seedAttempt: string[]) => {
     // validate user seed
@@ -60,71 +61,36 @@ const Forgot: React.FC<Props> = ({navigation}) => {
   };
 
   return (
-    <LinearGradient colors={['#1162E6', '#0F55C7']}>
-      <CustomSafeAreaView styles={{...styles.safeArea}} edges={['bottom']}>
-        <View style={styles.header} />
+    <LinearGradient style={styles.gradient} colors={['#1162E6', '#0F55C7']}>
+      <CustomSafeAreaView
+        styles={{...styles.safeArea}}
+        edges={['top', 'bottom']}>
         <RecoveryField
           handleLogin={seedAttempt => attemptLogin(seedAttempt)}
           headerText={t('forgot_pin_description')}
+          headerTextPaddingHorizontal={titleLeft}
           isLitewalletRecovery={false}
           isScreenFocused={() => navigation.isFocused()}
         />
       </CustomSafeAreaView>
+      <ScreenHeader
+        rects={rects}
+        paddingHorizontal={paddingHorizontal}
+        titleKey="recover_with_seed"
+        titleDomain="onboarding"
+        fadeStyle={headerFadeStyle}
+      />
     </LinearGradient>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  gradient: {
     flex: 1,
-    backgroundColor: 'white',
   },
   safeArea: {
-    height: '100%',
-  },
-  headerTitle: {
-    fontFamily: 'Satoshi Variable',
-    fontStyle: 'normal',
-    fontWeight: '700',
-    color: 'white',
-    fontSize: 17,
-  },
-  header: {
-    height: 70,
+    flex: 1,
   },
 });
-
-export const ForgotNavigationOptions = (
-  navigation: any,
-): StackNavigationOptions => {
-  const {width: SCREEN_WIDTH} = useContext(ScreenSizeContext);
-
-  return {
-    headerTitle: () => (
-      <TranslateText
-        textKey="forgot_pin"
-        domain="onboarding"
-        textStyle={styles.headerTitle}
-      />
-    ),
-    headerTitleAlign: 'left',
-    headerTitleContainerStyle: {
-      left: 7,
-    },
-    headerTransparent: true,
-    headerTintColor: 'white',
-    headerLeft: () => (
-      <HeaderButton
-        onPress={() => navigation.goBack()}
-        imageSource={require('../../assets/images/back-icon.png')}
-        leftPadding
-      />
-    ),
-    headerLeftContainerStyle:
-      Platform.OS === 'ios' && SCREEN_WIDTH >= 414 ? {marginStart: -5} : null,
-    headerRightContainerStyle:
-      Platform.OS === 'ios' && SCREEN_WIDTH >= 414 ? {marginEnd: -5} : null,
-  };
-};
 
 export default Forgot;

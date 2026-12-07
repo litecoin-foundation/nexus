@@ -2,6 +2,7 @@
   "onboarding": {
     "forgot_pin": "Code PIN oublié ?",
     "forgot_pin_description": "Vous avez oublié votre code PIN ?\nEntrez votre phrase de récupération pour réinitialiser votre code PIN.",
+    "recover_with_seed": "Restaurer par phrase de récupération",
     "enter_pin": "Entrez votre code PIN",
     "reenter_pin": "Entrez à nouveau votre code PIN",
     "attempts_left_one": "{{count}} tentative restante.",
@@ -21,7 +22,7 @@
     "verify_pin": "Vérifier votre code PIN",
     "seed_phrase": "Votre phrase de récupération",
     "seed_phrase_description": "Les 24 mots ci-dessous constituent votre phrase de récupération.",
-    "seed_phrase_description_2": "Votre phrase de récupération est votre mot de passe pour votre portefeuille Litecoin. Notez-la et conservez-la en lieu sûr !",
+    "seed_phrase_description_2": "Votre phrase de récupération est la clé de vos Litecoin. Notez-la et conservez-la en lieu sûr !",
     "seed_warning": "SANS CES MOTS, VOUS NE POURREZ PAS ACCÉDER À VOTRE PORTEFEUILLE !",
     "scroll_right": "Faire défiler à droite",
     "confirm_written": "Je l'ai notée",
@@ -46,7 +47,7 @@
     "cancel": "Annuler",
     "ok": "OK",
     "txs_take_time_to_appear": "Vos transactions apparaîtront ici après la fin de la synchronisation. Veuillez patienter un moment.",
-    "recover_pin": "Confirmer le PIN",
+    "unlock_wallet": "Déverrouiller le portefeuille",
     "incorrect": "Incorrect !",
     "verify_failed_title": "Échec de la vérification",
     "verify_failed_description": "Trop de tentatives incorrectes. Veuillez vérifier à nouveau votre phrase de récupération."
@@ -199,7 +200,6 @@
     "price_alerts": "Alertes de prix",
     "create_alerts_note": "Créez des alertes pour être notifié lorsque le prix du Litecoin atteint une valeur cible.",
     "alerts_appear_here": "Vos alertes apparaîtront ici.",
-    "set_alerts": "Définir des alertes",
     "alert_me": "M'alerter lorsque",
     "when_ltc": "Le Litecoin (LTC) est",
     "below": "EN DESSOUS DE",

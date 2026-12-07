@@ -57,7 +57,9 @@ const TableCell: React.FC<Props> = props => {
 
   const handleShare = () => {
     if (copyable) {
-      Share.open({message: value || 'unknown'});
+      Share.open({message: value || 'unknown', failOnCancel: false}).catch(
+        () => {},
+      );
     }
   };
 

@@ -2,6 +2,7 @@
   "onboarding": {
     "forgot_pin": "Nie pamiętasz PIN-u?",
     "forgot_pin_description": "Nie pamiętasz swojego PIN-u?\nWpisz swoją seed frazę, aby go zresetować.",
+    "recover_with_seed": "Odzyskaj za pomocą Seed Frazy",
     "enter_pin": "Wpisz swój PIN",
     "reenter_pin": "Wpisz swój PIN ponownie",
     "attempts_left_one": "Pozostała {{count}} próba.",
@@ -21,7 +22,7 @@
     "verify_pin": "Zweryfikuj swój PIN",
     "seed_phrase": "Twoja Seed Fraza",
     "seed_phrase_description": "24 słowa poniżej to Twoja seed fraza.",
-    "seed_phrase_description_2": "Twoja seed fraza jest Twoim hasłem do Litecoin i portfela. Zapisz ją i przechowuj w bezpiecznym miejscu!",
+    "seed_phrase_description_2": "Twoja seed fraza jest kluczem do Twoich Litecoinów. Zapisz ją i przechowuj w bezpiecznym miejscu!",
     "seed_warning": "BEZ TYCH SŁÓW NIE BĘDZIESZ MÓGŁ UZYSKAĆ DOSTĘPU DO SWOJEGO PORTFELA!",
     "scroll_right": "Przewiń w prawo",
     "confirm_written": "Zapisałem/am to",
@@ -46,7 +47,7 @@
     "cancel": "Anuluj",
     "ok": "OK",
     "txs_take_time_to_appear": "Chociaż Twoje transakcje zostały załadowane, może minąć trochę czasu, zanim się pojawią i saldo zostanie przeliczone. Po prostu pozostaw aplikację otwartą.",
-    "recover_pin": "Potwierdź PIN",
+    "unlock_wallet": "Odblokuj portfel",
     "incorrect": "Niepoprawnie!",
     "verify_failed_title": "Weryfikacja nieudana",
     "verify_failed_description": "Zbyt wiele błędnych prób. Sprawdź ponownie swoją Seed Frazę."
@@ -199,12 +200,11 @@
     "price_alerts": "Alerty cenowe",
     "create_alerts_note": "Stwórz alerty, by dostawać informację gdy cena LTC osiągnie poziom który wybierzesz.",
     "alerts_appear_here": "Twoje alerty pojawią się tutaj",
-    "set_alerts": "Ustaw alerty",
     "alert_me": "Powiadom mnie gdy cena",
     "when_ltc": "Litecoina wyniesie",
     "below": "Poniżej",
     "above": "Powyżej",
-    "create_alert": "Stwórz Alert",
+    "create_alert": "Stwórz alert",
     "last_time": "Ostatni raz kiedy LTC osiągnął tę wartość był {{date}}."
   },
   "settingsTab": {

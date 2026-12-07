@@ -96,7 +96,7 @@ const RecoverPin: React.FC<Props> = props => {
       <ScreenHeader
         rects={rects}
         paddingHorizontal={paddingHorizontal}
-        titleKey="recover_pin"
+        titleKey="unlock_wallet"
         titleDomain="onboarding"
         fadeStyle={headerFadeStyle}
       />

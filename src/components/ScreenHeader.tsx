@@ -211,6 +211,8 @@ interface Props {
   titleDomain?: string;
   titleValue?: string;
   onBack?: () => void;
+  // NOTE: for the first screen of a stack, where there's nothing to go back to
+  hideBack?: boolean;
   rightTextKey?: string;
   rightTextDomain?: string;
   rightTextValue?: string;
@@ -228,6 +230,7 @@ const ScreenHeader: React.FC<Props> = props => {
     titleDomain,
     titleValue,
     onBack,
+    hideBack = false,
     rightTextKey,
     rightTextDomain,
     rightTextValue,
@@ -252,20 +255,22 @@ const ScreenHeader: React.FC<Props> = props => {
     <Animated.View
       style={[styles.host, fadeStyle]}
       pointerEvents={interactive ? 'box-none' : 'none'}>
-      <ScreenHeaderPill
-        onPress={onBack ?? goBack}
-        color={pillColor}
-        style={[
-          styles.absolute,
-          {
-            left: rects.back.x,
-            top: rects.back.y,
-            width: rects.back.width,
-            height: rects.back.height,
-          },
-        ]}>
-        <ScreenHeaderBackIcon />
-      </ScreenHeaderPill>
+      {hideBack ? null : (
+        <ScreenHeaderPill
+          onPress={onBack ?? goBack}
+          color={pillColor}
+          style={[
+            styles.absolute,
+            {
+              left: rects.back.x,
+              top: rects.back.y,
+              width: rects.back.width,
+              height: rects.back.height,
+            },
+          ]}>
+          <ScreenHeaderBackIcon />
+        </ScreenHeaderPill>
+      )}
 
       {titleKey || titleValue ? (
         <View

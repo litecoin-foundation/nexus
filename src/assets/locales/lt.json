@@ -2,6 +2,7 @@
   "onboarding": {
     "forgot_pin": "Pamiršote PIN kodą?",
     "forgot_pin_description": "Pamiršote PIN kodą?\nĮveskite pradinę frazę, kad iš naujo nustatytumėte PIN kodą.",
+    "recover_with_seed": "Atkurti naudojant pradinę frazę",
     "enter_pin": "Įveskite PIN kodą",
     "reenter_pin": "Pakartotinai įveskite PIN kodą",
     "attempts_left_one": "{{count}} bandymas likęs.",
@@ -21,7 +22,7 @@
     "verify_pin": "Patvirtinkite PIN kodą",
     "seed_phrase": "Jūsų pradinė frazė",
     "seed_phrase_description": "Toliau pateikti 24 žodžiai yra jūsų pradinė frazė.",
-    "seed_phrase_description_2": "Jūsų pradinė frazė yra jūsų slaptažodis į Litecoin ir piniginę. Užsirašykite jį ir išsisaugokite saugioje vietoje!",
+    "seed_phrase_description_2": "Jūsų pradinė frazė yra jūsų Litecoin raktas. Užsirašykite jį ir išsisaugokite saugioje vietoje!",
     "seed_warning": "BE ŠIŲ ŽODŽIŲ NEGALĖSITE PASIEKTI SAVO PINIGINĖS!",
     "scroll_right": "Slinkti į dešinę",
     "confirm_written": "Aš jį užrašiau",
@@ -46,7 +47,7 @@
     "cancel": "Atšaukti",
     "ok": "OK",
     "txs_take_time_to_appear": "Nors jūsų operacijos jau įkeltos, gali prireikti šiek tiek laiko, kol jos bus rodomos ir jūsų likutis bus perskaičiuotas. Tiesiog palikite programėlę atidarytą.",
-    "recover_pin": "Patvirtinti PIN",
+    "unlock_wallet": "Atrakinti piniginę",
     "incorrect": "Neteisingai!",
     "verify_failed_title": "Patikrinimas nepavyko",
     "verify_failed_description": "Per daug neteisingų bandymų. Peržiūrėkite savo pradinę frazę dar kartą."
@@ -199,7 +200,6 @@
     "price_alerts": "Perspėjimai apie kainas",
     "create_alerts_note": "Sukurti įspėjimus, kad gautumėte pranešimą, kai Litecoin kaina pasieks tikslinę vertę.",
     "alerts_appear_here": "Jūsų perspėjimai bus rodomi čia.",
-    "set_alerts": "Nustatyti įspėjimus",
     "alert_me": "Įspėkite mane, kai",
     "when_ltc": "Litecoin (LTC) bus",
     "below": "ŽEMIAU",

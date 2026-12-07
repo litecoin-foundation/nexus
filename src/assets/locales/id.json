@@ -2,6 +2,7 @@
   "onboarding": {
     "forgot_pin": "Lupa PIN?",
     "forgot_pin_description": "Lupa kode PIN?\nMasukkan seed phrase untuk mengganti ulang kode PIN Anda.",
+    "recover_with_seed": "Pulihkan dengan Seed Phrase",
     "enter_pin": "Masukkan PIN",
     "reenter_pin": "Masukkan PIN kembali",
     "attempts_left_one": "{{count}} kesempatan lagi.",
@@ -21,7 +22,7 @@
     "verify_pin": "Verifikasi PIN Anda",
     "seed_phrase": "Seed Phrase Anda",
     "seed_phrase_description": "24 kata di bawah ini merupakan seed phrase Anda.",
-    "seed_phrase_description_2": "Seed phrase Anda merupakan kata sandi untuk mengamankan Litecoin & Dompet Anda. Tuliskanlah di kertas dan amankan!",
+    "seed_phrase_description_2": "Seed phrase Anda merupakan kunci untuk Litecoin Anda. Tuliskanlah di kertas dan amankan!",
     "seed_warning": "TANPA SEED PHRASE INI ANDA TIDAK AKAN BISA MENGAKSES DOMPET ANDA!",
     "scroll_right": "Scroll Kanan",
     "confirm_written": "Saya telah menulisnya di kertas",
@@ -46,7 +47,7 @@
     "cancel": "Batalkan",
     "ok": "OK",
     "txs_take_time_to_appear": "Transaksi Anda akan muncul di sini setelah sinkronisasi selesai. Silakan tunggu sebentar.",
-    "recover_pin": "Konfirmasi PIN",
+    "unlock_wallet": "Buka Kunci Dompet",
     "incorrect": "Salah!",
     "verify_failed_title": "Verifikasi Gagal",
     "verify_failed_description": "Terlalu banyak percobaan yang salah. Silakan periksa kembali seed phrase Anda."
@@ -199,12 +200,11 @@
     "price_alerts": "Peringatan Harga",
     "create_alerts_note": "Buat peringatan agar Anda diberitahu saat harga Litecoin mencapai suatu target harga.",
     "alerts_appear_here": "Peringatan Anda akan muncul disini.",
-    "set_alerts": "Pasang Peringatan",
     "alert_me": "Beritahu saya saat",
     "when_ltc": "Litecoin (LTC) berharga",
     "below": "DI BAWAH",
     "above": "DI ATAS",
-    "create_alert": "Buat peringatan",
+    "create_alert": "Buat Peringatan",
     "last_time": "Terakhir kali LTC mencapai harga ini adalah pada {{date}}."
   },
   "settingsTab": {

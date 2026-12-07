@@ -2,6 +2,7 @@
   "onboarding": {
     "forgot_pin": "¿Olvidaste tu PIN?",
     "forgot_pin_description": "¿Olvidaste tu código PIN?\nIntroduce tu frase semilla para restablecer tu código PIN.",
+    "recover_with_seed": "Restaurar con frase semilla",
     "enter_pin": "Introduce tu PIN",
     "reenter_pin": "Reintroduce tu PIN",
     "attempts_left_one": "{{count}} intento restante.",
@@ -21,7 +22,7 @@
     "verify_pin": "Verifica tu código PIN",
     "seed_phrase": "Tu frase semilla",
     "seed_phrase_description": "Las 24 palabras a continuación son tu frase semilla.",
-    "seed_phrase_description_2": "Tu frase semilla es tu contraseña para tus Litecoin & billetera. ¡Anótala y guárdala en un lugar seguro!",
+    "seed_phrase_description_2": "Tu frase semilla es la llave de tus Litecoin. ¡Anótala y guárdala en un lugar seguro!",
     "seed_warning": "¡SIN ESTAS PALABRAS NO PODRÁS ACCEDER A TU BILLETERA!",
     "scroll_right": "Desliza hacia la derecha",
     "confirm_written": "Lo he anotado",
@@ -46,7 +47,7 @@
     "cancel": "Cancelar",
     "ok": "OK",
     "txs_take_time_to_appear": "Aunque tus transacciones se han cargado, puede que tarden un poco en aparecer y recalcular tu saldo. Solo deja la aplicación abierta.",
-    "recover_pin": "Confirmar PIN",
+    "unlock_wallet": "Desbloquear Billetera",
     "incorrect": "¡Incorrecto!",
     "verify_failed_title": "Verificación fallida",
     "verify_failed_description": "Demasiados intentos incorrectos. Por favor, revisa tu frase semilla de nuevo."
@@ -199,7 +200,6 @@
     "price_alerts": "Alertas de precio",
     "create_alerts_note": "Crear alertas para ser notificado cuando el precio de Litecoin alcance un valor específico.",
     "alerts_appear_here": "Tus alertas aparecerán aquí.",
-    "set_alerts": "Configurar alertas",
     "alert_me": "Avísame cuando",
     "when_ltc": "Litecoin (LTC) esté",
     "below": "POR DEBAJO",

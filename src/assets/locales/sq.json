@@ -2,6 +2,7 @@
   "onboarding": {
     "forgot_pin": "Ke harruar kodin PIN?",
     "forgot_pin_description": "Ke harruar kodin PIN?\nShkruj seed phrase-in (24 fjalët) për të rivendosur kodin PIN.",
+    "recover_with_seed": "Rikupero me Seed Phrase",
     "enter_pin": "Vendos kodin PIN",
     "reenter_pin": "Rivendos kodin PIN",
     "attempts_left_one": "{{count}} tentativë e mbetur.",
@@ -21,7 +22,7 @@
     "verify_pin": "Verifiko kodin tënd PIN",
     "seed_phrase": "Seed Phrase-ja jote",
     "seed_phrase_description": "24 fjalët më poshtë janë seed phrase yt.",
-    "seed_phrase_description_2": "Seed phrase është fjalëkalimi yt i Litecoin-it dhe Portofolit. Shkruaje diku dhe mbaje në një vend të sigurt!",
+    "seed_phrase_description_2": "Seed phrase është çelësi i Litecoin-it tënd. Shkruaje diku dhe mbaje në një vend të sigurt!",
     "seed_warning": "PA KËTO FJALË TI NUK DO MUND TA AKSESOSH DOT PORTOFOLIN TËND!",
     "scroll_right": "Lëviz Djathtas",
     "confirm_written": "E kam shkruajtur",
@@ -46,7 +47,7 @@
     "cancel": "Anulo",
     "ok": "OK",
     "txs_take_time_to_appear": "Edhe pse transaksionet tuaja janë ngarkuar, mund të duhet pak kohë që ato të shfaqen dhe të ri-llogaritet balanca juaj. Thjesht lërni aplikacionin të hapur.",
-    "recover_pin": "Konfirmo PIN",
+    "unlock_wallet": "Shkyç Portofolin",
     "incorrect": "Gabim!",
     "verify_failed_title": "Verifikimi dështoi",
     "verify_failed_description": "Shumë përpjekje të gabuara. Ju lutemi rishikoni Seed Phrase tuaj përsëri."
@@ -199,12 +200,11 @@
     "price_alerts": "Sinjalet e Çmimeve",
     "create_alerts_note": "Krijo sinjale për t'u njoftuar kur çmimi i Litecoin-it të arrijë një vlerë të synuar.",
     "alerts_appear_here": "Sinjalet e tua do të shfaqen këtu.",
-    "set_alerts": "Vendos Sinjale",
     "alert_me": "Më sinjalizo kur",
     "when_ltc": "Litecoin-i (LTC) të jetë",
     "below": "NËN",
     "above": "MBI",
-    "create_alert": "Krijo sinjal",
+    "create_alert": "Krijo Sinjal",
     "last_time": "Hera e fundit që LTC kapi këtë vlerë ishte {{date}}."
   },
   "settingsTab": {

@@ -2,6 +2,7 @@
   "onboarding": {
     "forgot_pin": "Pincode vergessen?",
     "forgot_pin_description": "PIN vergessen?\nGeben Sie Ihre Seedphrase ein, um die PIN zurückzusetzen.",
+    "recover_with_seed": "Mit Seedphrase wiederherstellen",
     "enter_pin": "PIN eingeben",
     "reenter_pin": "PIN erneut eingeben",
     "attempts_left_one": "Noch {{count}} Versuch übrig.",
@@ -21,7 +22,7 @@
     "verify_pin": "PIN überprüfen",
     "seed_phrase": "Ihre Seedphrase",
     "seed_phrase_description": "Die untenstehenden 24 Wörter sind Ihre Seedphrase.",
-    "seed_phrase_description_2": "Ihre Seedphrase ist Ihr Passwort zu Ihrem Litecoin Wallet. Sie sollte aufgeschrieben und an einem sicheren Ort aufbewahrt werden.",
+    "seed_phrase_description_2": "Ihre Seedphrase ist der Schlüssel zu Ihren Litecoins. Sie sollte aufgeschrieben und an einem sicheren Ort aufbewahrt werden.",
     "seed_warning": "OHNE DIESE WÖRTER HABEN SIE KEINEN ZUGRIFF AUF IHR WALLET.",
     "scroll_right": "Nach rechts scrollen",
     "confirm_written": "Ich habe sie aufgeschrieben",
@@ -46,7 +47,7 @@
     "cancel": "Abbrechen",
     "ok": "OK",
     "txs_take_time_to_appear": "Obwohl Ihre Transaktionen geladen wurden, kann es etwas dauern, bis sie angezeigt werden und Ihr Kontostand neu berechnet wird. Lassen Sie die App einfach geöffnet.",
-    "recover_pin": "PIN bestätigen",
+    "unlock_wallet": "Wallet entsperren",
     "incorrect": "Falsch!",
     "verify_failed_title": "Überprüfung fehlgeschlagen",
     "verify_failed_description": "Zu viele falsche Versuche. Bitte überprüfe deine Seedphrase erneut."
@@ -199,7 +200,6 @@
     "price_alerts": "Preisalarmierungen",
     "create_alerts_note": "Alarmiert werden, wenn der Litecoin-Preis einen Zielwert erreicht.",
     "alerts_appear_here": "Alarmierungen werden hier angezeigt",
-    "set_alerts": "Alarmierungen erstellen",
     "alert_me": "Benachrichtige mich bei",
     "when_ltc": "Litecoin (LTC) ist",
     "below": "UNTER",

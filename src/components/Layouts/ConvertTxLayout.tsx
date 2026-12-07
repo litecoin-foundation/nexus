@@ -99,7 +99,7 @@ const ConvertTxLayout: React.FC<ConvertLayoutProps> = props => {
 
   const handleShare = (message: string) => {
     if (message) {
-      Share.open({message: message});
+      Share.open({message, failOnCancel: false}).catch(() => {});
     }
   };
 

@@ -170,8 +170,6 @@ const Dial: React.FC<Props> = props => {
       <ScreenHeader
         rects={rects}
         paddingHorizontal={paddingHorizontal}
-        titleKey="set_alerts"
-        titleDomain="alertsTab"
         onBack={goBack}
         fadeStyle={headerFadeStyle}
       />

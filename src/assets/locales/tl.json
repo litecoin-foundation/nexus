@@ -2,6 +2,7 @@
   "onboarding": {
     "forgot_pin": "Nakalimutan ang Pincode?",
     "forgot_pin_description": "Nakalimutan ang iyong Pincode?\nIlagay ang iyong seed phrase upang i-reset ang iyong pincode.",
+    "recover_with_seed": "I-recover gamit ang Seed Phrase",
     "enter_pin": "Ilagay ang iyong PIN",
     "reenter_pin": "Muling ilagay ang iyong PIN",
     "attempts_left_one": "{{count}} natitirang pagtatangka.",
@@ -21,7 +22,7 @@
     "verify_pin": "Beripikahin ang iyong Pincode",
     "seed_phrase": "Ang iyong Seed Phrase",
     "seed_phrase_description": "Ang 24 na salita sa ibaba ay ang iyong seed phrase.",
-    "seed_phrase_description_2": "Ang iyong seed phrase ay ang iyong password sa iyong Litecoin at Wallet. Isulat ito, ingatan at panatilihing ligtas!",
+    "seed_phrase_description_2": "Ang iyong seed phrase ay ang susi sa iyong Litecoin. Isulat ito, ingatan at panatilihing ligtas!",
     "seed_warning": "KUNG WALA ANG MGA SALITANG ITO HINDI MO MAA-ACCESS ANG IYONG PITAKA!",
     "scroll_right": "Mag-scroll pakanan",
     "confirm_written": "Isinulat ko na",
@@ -46,7 +47,7 @@
     "cancel": "Kanselahin",
     "ok": "OK",
     "txs_take_time_to_appear": "Kahit na na-load na ang iyong mga transaksyon, maaaring tumagal ng kaunti bago ito lumitaw at ma-recalculate ang iyong balanse. Iwanan mo lang na bukas ang app.",
-    "recover_pin": "Kumpirmahin ang PIN",
+    "unlock_wallet": "I-unlock ang Wallet",
     "incorrect": "Mali!",
     "verify_failed_title": "Nabigo ang Pag-verify",
     "verify_failed_description": "Masyadong maraming maling pagsubok. Pakisuri muli ang iyong Seed Phrase."
@@ -199,12 +200,11 @@
     "price_alerts": "Mga Alerto sa Presyo",
     "create_alerts_note": "Lumikha ng mga alerto upang maabisuhan kapag ang presyo ng Litecoin ay tumama sa isang target na halaga.",
     "alerts_appear_here": "Lalabas dito ang iyong mga alerto.",
-    "set_alerts": "Itakda ang Mga Alerto",
     "alert_me": "Alertuhin ako tuwing",
     "when_ltc": "Litecoin (LTC) ay",
     "below": "SA BABA",
     "above": "SA TAAS",
-    "create_alert": "Lumikha ng alerto",
+    "create_alert": "Lumikha ng Alerto",
     "last_time": "Ang huling beses na naabot ng LTC ang halagang ito ay {{date}}."
   },
   "settingsTab": {

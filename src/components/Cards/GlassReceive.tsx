@@ -202,7 +202,7 @@ const GlassReceive: React.FC<Props> = ({containerHeight}) => {
   };
 
   const handleShare = () => {
-    Share.open({message: shownAddress});
+    Share.open({message: shownAddress, failOnCancel: false}).catch(() => {});
   };
 
   const selectAddressType = (mweb: boolean) => {

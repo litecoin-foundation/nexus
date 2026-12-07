@@ -2,6 +2,7 @@
   "onboarding": {
     "forgot_pin": "Pincode dimenticato?",
     "forgot_pin_description": "Hai dimenticato il tuo codice PIN?\nInserisci la tua seed phrase per reimpostare il tuo codice PIN.",
+    "recover_with_seed": "Recupera con Seed Phrase",
     "enter_pin": "Inserisci il tuo PIN",
     "reenter_pin": "Reinserisci il tuo PIN",
     "attempts_left_one": "{{count}} tentativo rimanente.",
@@ -21,7 +22,7 @@
     "verify_pin": "Verifica il tuo Codice PIN",
     "seed_phrase": "La tua Seed Phrase",
     "seed_phrase_description": "Le 24 parole qui sotto costituiscono la tua seed phrase.",
-    "seed_phrase_description_2": "La tua seed phrase è la tua password per accedere al tuo Litecoin e Portafoglio. Scrivila e conservala in un luogo sicuro!",
+    "seed_phrase_description_2": "La tua seed phrase è la chiave dei tuoi Litecoin. Scrivila e conservala in un luogo sicuro!",
     "seed_warning": "SENZA QUESTE PAROLE NON POTRAI ACCEDERE AL TUO PORTAFOGLIO!",
     "scroll_right": "Scorri a destra",
     "confirm_written": "Le ho scritte",
@@ -46,7 +47,7 @@
     "cancel": "Annulla",
     "ok": "OK",
     "txs_take_time_to_appear": "Le tue transazioni appariranno qui dopo che la sincronizzazione sarà completata. Aspetta un momento.",
-    "recover_pin": "Conferma PIN",
+    "unlock_wallet": "Sblocca Portafoglio",
     "incorrect": "Sbagliato!",
     "verify_failed_title": "Verifica fallita",
     "verify_failed_description": "Troppi tentativi errati. Controlla di nuovo la tua Seed Phrase."
@@ -199,7 +200,6 @@
     "price_alerts": "Avviso prezzo",
     "create_alerts_note": "Crea avvisi per ricevere una notifica quando il prezzo di Litecoin raggiunge un certo valore",
     "alerts_appear_here": "I tuoi avvisi appariranno qui",
-    "set_alerts": "Imposta avvisi",
     "alert_me": "Avvisami quando",
     "when_ltc": "Litecoin (LTC) è",
     "below": "Sotto",

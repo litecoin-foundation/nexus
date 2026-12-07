@@ -189,7 +189,7 @@ const Receive: React.FC<Props> = ({containerHeight}) => {
   };
 
   const handleShare = () => {
-    Share.open({message: shown.address});
+    Share.open({message: shown.address, failOnCancel: false}).catch(() => {});
   };
 
   return (

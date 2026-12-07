@@ -2,6 +2,7 @@
   "onboarding": {
     "forgot_pin": "Forgot Pincode?",
     "forgot_pin_description": "Forgot your Pincode?\nEnter your seed phrase to reset your pincode.",
+    "recover_with_seed": "Recover with Seed",
     "enter_pin": "Enter your PIN",
     "reenter_pin": "Re-enter your PIN",
     "attempts_left_one": "{{count}} attempt left.",
@@ -21,7 +22,7 @@
     "verify_pin": "Verify your Pincode",
     "seed_phrase": "Your Seed Phrase",
     "seed_phrase_description": "The 24 words below are your seed phrase.",
-    "seed_phrase_description_2": "Your seed phrase is your password to your Litecoin & Wallet. Write it down and keep it safe somewhere secure!",
+    "seed_phrase_description_2": "Your seed phrase is the key to your Litecoin. Write it down and keep it somewhere safe!",
     "seed_warning": "WITHOUT THESE WORDS YOU WILL NOT BE ABLE TO ACCESS YOUR WALLET!",
     "scroll_right": "Scroll Right",
     "confirm_written": "I have written it down",
@@ -46,7 +47,7 @@
     "cancel": "Cancel",
     "ok": "OK",
     "txs_take_time_to_appear": "Your transactions will appear here after syncing is completed. Please wait a while.",
-    "recover_pin": "Confirm Pin",
+    "unlock_wallet": "Unlock Wallet",
     "incorrect": "Incorrect!",
     "verify_failed_title": "Verification Failed",
     "verify_failed_description": "Too many incorrect attempts. Please review your seed phrase again."
@@ -199,12 +200,11 @@
     "price_alerts": "Price Alerts",
     "create_alerts_note": "Create alerts to be notified when the price of Litecoin hits a target value.",
     "alerts_appear_here": "Your alerts will appear here.",
-    "set_alerts": "Set Alert",
     "alert_me": "Alert me when",
     "when_ltc": "Litecoin (LTC) is",
     "below": "BELOW",
     "above": "ABOVE",
-    "create_alert": "Create alert",
+    "create_alert": "Create Alert",
     "last_time": "Last time LTC reached this value was {{date}}."
   },
   "settingsTab": {
