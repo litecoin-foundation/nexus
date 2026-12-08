@@ -1,0 +1,47 @@
+diff --git a/node_modules/react-native-nitro-bsx/cpp/BSXModule.cpp b/node_modules/react-native-nitro-bsx/cpp/BSXModule.cpp
+index 4fce23d..944fe39 100644
+--- a/node_modules/react-native-nitro-bsx/cpp/BSXModule.cpp
++++ b/node_modules/react-native-nitro-bsx/cpp/BSXModule.cpp
+@@ -7132,10 +7132,38 @@ int BSXModule::getInfo(nlohmann::json &ji)
+         j_coin["chain_height"] = ci->getChainHeight();
+         j_coin["bridge_supported"] = ci->m_bridge_supported;
+         if (ci->viewKeyChain()) {
+-            BSX_SCOPED_LOCK lock(m_mtx_view_key_chains);
+-            const auto it = m_view_key_chains.find(ci->coinType());
+-            if (it != m_view_key_chains.end()) {
+-                it->second->getInfo(j_coin);
++            // update() holds this lock through a whole scan pass, seconds at a
++            // time, and getInfo is called from the app's js thread: while a scan
++            // has it, answer with the last values read rather than wait.
++            static std::mutex mtx_last_info;
++            static std::map<int, nlohmann::json> last_info;
++            nlohmann::json j_chain;
++            bool scanning{true};
++            if (m_mtx_view_key_chains.try_lock()) {
++                scanning = false;
++                try {
++                    const auto it = m_view_key_chains.find(ci->coinType());
++                    if (it != m_view_key_chains.end()) {
++                        j_chain = nlohmann::json::object();
++                        it->second->getInfo(j_chain);
++                    }
++                } catch (...) {
++                    m_mtx_view_key_chains.unlock();
++                    throw;
++                }
++                m_mtx_view_key_chains.unlock();
++            }
++            {
++                std::scoped_lock last_lock(mtx_last_info);
++                if (!scanning) {
++                    last_info[ci->coinType()] = j_chain;
++                } else if (const auto last = last_info.find(ci->coinType());
++                           last != last_info.end()) {
++                    j_chain = last->second;
++                }
++            }
++            if (j_chain.is_object()) {
++                j_coin.update(j_chain);
+             }
+         }
+         {
