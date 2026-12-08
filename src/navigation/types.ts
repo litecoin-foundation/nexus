@@ -135,6 +135,7 @@ export type SettingsStackParamList = {
   Settings: {
     updateHeader?: boolean;
   };
+  WalletAddresses: undefined;
   ChangePincode: undefined;
   Seed: undefined;
   RootKey: undefined;

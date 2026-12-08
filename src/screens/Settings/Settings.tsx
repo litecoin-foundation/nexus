@@ -59,6 +59,7 @@ type RootStackParamList = {
     type: null;
   };
   Wallet: undefined;
+  WalletAddresses: undefined;
   Explorer: undefined;
   Currency: undefined;
   Language: undefined;
@@ -228,6 +229,13 @@ const Settings: React.FC<Props> = props => {
         type: 'header',
         textKey: 'wallet_settings',
         marginTop: true,
+      },
+      {
+        id: 'wallet-addresses',
+        type: 'cell',
+        textKey: 'wallet_addresses',
+        forward: true,
+        onPress: () => navigation.navigate('WalletAddresses'),
       },
       {
         id: 'change-pin',

@@ -2,6 +2,7 @@ import React from 'react';
 import {createStackNavigator} from '@react-navigation/stack';
 
 import Settings from '../screens/Settings/Settings';
+import WalletAddresses from '../screens/Settings/WalletAddresses';
 import Explorer from '../screens/Settings/Explorer';
 import Language from '../screens/Settings/Language';
 import ChangePincode from '../screens/Settings/ChangePincode';
@@ -48,6 +49,11 @@ function SettingsStack() {
       <Stack.Screen
         name="Settings"
         component={Settings}
+        options={ScreenHeaderNavigationOptions}
+      />
+      <Stack.Screen
+        name="WalletAddresses"
+        component={WalletAddresses}
         options={ScreenHeaderNavigationOptions}
       />
       <Stack.Screen

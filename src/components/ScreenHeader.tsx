@@ -85,7 +85,8 @@ export const useScreenHeaderArrival = () => {
 };
 
 interface CardProps {
-  cardHeight: number;
+  // Omit the height to fill a header sized by its controls.
+  cardHeight?: number;
   rounded?: boolean;
 }
 
@@ -109,10 +110,11 @@ export const ScreenHeaderCard: React.FC<CardProps> = props => {
 
 const getCardStyles = (
   screenHeight: number,
-  cardHeight: number,
+  cardHeight: number | undefined,
   rounded: boolean,
 ) => {
   const radius = rounded ? screenHeight * CARD_HEADER_RADIUS_RATIO : 0;
+  const gradientExtension = screenHeight * HEADER_GRADIENT_EXTEND_RATIO;
   return StyleSheet.create({
     card: {
       position: 'absolute',
@@ -120,6 +122,7 @@ const getCardStyles = (
       left: 0,
       right: 0,
       height: cardHeight,
+      bottom: cardHeight === undefined ? 0 : undefined,
       zIndex: 1,
       borderBottomLeftRadius: radius,
       borderBottomRightRadius: radius,
@@ -131,7 +134,9 @@ const getCardStyles = (
       top: 0,
       left: 0,
       right: 0,
-      height: cardHeight + screenHeight * HEADER_GRADIENT_EXTEND_RATIO,
+      ...(cardHeight === undefined
+        ? {bottom: 0}
+        : {height: cardHeight + gradientExtension}),
     },
   });
 };

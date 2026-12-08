@@ -163,7 +163,19 @@ const SegmentedPills: React.FC<Props> = props => {
           const textStyle =
             index === shownIndex ? styles.textActive : styles.text;
           return (
-            <View key={segment.key} style={styles.segment}>
+            <View
+              key={segment.key}
+              style={styles.segment}
+              accessible
+              accessibilityRole="tab"
+              accessibilityState={{selected: index === shownIndex}}
+              accessibilityActions={[{name: 'activate'}]}
+              onAccessibilityTap={() => onSelect(index)}
+              onAccessibilityAction={event => {
+                if (event.nativeEvent.actionName === 'activate') {
+                  onSelect(index);
+                }
+              }}>
               {segment.title ? (
                 <TranslateText
                   textValue={segment.title}
