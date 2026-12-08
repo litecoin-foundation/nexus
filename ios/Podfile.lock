@@ -2245,7 +2245,7 @@ PODS:
     - React-Core
   - react-native-netinfo (11.4.1):
     - React-Core
-  - react-native-nitro-bsx (0.2.34):
+  - react-native-nitro-bsx (0.2.46):
     - boost
     - DoubleConversion
     - fast_float
@@ -4113,7 +4113,7 @@ SPEC CHECKSUMS:
   react-native-blob-util: f9fce545a5f63e686d5e7d9999db4a0233849e01
   react-native-get-random-values: 21325b2244dfa6b58878f51f9aa42821e7ba3d06
   react-native-netinfo: f0a9899081c185db1de5bb2fdc1c88c202a059ac
-  react-native-nitro-bsx: c289933359c7e97c18b9abbad4ebae770b149442
+  react-native-nitro-bsx: 9863bff8a79cae19c860e580f9231df2d27f70a5
   react-native-quick-base64: d87272898345e0fc3c3afb8e5dff335d51214f3e
   react-native-safe-area-context: 54d812805f3c4e08a4580ad086cbde1d8780c2e4
   react-native-segmented-control: 44d14c6899ee12de3384517f4fa1cf4a66ae105c

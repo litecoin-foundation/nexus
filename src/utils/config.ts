@@ -4,8 +4,8 @@ import {fileExists} from './file';
 const ELECTRUM_SERVERS = [
   'electrum-us.nexuswallet.com:50002',
   'electrum-de.nexuswallet.com:50002',
-  // 'litecoin.stackwallet.com:20063',
-  // 'fallacy.fiatfaucet.com:50002',
+  'ltc-electrum.cakewallet.com:50002',
+  'backup.electrum-ltc.org:443'
 ];
 
 const getMainnetConfig = (
@@ -49,6 +49,7 @@ const getMainnetConfig = (
   electrum.server=${electrumServer}
   electrum.resturl=https://litecoinspace.org/api
   electrum.ssl=true
+  electrum.discovery=auto
   `;
 
   if (torEnabled) {
