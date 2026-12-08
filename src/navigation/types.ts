@@ -33,6 +33,7 @@ export type BasicSwapStackParamList = {
   CoinRateServices: undefined;
   MbsxTerms: undefined;
   MbsxPrivacy: undefined;
+  MbsxDisclaimer: undefined;
   MbsxDebug: undefined;
 };
 

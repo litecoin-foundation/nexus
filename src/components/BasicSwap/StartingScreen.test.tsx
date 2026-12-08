@@ -23,6 +23,13 @@ jest.mock('../../services/basicswap', () => ({
   clearMbsxData: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('../../services/basicswap/rates', () => ({refreshRates: jest.fn()}));
+jest.mock('../../services/basicswap/legal', () => ({
+  fetchLegalText: jest.fn(),
+}));
+jest.mock('react-native-webview', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('../../services/basicswap/consent', () => ({
   acceptTerms: jest.fn(() => Promise.resolve()),
 }));

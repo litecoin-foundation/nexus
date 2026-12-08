@@ -938,6 +938,12 @@ const MbsxSettings: React.FC = () => {
             onPress={() => navigation.navigate('MbsxPrivacy')}>
             <Text style={styles.buttonSecondaryText}>Privacy Policy</Text>
           </TouchableOpacity>
+          <TouchableOpacity
+            testID="mbsx-settings-disclaimer"
+            style={styles.buttonSecondary}
+            onPress={() => navigation.navigate('MbsxDisclaimer')}>
+            <Text style={styles.buttonSecondaryText}>Disclaimer</Text>
+          </TouchableOpacity>
         </View>
         {dirty ? null : saveActions}
       </ScrollView>

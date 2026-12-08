@@ -44,11 +44,11 @@ const ConsentScreen: React.FC<Props> = ({onAccepted}) => {
       testID="mbsx-consent">
       <Text style={look.title}>Swap terms</Text>
       <Text style={look.note}>
-        Read the Terms and Conditions and the Privacy Policy, and accept them to
-        use swaps.
+        Read the Terms and Conditions, the Privacy Policy and the Disclaimer,
+        and accept them to use swaps.
       </Text>
       <GlassCard>
-        {(['terms', 'privacy'] as const).map((kind, index) => (
+        {(['terms', 'privacy', 'disclaimer'] as const).map((kind, index) => (
           <React.Fragment key={kind}>
             {index > 0 ? <GlassCardHairline /> : null}
             <TouchableOpacity

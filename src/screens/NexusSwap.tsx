@@ -91,6 +91,7 @@ const TITLES: Record<SwapRouteName, string> = {
   CoinRateServices: 'Coin rate services',
   MbsxTerms: 'Terms and Conditions',
   MbsxPrivacy: 'Privacy Policy',
+  MbsxDisclaimer: 'Disclaimer',
   MbsxDebug: 'Swap diagnostics',
 };
 
