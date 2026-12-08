@@ -241,14 +241,21 @@ export const makeCachedSkiaIcons = (
   };
 };
 
-// the page, modal, and Skia list renderers share one decode
-export const useGlassTxIcons = makeCachedSkiaIcons({
+const TX_ICON_MODULES = {
   Send: require('../assets/icons/sendtx.png'),
   Receive: require('../assets/icons/receivetx.png'),
   Convert: require('../assets/icons/converttx.png'),
   Buy: require('../assets/icons/buytx.png'),
   Sell: require('../assets/icons/selltx.png'),
-});
+};
+
+// the page, modal, and Skia list renderers share one decode
+export const useGlassTxIcons = makeCachedSkiaIcons(TX_ICON_MODULES);
+
+// density of the decoded icon files, to draw them at their point size
+export const TX_ICON_SCALE = RNImage.resolveAssetSource(
+  TX_ICON_MODULES.Send,
+).scale;
 
 // First row whose bottom edge is below contentTop.
 export const firstRowAt = (rowBottoms: number[], contentTop: number) => {

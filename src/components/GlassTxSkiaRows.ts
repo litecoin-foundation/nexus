@@ -14,6 +14,7 @@ import {
   MUTED_TEXT,
   ROW_BORDER,
   SHEET_BACKGROUND,
+  TX_ICON_SCALE,
   useGlassTxIcons,
 } from './GlassTxRows';
 import type {SkiaListCallbacks} from './SkiaList';
@@ -207,13 +208,11 @@ const drawItem = (
 
   const icon = icons[model.iconKey] ?? null;
   if (icon) {
-    // Mirrors the declarative Image's contain fit.
-    const box = circleR * 1.1;
+    // natural point size, like the old cell's Image
     const iconWidth = icon.width();
     const iconHeight = icon.height();
-    const scale = Math.min(box / iconWidth, box / iconHeight);
-    const drawWidth = iconWidth * scale;
-    const drawHeight = iconHeight * scale;
+    const drawWidth = iconWidth / TX_ICON_SCALE;
+    const drawHeight = iconHeight / TX_ICON_SCALE;
     canvas.drawImageRect(
       icon,
       Skia.XYWHRect(0, 0, iconWidth, iconHeight),
