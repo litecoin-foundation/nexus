@@ -85,7 +85,7 @@
     "react-native-localize": "3.4.1",
     "react-native-mmkv": "4.3.1",
     "react-native-modal": "14.0.0-rc.1",
-    "react-native-nitro-bsx": "git+https://github.com/basicswap/react-native-nitro-bsx.git#0e8468605c5b8c6b348b14e88cd45a65430bfc2b",
+    "react-native-nitro-bsx": "git+https://github.com/basicswap/react-native-nitro-bsx.git#7545fb2f958fb4c542749e45af2c4b73b37e06cf",
     "react-native-nitro-jade": "0.0.2",
     "react-native-nitro-lndltc": "0.0.6",
     "react-native-nitro-modules": "0.35.4",
