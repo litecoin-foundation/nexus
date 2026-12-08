@@ -7,9 +7,9 @@ import {
 } from '@react-navigation/stack';
 import {RouteProp} from '@react-navigation/native';
 
-import WhiteButton from '../../components/Buttons/WhiteButton';
+import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
+import {useFixedBottomStyle} from '../../components/ButtonsV2/fixedBottomStyle';
 
-import CustomSafeAreaView from '../../components/CustomSafeAreaView';
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
 
@@ -34,6 +34,7 @@ const ImportSuccess: React.FC<Props> = props => {
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
   const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
+  const fixedBottomStyle = useFixedBottomStyle();
 
   return (
     <LinearGradient style={styles.container} colors={['#1162E6', '#0F55C7']}>
@@ -54,27 +55,22 @@ const ImportSuccess: React.FC<Props> = props => {
         />
       </View>
 
-      <View style={styles.confirmButtonContainer}>
-        <CustomSafeAreaView styles={styles.safeArea} edges={['bottom']}>
-          <WhiteButton
-            textKey="back_to_wallet"
-            textDomain="settingsTab"
-            disabled={false}
-            small={false}
-            active={true}
-            onPress={() => {
-              navigation.reset({
-                index: 0,
-                routes: [
-                  {
-                    name: 'NewWalletStack',
-                    params: {screen: 'Main', params: {isInitial: true}},
-                  },
-                ],
-              });
-            }}
-          />
-        </CustomSafeAreaView>
+      <View style={fixedBottomStyle}>
+        <WhiteButtonV2
+          textKey="back_to_wallet"
+          textDomain="settingsTab"
+          onPress={() => {
+            navigation.reset({
+              index: 0,
+              routes: [
+                {
+                  name: 'NewWalletStack',
+                  params: {screen: 'Main', params: {isInitial: true}},
+                },
+              ],
+            });
+          }}
+        />
       </View>
     </LinearGradient>
   );
@@ -115,12 +111,6 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       opacity: 0.9,
       marginTop: screenHeight * 0.005,
     },
-    confirmButtonContainer: {
-      position: 'absolute',
-      bottom: screenHeight * 0.01,
-      width: '100%',
-      paddingHorizontal: screenWidth * 0.06,
-    },
     headerTitle: {
       color: '#fff',
       fontFamily: 'Satoshi Variable',
@@ -128,7 +118,6 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       fontStyle: 'normal',
       fontWeight: '700',
     },
-    safeArea: {},
   });
 
 export const ImportSuccessNavigationOptions = (): StackNavigationOptions => {

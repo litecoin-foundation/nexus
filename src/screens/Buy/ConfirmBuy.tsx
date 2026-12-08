@@ -16,7 +16,7 @@ import {
 import TranslateText from '../../components/TranslateText';
 import GreenButtonV2 from '../../components/ButtonsV2/GreenButtonV2';
 import {useFixedBottomStyle} from '../../components/ButtonsV2/fixedBottomStyle';
-import WhiteButton from '../../components/Buttons/WhiteButton';
+import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
 import {getSignedUrl, getBuyTransactionHistory} from '../../reducers/buy';
 import {getAddress} from '../../reducers/address';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
@@ -240,12 +240,10 @@ const ConfirmBuy: React.FC<Props> = props => {
           <></>
         )}
       </View>
-      <View style={styles.confirmButtonContainer}>
-        <WhiteButton
+      <View style={fixedBottomStyle}>
+        <WhiteButtonV2
           textKey="back_to_wallet"
           textDomain="settingsTab"
-          disabled={false}
-          active
           onPress={() => {
             navigation.goBack();
           }}
@@ -421,12 +419,6 @@ const getStyles = (
       fontStyle: 'normal',
       fontWeight: '400',
       marginTop: screenHeight * 0.01,
-    },
-    confirmButtonContainer: {
-      position: 'absolute',
-      bottom: screenHeight * 0.03,
-      left: screenWidth * 0.04,
-      width: screenWidth - screenWidth * 0.08,
     },
     fiatAmount: {
       width: 'auto',

@@ -3,16 +3,14 @@ import {
   StyleSheet,
   View,
   DeviceEventEmitter,
-  Platform,
   ActivityIndicator,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {RouteProp} from '@react-navigation/native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
-import WhiteButton from '../../components/Buttons/WhiteButton';
-import BlueButton from '../../components/Buttons/BlueButton';
+import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
+import {useFixedBottomStyle} from '../../components/ButtonsV2/fixedBottomStyle';
 import ScreenHeader, {
   useScreenHeaderArrival,
   useScreenHeaderLayout,
@@ -38,7 +36,6 @@ interface Props {
 }
 
 const RescanWallet: React.FC<Props> = ({navigation}) => {
-  const insets = useSafeAreaInsets();
   const dispatch = useAppDispatch();
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
@@ -46,6 +43,7 @@ const RescanWallet: React.FC<Props> = ({navigation}) => {
   const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
   const {rects, paddingHorizontal} = useScreenHeaderLayout();
   const headerFadeStyle = useScreenHeaderArrival();
+  const fixedBottomStyle = useFixedBottomStyle();
 
   const [isPinModalOpened, setIsPinModalOpened] = useState(false);
   const [isRescanning, setIsRescanning] = useState(false);
@@ -165,25 +163,18 @@ const RescanWallet: React.FC<Props> = ({navigation}) => {
           )}
         </View>
 
-        <View
-          style={[
-            styles.confirmButtonContainer,
-            Platform.OS === 'android' ? {paddingBottom: insets.bottom} : null,
-          ]}>
+        <View style={fixedBottomStyle}>
           {rescanComplete ? (
-            <BlueButton
+            <WhiteButtonV2
               textKey="exit_rescan"
               textDomain="settingsTab"
-              small={false}
               onPress={handleExitRescan}
             />
           ) : (
-            <WhiteButton
+            <WhiteButtonV2
               textKey={isRescanning ? 'rescanning' : 'continue_rescan'}
               textDomain="settingsTab"
               disabled={isRescanning}
-              small={false}
-              active={!isRescanning}
               onPress={() => {
                 handleAuthenticationRequired('rescan-wallet-auth')
                   .then(() => handleRescan())
@@ -275,12 +266,6 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
     },
     activityIndicator: {
       marginTop: screenHeight * 0.05,
-    },
-    confirmButtonContainer: {
-      position: 'absolute',
-      bottom: screenHeight * 0.03,
-      width: '100%',
-      paddingHorizontal: screenWidth * 0.06,
     },
   });
 

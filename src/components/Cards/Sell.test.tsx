@@ -56,7 +56,7 @@ jest.mock('../../components/TranslateText', () => {
 // NOTE: mock child components
 jest.mock('../Numpad/BuyPad', () => 'BuyPad');
 jest.mock('../Buttons/BlueButton', () => 'BlueButton');
-jest.mock('../Buttons/WhiteButton', () => 'WhiteButton');
+jest.mock('../ButtonsV2/WhiteButtonV2', () => 'WhiteButtonV2');
 
 // NOTE: mock device and its nav
 const mockScreenSize = {

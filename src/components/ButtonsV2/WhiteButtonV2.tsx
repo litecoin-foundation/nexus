@@ -26,6 +26,8 @@ interface Props {
   };
   onPress: () => void;
   disabled?: boolean;
+  // narrow pill for a row of chips, text shrinks to fit
+  compact?: boolean;
 }
 
 const WhiteButtonV2: React.FC<Props> = props => {
@@ -37,6 +39,7 @@ const WhiteButtonV2: React.FC<Props> = props => {
     textInterpolation,
     onPress,
     disabled,
+    compact,
   } = props;
 
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
@@ -72,6 +75,7 @@ const WhiteButtonV2: React.FC<Props> = props => {
         style={[
           styles.size,
           styles.capsule,
+          compact ? styles.compact : null,
           disabled ? styles.disabled : null,
           motionStyle,
         ]}>
@@ -83,6 +87,8 @@ const WhiteButtonV2: React.FC<Props> = props => {
           maxSizeInPixels={SCREEN_HEIGHT * 0.022}
           textStyle={styles.text}
           numberOfLines={1}
+          adjustsFontSizeToFit={compact}
+          minimumFontScale={0.7}
         />
       </Animated.View>
     </Pressable>
@@ -118,6 +124,9 @@ const getStyles = (screenHeight: number) =>
       fontWeight: '700',
       color: PRIMARY_TEXT,
       fontSize: screenHeight * 0.02,
+    },
+    compact: {
+      paddingHorizontal: screenHeight * 0.008,
     },
     disabled: {
       opacity: 0.5,

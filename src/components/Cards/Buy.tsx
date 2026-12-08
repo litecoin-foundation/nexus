@@ -21,7 +21,7 @@ import {useSharedValue, withTiming} from 'react-native-reanimated';
 import BuyPad from '../Numpad/BuyPad';
 import BlueButtonV2 from '../ButtonsV2/BlueButtonV2';
 import {useFixedBottomStyle} from '../ButtonsV2/fixedBottomStyle';
-import WhiteButton from '../Buttons/WhiteButton';
+import WhiteButtonV2 from '../ButtonsV2/WhiteButtonV2';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {checkAllowed, setLimits, setBuyQuote} from '../../reducers/buy';
 import {
@@ -323,38 +323,42 @@ const Buy: React.FC<Props> = ({containerHeight}) => {
         </View>
 
         <View style={styles.presetButtons}>
-          <WhiteButton
-            value={toggleLTC ? '1' : `${currencySymbol}100`}
-            onPress={() =>
-              onChange(toggleLTC ? '1' : '100', toggleLTC ? 'ltc' : 'fiat')
-            }
-            active
-            customStyles={styles.presetAmountBtn}
-          />
-          <WhiteButton
-            value={toggleLTC ? '2' : `${currencySymbol}200`}
-            onPress={() =>
-              onChange(toggleLTC ? '2' : '200', toggleLTC ? 'ltc' : 'fiat')
-            }
-            active
-            customStyles={styles.presetAmountBtn}
-          />
-          <WhiteButton
-            value={toggleLTC ? '5' : `${currencySymbol}500`}
-            onPress={() =>
-              onChange(toggleLTC ? '5' : '500', toggleLTC ? 'ltc' : 'fiat')
-            }
-            active
-            customStyles={styles.presetAmountBtn}
-          />
-          <WhiteButton
-            value={toggleLTC ? '10' : `${currencySymbol}1k`}
-            onPress={() =>
-              onChange(toggleLTC ? '10' : '1000', toggleLTC ? 'ltc' : 'fiat')
-            }
-            active
-            customStyles={styles.presetAmountBtn}
-          />
+          <View style={styles.presetAmountBtn}>
+            <WhiteButtonV2
+              textValue={toggleLTC ? '1' : `${currencySymbol}100`}
+              onPress={() =>
+                onChange(toggleLTC ? '1' : '100', toggleLTC ? 'ltc' : 'fiat')
+              }
+              compact
+            />
+          </View>
+          <View style={styles.presetAmountBtn}>
+            <WhiteButtonV2
+              textValue={toggleLTC ? '2' : `${currencySymbol}200`}
+              onPress={() =>
+                onChange(toggleLTC ? '2' : '200', toggleLTC ? 'ltc' : 'fiat')
+              }
+              compact
+            />
+          </View>
+          <View style={styles.presetAmountBtn}>
+            <WhiteButtonV2
+              textValue={toggleLTC ? '5' : `${currencySymbol}500`}
+              onPress={() =>
+                onChange(toggleLTC ? '5' : '500', toggleLTC ? 'ltc' : 'fiat')
+              }
+              compact
+            />
+          </View>
+          <View style={styles.presetAmountBtn}>
+            <WhiteButtonV2
+              textValue={toggleLTC ? '10' : `${currencySymbol}1k`}
+              onPress={() =>
+                onChange(toggleLTC ? '10' : '1000', toggleLTC ? 'ltc' : 'fiat')
+              }
+              compact
+            />
+          </View>
         </View>
 
         <View style={styles.numpadContainer}>
@@ -413,15 +417,6 @@ const Buy: React.FC<Props> = ({containerHeight}) => {
       </CustomSafeAreaView>
       <View style={fixedBottomStyle}>
         <View style={styles.buttons}>
-          {/* <View style={styles.btn1}>
-          <NewWhiteButton
-            textKey="schedule_buy"
-            textDomain="buyTab"
-            disabled={!(regionValid && amountValid)}
-            onPress={() => {}}
-            imageSource={require('../../assets/icons/schedule-icon.png')}
-          />
-        </View> */}
           <View style={styles.btn2}>
             <BlueButtonV2
               textKey="preview_buy"
@@ -528,15 +523,6 @@ const getStyles = (
     },
     presetAmountBtn: {
       flex: 1,
-      height: screenHeight * 0.055,
-      borderRadius: screenHeight * 0.015,
-      shadowColor: '#000',
-      shadowOffset: {
-        width: 0,
-        height: 1,
-      },
-      shadowOpacity: 0.07,
-      shadowRadius: 3,
     },
     numpadContainer: {
       width: screenWidth,
@@ -545,9 +531,6 @@ const getStyles = (
     buttons: {
       flexDirection: 'row',
       gap: screenWidth * 0.015,
-    },
-    btn1: {
-      flexBasis: '42%',
     },
     btn2: {
       flex: 1,

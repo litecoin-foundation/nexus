@@ -9,7 +9,8 @@ import {StackNavigationProp} from '@react-navigation/stack';
 import LinearGradient from 'react-native-linear-gradient';
 import {WalletState} from 'react-native-nitro-lndltc';
 
-import WhiteButton from '../../components/Buttons/WhiteButton';
+import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
+import {useFixedBottomStyle} from '../../components/ButtonsV2/fixedBottomStyle';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {getAddress} from '../../reducers/address';
 import {
@@ -57,6 +58,7 @@ const ConfirmBuyOnramper: React.FC<Props> = props => {
   const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
   const {rects, paddingHorizontal} = useScreenHeaderLayout();
   const headerFadeStyle = useScreenHeaderArrival();
+  const fixedBottomStyle = useFixedBottomStyle();
 
   const [buyTxId, setBuyTxId] = useState<string>('');
 
@@ -162,13 +164,10 @@ const ConfirmBuyOnramper: React.FC<Props> = props => {
         </View>
       </View>
 
-      <View style={styles.confirmButtonContainer}>
-        <WhiteButton
+      <View style={fixedBottomStyle}>
+        <WhiteButtonV2
           textKey="back_to_wallet"
           textDomain="settingsTab"
-          disabled={false}
-          small={true}
-          active={true}
           onPress={() => {
             navigation.goBack();
           }}
@@ -233,15 +232,6 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       textAlign: 'center',
       opacity: 0.9,
       marginTop: screenHeight * 0.005,
-    },
-    confirmButtonContainer: {
-      position: 'absolute',
-      bottom: screenHeight * 0.01,
-      width: '100%',
-      height: screenHeight * 0.1,
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'space-between',
     },
     toAddressContainer: {
       width: 'auto',

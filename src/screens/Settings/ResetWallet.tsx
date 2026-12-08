@@ -1,18 +1,12 @@
 import React, {useState, useRef, useContext} from 'react';
-import {
-  StyleSheet,
-  View,
-  Alert,
-  DeviceEventEmitter,
-  Platform,
-} from 'react-native';
+import {StyleSheet, View, Alert, DeviceEventEmitter} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {RouteProp} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
-import WhiteButton from '../../components/Buttons/WhiteButton';
+import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
+import {useFixedBottomStyle} from '../../components/ButtonsV2/fixedBottomStyle';
 import ScreenHeader, {
   useScreenHeaderArrival,
   useScreenHeaderLayout,
@@ -43,7 +37,6 @@ interface Props {
 }
 
 const ResetWallet: React.FC<Props> = () => {
-  const insets = useSafeAreaInsets();
   const dispatch = useAppDispatch();
 
   const {t} = useTranslation('settingsTab');
@@ -53,6 +46,7 @@ const ResetWallet: React.FC<Props> = () => {
   const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
   const {rects, paddingHorizontal} = useScreenHeaderLayout();
   const headerFadeStyle = useScreenHeaderArrival();
+  const fixedBottomStyle = useFixedBottomStyle();
 
   const [isPinModalOpened, setIsPinModalOpened] = useState(false);
   const pinModalAction = useRef<string>('reset-wallet-auth');
@@ -112,17 +106,10 @@ const ResetWallet: React.FC<Props> = () => {
           />
         </View>
 
-        <View
-          style={[
-            styles.confirmButtonContainer,
-            Platform.OS === 'android' ? {paddingBottom: insets.bottom} : null,
-          ]}>
-          <WhiteButton
+        <View style={fixedBottomStyle}>
+          <WhiteButtonV2
             textKey="continue_reset"
             textDomain="settingsTab"
-            disabled={false}
-            small={false}
-            active={true}
             onPress={() => {
               handleAuthenticationRequired('reset-wallet-auth').then(() =>
                 Alert.alert(t('reset_wallet'), t('reset_warning'), [
@@ -202,12 +189,6 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       textAlign: 'center',
       opacity: 0.9,
       marginTop: screenHeight * 0.04,
-    },
-    confirmButtonContainer: {
-      position: 'absolute',
-      bottom: screenHeight * 0.03,
-      width: '100%',
-      paddingHorizontal: screenWidth * 0.06,
     },
   });
 

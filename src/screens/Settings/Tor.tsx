@@ -6,7 +6,8 @@ import {StackNavigationProp} from '@react-navigation/stack';
 import {RouteProp} from '@react-navigation/native';
 
 import Card from '../../components/Card';
-import WhiteButton from '../../components/Buttons/WhiteButton';
+import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
+import {useFixedBottomStyle} from '../../components/ButtonsV2/fixedBottomStyle';
 import ScreenHeader, {
   useScreenHeaderArrival,
   useScreenHeaderLayout,
@@ -16,7 +17,6 @@ import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {setTorEnabled} from '../../reducers/settings';
 import {checkTorStatus} from '../../utils/tor';
 
-import CustomSafeAreaView from '../../components/CustomSafeAreaView';
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
 
@@ -39,6 +39,7 @@ const Tor: React.FC<Props> = props => {
   const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
   const {rects, paddingHorizontal} = useScreenHeaderLayout();
   const headerFadeStyle = useScreenHeaderArrival();
+  const fixedBottomStyle = useFixedBottomStyle();
 
   const dispatch = useAppDispatch();
   const {t} = useTranslation('settingsTab');
@@ -121,32 +122,27 @@ const Tor: React.FC<Props> = props => {
         />
       </View>
 
-      <View style={styles.buttonContainer}>
-        <CustomSafeAreaView styles={styles.safeArea} edges={['bottom']}>
-          <TranslateText
-            textValue={
-              t('tor_status_enabled') +
-              ' ' +
-              torEnabled +
-              '          ' +
-              t('tor_status') +
-              ' ' +
-              t(torStatus)
-            }
-            maxSizeInPixels={SCREEN_HEIGHT * 0.022}
-            textStyle={styles.statusTitle}
-            numberOfLines={1}
-          />
-          <WhiteButton
-            textKey={torEnabled ? 'turn_tor_off' : 'turn_tor_on'}
-            textDomain="settingsTab"
-            customFontStyles={styles.buttonCustomStyle}
-            small={false}
-            active={true}
-            onPress={handleTorSwitch}
-            disabled={torSwitchInProcess}
-          />
-        </CustomSafeAreaView>
+      <View style={fixedBottomStyle}>
+        <TranslateText
+          textValue={
+            t('tor_status_enabled') +
+            ' ' +
+            torEnabled +
+            '          ' +
+            t('tor_status') +
+            ' ' +
+            t(torStatus)
+          }
+          maxSizeInPixels={SCREEN_HEIGHT * 0.022}
+          textStyle={styles.statusTitle}
+          numberOfLines={1}
+        />
+        <WhiteButtonV2
+          textKey={torEnabled ? 'turn_tor_off' : 'turn_tor_on'}
+          textDomain="settingsTab"
+          onPress={handleTorSwitch}
+          disabled={torSwitchInProcess}
+        />
       </View>
 
       <WarningModal
@@ -178,18 +174,6 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       flex: 1,
       justifyContent: 'center',
       marginTop: screenHeight * 0.05 * -1,
-    },
-    buttonContainer: {
-      position: 'absolute',
-      bottom: screenHeight * 0.01,
-      width: '100%',
-      paddingHorizontal: screenWidth * 0.06,
-    },
-    buttonCustomStyle: {
-      textAlign: 'center',
-    },
-    safeArea: {
-      width: '100%',
     },
     statusTitle: {
       textAlign: 'center',

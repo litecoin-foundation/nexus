@@ -6,7 +6,8 @@ import {StackNavigationProp} from '@react-navigation/stack';
 import {RouteProp} from '@react-navigation/native';
 
 import Card from '../../components/Card';
-import WhiteButton from '../../components/Buttons/WhiteButton';
+import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
+import {useFixedBottomStyle} from '../../components/ButtonsV2/fixedBottomStyle';
 import ScreenHeader, {
   useScreenHeaderArrival,
   useScreenHeaderLayout,
@@ -17,7 +18,6 @@ import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {getAddress} from '../../reducers/address';
 import {unsetDeeplink} from '../../reducers/deeplinks';
 
-import CustomSafeAreaView from '../../components/CustomSafeAreaView';
 import {ScreenSizeContext} from '../../context/screenSize';
 
 type RootStackParamList = {
@@ -46,6 +46,7 @@ const Import: React.FC<Props> = props => {
   const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
   const {rects, paddingHorizontal} = useScreenHeaderLayout();
   const headerFadeStyle = useScreenHeaderArrival();
+  const fixedBottomStyle = useFixedBottomStyle();
 
   const dispatch = useAppDispatch();
   const {t} = useTranslation('settingsTab');
@@ -119,19 +120,14 @@ const Import: React.FC<Props> = props => {
         />
       </View>
 
-      <View style={styles.buttonContainer}>
-        <CustomSafeAreaView styles={styles.safeArea} edges={['bottom']}>
-          <WhiteButton
-            textKey="scan_private_key"
-            textDomain="settingsTab"
-            customFontStyles={styles.buttonCustomStyle}
-            small={false}
-            active={true}
-            onPress={() => {
-              navigation.navigate('Scan', {returnRoute: 'Import'});
-            }}
-          />
-        </CustomSafeAreaView>
+      <View style={fixedBottomStyle}>
+        <WhiteButtonV2
+          textKey="scan_private_key"
+          textDomain="settingsTab"
+          onPress={() => {
+            navigation.navigate('Scan', {returnRoute: 'Import'});
+          }}
+        />
       </View>
       <ScreenHeader
         rects={rects}
@@ -156,18 +152,6 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       flex: 1,
       justifyContent: 'center',
       marginTop: screenHeight * 0.05 * -1,
-    },
-    buttonContainer: {
-      position: 'absolute',
-      bottom: screenHeight * 0.01,
-      width: '100%',
-      paddingHorizontal: screenWidth * 0.06,
-    },
-    buttonCustomStyle: {
-      textAlign: 'center',
-    },
-    safeArea: {
-      width: '100%',
     },
   });
 

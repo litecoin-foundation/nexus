@@ -2,7 +2,8 @@ import React, {useContext} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 
-import WhiteButton from './Buttons/WhiteButton';
+import WhiteButtonV2 from './ButtonsV2/WhiteButtonV2';
+import {useFixedBottomStyle} from './ButtonsV2/fixedBottomStyle';
 
 import TranslateText from './TranslateText';
 import {ScreenSizeContext} from '../context/screenSize';
@@ -19,6 +20,7 @@ const SuccessSell: React.FC<Props> = props => {
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
   const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
+  const fixedBottomStyle = useFixedBottomStyle();
 
   return (
     <>
@@ -42,13 +44,10 @@ const SuccessSell: React.FC<Props> = props => {
         </View>
       </View>
 
-      <View style={styles.confirmButtonContainer}>
-        <WhiteButton
+      <View style={fixedBottomStyle}>
+        <WhiteButtonV2
           textKey="back_to_wallet"
           textDomain="settingsTab"
-          disabled={false}
-          small={true}
-          active={true}
           onPress={() => {
             navigation.popTo('Main', {
               screen: 'MainScreen',
@@ -92,15 +91,6 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       textAlign: 'center',
       opacity: 0.9,
       marginTop: screenHeight * 0.005,
-    },
-    confirmButtonContainer: {
-      position: 'absolute',
-      bottom: screenHeight * 0.01,
-      width: '100%',
-      height: screenHeight * 0.1,
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'space-between',
     },
     toAddressContainer: {
       width: 'auto',
