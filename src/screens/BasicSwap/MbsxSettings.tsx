@@ -62,6 +62,7 @@ import {
 } from './settingsDraft';
 import type {ServerRow} from './settingsDraft';
 import {readRateServices} from '../../services/basicswap/rates';
+import {EXPORT_CONTENTS, exportLogs} from '../../services/basicswap/exportLogs';
 import type {BasicSwapStackParamList} from '../../navigation/types';
 
 const POS_COINS = ['part'];
@@ -91,6 +92,8 @@ const MbsxSettings: React.FC = () => {
   const [errorCoin, setErrorCoin] = useState('');
   const [status, setStatus] = useState('');
   const [rescanned, setRescanned] = useState('');
+  const [exporting, setExporting] = useState(false);
+
   const [failedBlocks, setFailedBlocks] = useState<Record<string, number>>({});
   const [recoveryAsked, setRecoveryAsked] = useState(false);
   const [recoveryError, setRecoveryError] = useState('');
@@ -105,6 +108,34 @@ const MbsxSettings: React.FC = () => {
   const [serverStates, setServerStates] = useState<Record<string, ServerRow>>(
     {},
   );
+
+  const exportReport = () => {
+    // Asked before the file is written, not after: the point of the
+    // share sheet is that the user chooses the recipient, and that is
+    // only a choice if they know what is in it first.
+    Alert.alert(
+      'Export Debug Report',
+      `The report includes:\n\n${EXPORT_CONTENTS.map(s => `• ${s}`).join(
+        '\n',
+      )}\n\nYou choose who receives this report.`,
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Export',
+          onPress: async () => {
+            setExporting(true);
+            try {
+              await exportLogs();
+            } catch (e) {
+              Alert.alert('Export Failed', (e as Error).message);
+            } finally {
+              setExporting(false);
+            }
+          },
+        },
+      ],
+    );
+  };
 
   const fail = (message: string, coin = '') => {
     setError(message);
@@ -914,6 +945,15 @@ const MbsxSettings: React.FC = () => {
             style={styles.buttonSecondary}
             onPress={() => navigation.navigate('AddressList')}>
             <Text style={styles.buttonSecondaryText}>Saved addresses</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            testID="mbsx-settings-export"
+            style={styles.buttonSecondary}
+            disabled={exporting}
+            onPress={exportReport}>
+            <Text style={styles.buttonSecondaryText}>
+              {exporting ? 'Exporting…' : 'Export Debug Report'}
+            </Text>
           </TouchableOpacity>
           {config.show_debug ? (
             <TouchableOpacity
