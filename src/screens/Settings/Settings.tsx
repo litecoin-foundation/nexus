@@ -64,7 +64,6 @@ type RootStackParamList = {
   Language: undefined;
   Products: undefined;
   Seed: undefined;
-  RootKey: undefined;
   Import: undefined;
   RecoverLitewallet: undefined;
   Loading: undefined;
@@ -192,28 +191,6 @@ const Settings: React.FC<Props> = props => {
       },
       {id: 'notifications', type: 'notifications', notificationsEnabled},
       ...(biometricsAvailable ? [{id: 'biometrics', type: 'biometrics'}] : []),
-      ...(torDeviceCompatible
-        ? [
-            {
-              id: 'tor',
-              type: 'cell',
-              textKey: 'enable_tor',
-              forward: true,
-              onPress: () => navigation.navigate('Tor'),
-            },
-          ]
-        : []),
-      {
-        id: 'chart_mode',
-        type: 'chart_mode',
-      },
-      {
-        id: 'explorer',
-        type: 'cell',
-        textKey: 'block_explorer',
-        forward: true,
-        onPress: () => navigation.navigate('Explorer'),
-      },
       {
         id: 'currency',
         type: 'cell',
@@ -228,6 +205,24 @@ const Settings: React.FC<Props> = props => {
         forward: true,
         onPress: () => navigation.navigate('Language'),
       },
+      {
+        id: 'explorer',
+        type: 'cell',
+        textKey: 'block_explorer',
+        forward: true,
+        onPress: () => navigation.navigate('Explorer'),
+      },
+      ...(torDeviceCompatible
+        ? [
+            {
+              id: 'tor',
+              type: 'cell',
+              textKey: 'enable_tor',
+              forward: true,
+              onPress: () => navigation.navigate('Tor'),
+            },
+          ]
+        : []),
       {
         id: 'wallet-header',
         type: 'header',
@@ -275,25 +270,6 @@ const Settings: React.FC<Props> = props => {
         },
       },
       {
-        id: 'view-root-key',
-        type: 'cell',
-        textKey: 'view_root_key',
-        forward: true,
-        onPress: () => {
-          handleAuthenticationRequired('view-root-key-auth')
-            .then(() => navigation.navigate('RootKey'))
-            .catch(() =>
-              Alert.alert('Incorrect Pincode', undefined, [
-                {
-                  text: t('dismiss'),
-                  onPress: () => setIsPinModalOpened(false),
-                  style: 'cancel',
-                },
-              ]),
-            );
-        },
-      },
-      {
         id: 'export_electrum',
         type: 'cell',
         textKey: 'export_electrum',
@@ -312,6 +288,7 @@ const Settings: React.FC<Props> = props => {
             );
         },
       },
+      {id: 'chart_mode', type: 'chart_mode'},
       {id: 'manual_coin_selection', type: 'manual_coin_selection'},
       {id: 'denomination', type: 'denomination'},
       {

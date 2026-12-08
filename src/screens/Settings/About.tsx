@@ -25,11 +25,9 @@ const About: React.FC<Props> = () => {
   const {t} = useTranslation('settingsTab');
   const {
     syncedToChain,
-    syncedToGraph,
     blockHeight,
     blockHash,
     bestHeaderTimestamp,
-    version,
     recoveryProgress,
   } = useAppSelector(state => state.info!);
   const {lndActive} = useAppSelector(state => state.lightning!);
@@ -86,7 +84,6 @@ const About: React.FC<Props> = () => {
             title="Synced to Chain?"
             value={`${syncedToChain === true ? 'true' : 'false'}`}
           />
-          <TableCell title="Synced to Graph?" value={`${syncedToGraph}`} />
           <TableCell title="beingRecovered" value={`${beingRecovered}`} />
           <TableCell title="Recovery Progress" value={`${recoveryProgress}`} />
           <TableCell title="Block Height" value={String(blockHeight)} />
@@ -100,13 +97,6 @@ const About: React.FC<Props> = () => {
           <VerticalTableCell title="bestHeaderTimestamp">
             <TranslateText
               textValue={`${new Date(Number(bestHeaderTimestamp) * 1000)}`}
-              maxSizeInPixels={SCREEN_HEIGHT * 0.022}
-              textStyle={styles.text}
-            />
-          </VerticalTableCell>
-          <VerticalTableCell title="LND version">
-            <TranslateText
-              textValue={version}
               maxSizeInPixels={SCREEN_HEIGHT * 0.022}
               textStyle={styles.text}
             />
