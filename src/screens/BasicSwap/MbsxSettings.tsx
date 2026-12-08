@@ -62,7 +62,12 @@ import {
 } from './settingsDraft';
 import type {ServerRow} from './settingsDraft';
 import {readRateServices} from '../../services/basicswap/rates';
-import {EXPORT_CONTENTS, exportLogs} from '../../services/basicswap/exportLogs';
+import {
+  EXPORT_CONTENTS,
+  canSaveLogs,
+  exportLogs,
+  saveLogs,
+} from '../../services/basicswap/exportLogs';
 import type {BasicSwapStackParamList} from '../../navigation/types';
 
 const POS_COINS = ['part'];
@@ -120,21 +125,35 @@ const MbsxSettings: React.FC = () => {
       )}\n\nYou choose who receives this report.`,
       [
         {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Export',
-          onPress: async () => {
-            setExporting(true);
-            try {
-              await exportLogs();
-            } catch (e) {
-              Alert.alert('Export Failed', (e as Error).message);
-            } finally {
-              setExporting(false);
-            }
-          },
-        },
+        ...(canSaveLogs
+          ? [
+              {
+                text: 'Save to Downloads',
+                onPress: () =>
+                  runExport(async () => {
+                    const name = await saveLogs();
+                    Alert.alert(
+                      'Report Saved',
+                      `Saved to Downloads as ${name}.`,
+                    );
+                  }),
+              },
+            ]
+          : []),
+        {text: 'Share', onPress: () => runExport(exportLogs)},
       ],
     );
+  };
+
+  const runExport = async (run: () => Promise<void>) => {
+    setExporting(true);
+    try {
+      await run();
+    } catch (e) {
+      Alert.alert('Export Failed', (e as Error).message);
+    } finally {
+      setExporting(false);
+    }
   };
 
   const fail = (message: string, coin = '') => {

@@ -1,5 +1,6 @@
 import {Platform} from 'react-native';
 import * as RNFS from '@dr.pogodin/react-native-fs';
+import ReactNativeBlobUtil from 'react-native-blob-util';
 import Share from 'react-native-share';
 
 import {getNetwork} from './network';
@@ -114,6 +115,20 @@ export const buildReport = async (): Promise<string> => {
     .join('\n');
 };
 
+const withReportFile = async <T>(
+  handle: (path: string, name: string) => Promise<T>,
+): Promise<T> => {
+  const name = `mbsx-debug-${Date.now()}.txt`;
+  const path = `${RNFS.CachesDirectoryPath}/${name}`;
+  const report = await buildReport();
+  try {
+    await RNFS.writeFile(path, report, 'utf8');
+    return await handle(path, name);
+  } finally {
+    await RNFS.unlink(path).catch(() => {});
+  }
+};
+
 /**
  * Writes the report and hands it to the share sheet.
  *
@@ -121,18 +136,29 @@ export const buildReport = async (): Promise<string> => {
  * it. That is the whole privacy model for now - a report that sends itself would
  * be one the user never got to read first.
  */
-export const exportLogs = async (): Promise<void> => {
-  const path = `${RNFS.CachesDirectoryPath}/mbsx-debug-${Date.now()}.txt`;
-  const report = await buildReport();
-  try {
-    await RNFS.writeFile(path, report, 'utf8');
+export const exportLogs = (): Promise<void> =>
+  withReportFile(async path => {
     await Share.open({
       url: `file://${path}`,
       type: 'text/plain',
       title: 'mbsx debug report',
       failOnCancel: false,
     });
-  } finally {
-    await RNFS.unlink(path).catch(() => {});
-  }
-};
+  });
+
+// Below Android 10 there is no Downloads collection, and writing the shared
+// folder directly needs a storage permission the app does not hold.
+export const canSaveLogs = Platform.OS === 'android' && Platform.Version >= 29;
+
+/**
+ * Writes the report to the device's Downloads and returns the file name.
+ */
+export const saveLogs = (): Promise<string> =>
+  withReportFile(async (path, name) => {
+    await ReactNativeBlobUtil.MediaCollection.copyToMediaStore(
+      {name, parentFolder: '', mimeType: 'text/plain'},
+      'Download',
+      path,
+    );
+    return name;
+  });
