@@ -2,6 +2,7 @@ import {Platform} from 'react-native';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import Share from 'react-native-share';
+import {readLog} from 'react-native-nitro-bsx';
 
 import {getNetwork} from './network';
 
@@ -16,6 +17,7 @@ import {
   readConfig,
 } from '.';
 import {stringifyRpc} from '../../utils/basicswap/json';
+import type {MbsxMessage} from '../../reducers/basicswap';
 
 /**
  * What the report contains, in the words the user is asked to agree to.
@@ -29,7 +31,14 @@ export const EXPORT_CONTENTS = [
   'Enabled coins and configured server hostnames and ports',
   'Request and swap IDs, coins, amounts, states and transaction IDs',
   'Pay-in IDs, amounts, states, deposit addresses, refund addresses and receive addresses',
+  'The recent event log',
+  "The app's own native log, which is detailed and may name addresses",
 ];
+
+const NATIVE_LOG_LINES = 20000;
+
+const section = (title: string, body: string) =>
+  `\n## ${title}\n${body.trimEnd()}\n`;
 
 // Server URLs may include access tokens in user information, paths or queries.
 const serverHost = (value: string) => {
@@ -40,9 +49,12 @@ const serverHost = (value: string) => {
   }
 };
 
-// Keep the export independent of arbitrary native log text, Redux action
-// payloads, and any private fields added to future native RPC responses.
-export const buildReport = async (): Promise<string> => {
+// Fields are picked, not dumped, so private fields added to future native RPC
+// responses stay out of the report.
+export const buildReport = async (
+  messages: MbsxMessage[],
+  nativeLog: string,
+): Promise<string> => {
   const info = getInfo();
   const config = await readConfig().catch(() => null);
   const report = {
@@ -110,17 +122,26 @@ export const buildReport = async (): Promise<string> => {
         address_to: deposit.address_to,
       })) ?? null,
   };
-  return Object.entries(report)
-    .map(([section, value]) => `${section}: ${stringifyRpc(value)}`)
-    .join('\n');
+  return [
+    Object.entries(report)
+      .map(([name, value]) => `${name}: ${stringifyRpc(value)}`)
+      .join('\n'),
+    section(
+      `events (${messages.length})`,
+      messages.length === 0 ? 'none' : messages.map(m => m.data).join('\n'),
+    ),
+    // Last, because it is by far the longest
+    section('native log', nativeLog),
+  ].join('\n');
 };
 
 const withReportFile = async <T>(
+  messages: MbsxMessage[],
   handle: (path: string, name: string) => Promise<T>,
 ): Promise<T> => {
   const name = `mbsx-debug-${Date.now()}.txt`;
   const path = `${RNFS.CachesDirectoryPath}/${name}`;
-  const report = await buildReport();
+  const report = await buildReport(messages, await readLog(NATIVE_LOG_LINES));
   try {
     await RNFS.writeFile(path, report, 'utf8');
     return await handle(path, name);
@@ -136,8 +157,8 @@ const withReportFile = async <T>(
  * it. That is the whole privacy model for now - a report that sends itself would
  * be one the user never got to read first.
  */
-export const exportLogs = (): Promise<void> =>
-  withReportFile(async path => {
+export const exportLogs = (messages: MbsxMessage[]): Promise<void> =>
+  withReportFile(messages, async path => {
     await Share.open({
       url: `file://${path}`,
       type: 'text/plain',
@@ -153,8 +174,8 @@ export const canSaveLogs = Platform.OS === 'android' && Platform.Version >= 29;
 /**
  * Writes the report to the device's Downloads and returns the file name.
  */
-export const saveLogs = (): Promise<string> =>
-  withReportFile(async (path, name) => {
+export const saveLogs = (messages: MbsxMessage[]): Promise<string> =>
+  withReportFile(messages, async (path, name) => {
     await ReactNativeBlobUtil.MediaCollection.copyToMediaStore(
       {name, parentFolder: '', mimeType: 'text/plain'},
       'Download',

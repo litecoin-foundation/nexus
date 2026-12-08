@@ -98,6 +98,7 @@ const MbsxSettings: React.FC = () => {
   const [status, setStatus] = useState('');
   const [rescanned, setRescanned] = useState('');
   const [exporting, setExporting] = useState(false);
+  const messages = useAppSelector(state => state.mbsx.messages);
 
   const [failedBlocks, setFailedBlocks] = useState<Record<string, number>>({});
   const [recoveryAsked, setRecoveryAsked] = useState(false);
@@ -131,7 +132,7 @@ const MbsxSettings: React.FC = () => {
                 text: 'Save to Downloads',
                 onPress: () =>
                   runExport(async () => {
-                    const name = await saveLogs();
+                    const name = await saveLogs(messages);
                     Alert.alert(
                       'Report Saved',
                       `Saved to Downloads as ${name}.`,
@@ -140,7 +141,7 @@ const MbsxSettings: React.FC = () => {
               },
             ]
           : []),
-        {text: 'Share', onPress: () => runExport(exportLogs)},
+        {text: 'Share', onPress: () => runExport(() => exportLogs(messages))},
       ],
     );
   };

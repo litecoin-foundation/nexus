@@ -39,6 +39,7 @@ jest.mock('@dr.pogodin/react-native-fs', () => ({
 }));
 
 jest.mock('../../services/basicswap/network', () => ({getNetwork: () => 'regtest'}));
+jest.mock('react-native-nitro-bsx', () => ({readLog: jest.fn()}));
 
 jest.mock('../../services/basicswap', () => ({
   PAY_IN_COINS: [],
