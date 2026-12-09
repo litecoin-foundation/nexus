@@ -45,6 +45,7 @@ import {
   SHEET_BACKGROUND,
 } from './GlassTxRows';
 import {
+  BAND_BLUR_HEIGHT_RATIO,
   BAND_BLUR_SIGMA,
   BAR_HEIGHT_RATIO,
   BAR_WIDTH_RATIO,
@@ -573,7 +574,7 @@ const GlassTxCanvas: React.FC<Props> = props => {
               width={SCREEN_WIDTH}
               top={bandTop}
               bottom={bandBottom}
-              blurHeight={bandHeight * 0.65}
+              blurHeight={bandHeight * BAND_BLUR_HEIGHT_RATIO}
               maxBlur={BAND_BLUR_SIGMA}>
               {sceneContent}
             </ProgressiveEdgeBlur>

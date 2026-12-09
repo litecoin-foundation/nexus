@@ -62,7 +62,9 @@
     "expo-application": "55.0.8",
     "expo-blur": "55.0.8",
     "expo-build-properties": "55.0.9",
+    "expo-document-picker": "55.0.8",
     "expo-haptics": "55.0.8",
+    "expo-image-picker": "55.0.10",
     "expo-local-authentication": "55.0.8",
     "expo-notifications": "55.0.10",
     "expo-secure-store": "55.0.8",
@@ -78,8 +80,10 @@
     "react-native-blob-util": "0.22.2",
     "react-native-bootsplash": "6.3.10",
     "react-native-device-info": "15.0.1",
+    "react-native-enriched-markdown": "1.2.0",
     "react-native-gesture-handler": "2.30.0",
     "react-native-get-random-values": "1.11.0",
+    "react-native-keyboard-controller": "1.20.7",
     "react-native-keychain": "10.0.0",
     "react-native-linear-gradient": "2.8.3",
     "react-native-localize": "3.4.1",
@@ -147,6 +151,11 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "enriched-markdown": {
+    "enableCodeHighlight": false,
+    "enableMath": false,
+    "enableVideo": false
   },
   "trustedDependencies": [
     "@shopify/react-native-skia",

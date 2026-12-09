@@ -24,7 +24,6 @@ interface IOnboardingState {
   seed: string[];
   seedVerified: boolean;
   uniqueId: string;
-  supportId: string;
   beingRecovered: boolean;
   task: undefined | 'downloading' | 'unzipping' | 'complete' | 'failed';
   downloadProgress?: number;
@@ -40,7 +39,6 @@ const initialState = {
   seed: [],
   seedVerified: false,
   uniqueId: '',
-  supportId: '',
   beingRecovered: false,
   task: undefined,
   downloadProgress: 0,
@@ -49,7 +47,6 @@ const initialState = {
 } as IOnboardingState;
 
 const apiAuthUrl = 'https://api.nexuswallet.com/auth';
-const apiSupportSignUrl = 'https://api.nexuswallet.com/api/support/sign';
 
 // actions
 export const startOnboarding = createAction('onboarding/startOnboarding');
@@ -85,9 +82,6 @@ const getNeutrinoCacheSuccessAction = createAction(
 );
 const setLastLoadedCachePart = createAction<number>(
   'onboarding/setLastLoadedCachePart',
-);
-const setSupportIdAction = createAction<string>(
-  'onboarding/setSupportIdAction',
 );
 
 // functions
@@ -125,22 +119,6 @@ export const loginToNexusApi =
         },
         torEnabled,
       );
-
-      const response = await fetchResolve(
-        apiSupportSignUrl,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            identifier: uniqueId,
-          }),
-        },
-        torEnabled,
-      );
-      const {hash} = response;
-      dispatch(setSupportIdAction(hash));
     } catch (error) {
       console.error(error);
     }
@@ -459,10 +437,6 @@ export const onboardingSlice = createSlice({
     setLastLoadedCachePart: (state, action: PayloadAction<number>) => ({
       ...state,
       lastLoadedCachePart: action.payload,
-    }),
-    setSupportIdAction: (state, action: PayloadAction<string>) => ({
-      ...state,
-      supportId: action.payload,
     }),
   },
   extraReducers: builder => {

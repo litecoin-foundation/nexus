@@ -23,7 +23,6 @@ import {
 import {readConfig} from '../../services/basicswap/config';
 import {getNetwork} from '../../services/basicswap/network';
 import {clearMessages} from '../../reducers/basicswap';
-import {EXPORT_CONTENTS, exportLogs} from '../../services/basicswap/exportLogs';
 import {stringifyRpc} from '../../utils/basicswap/json';
 import {getMbsxStyles} from '../../theme/basicswap';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
@@ -41,7 +40,6 @@ const MbsxDebug: React.FC = () => {
   const [connected, setConnected] = useState(false);
   const [dbVersion, setDbVersion] = useState<number | null>(null);
   const [identityKeyid, setIdentityKeyid] = useState('');
-  const [exporting, setExporting] = useState(false);
   const [resetError, setResetError] = useState('');
   const [chains, setChains] = useState<ChainRow[]>([]);
   // Disabled coins never reach getInfo, so their rows come from the config.
@@ -233,40 +231,6 @@ const MbsxDebug: React.FC = () => {
             console.log('MEMSTATS ' + stringifyRpc(getMemStats()));
           }}>
           <Text style={styles.buttonSecondaryText}>Log Mem Stats</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.button}
-          disabled={exporting}
-          onPress={() => {
-            // Asked before the file is written, not after: the point of the
-            // share sheet is that the user chooses the recipient, and that is
-            // only a choice if they know what is in it first.
-            Alert.alert(
-              'Export Debug Report',
-              `The report includes:\n\n${EXPORT_CONTENTS.map(
-                s => `• ${s}`,
-              ).join('\n')}\n\nYou choose who receives this report.`,
-              [
-                {text: 'Cancel', style: 'cancel'},
-                {
-                  text: 'Export',
-                  onPress: async () => {
-                    setExporting(true);
-                    try {
-                      await exportLogs();
-                    } catch (e) {
-                      Alert.alert('Export Failed', (e as Error).message);
-                    } finally {
-                      setExporting(false);
-                    }
-                  },
-                },
-              ],
-            );
-          }}>
-          <Text style={styles.buttonText}>
-            {exporting ? 'Exporting…' : 'Export Debug Report'}
-          </Text>
         </TouchableOpacity>
         <Text style={swapCards.section}>Events</Text>
         <MessageList />

@@ -16,6 +16,7 @@ import reducer from '../reducers';
 import {storage} from './mmkv';
 import {getBalance} from '../reducers/balance';
 import {clearTransactionCache, getTransactions} from '../reducers/transaction';
+import {clearSupportSession} from '../services/support';
 
 const persistConfig = {
   key: 'root',
@@ -76,6 +77,12 @@ export type AppDispatch = typeof store.dispatch;
 
 // completely purges store!
 export const purgeStore = async () => {
-  pStore.purge();
-  await RNFS.unlink(`${RNFS.DocumentDirectoryPath}/mmkv/`);
+  const walletId = store.getState().onboarding?.uniqueId;
+  await pStore.purge();
+  await Promise.all([
+    RNFS.unlink(`${RNFS.DocumentDirectoryPath}/mmkv/`),
+    clearSupportSession(walletId).catch(() =>
+      console.warn('Unable to clear the local support session'),
+    ),
+  ]);
 };
