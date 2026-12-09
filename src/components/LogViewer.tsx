@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useRef, useContext} from 'react';
+import React, {useState, useEffect, useRef, useContext, useCallback} from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import TranslateText from './TranslateText';
 import NewButton from './Buttons/NewButton';
 
 import {ScreenSizeContext} from '../context/screenSize';
+import {copyLndLog, lndLogPath} from '../utils/lndLog';
 
 interface LogViewerProps {
   maxLines?: number;
@@ -39,11 +40,9 @@ const LogViewer: React.FC<LogViewerProps> = ({
     useContext(ScreenSizeContext);
   const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
 
-  const logFilePath = RNFS?.DocumentDirectoryPath
-    ? `${RNFS.DocumentDirectoryPath}/lndltc/logs/litecoin/mainnet/lnd.log`
-    : '';
+  const logFilePath = lndLogPath();
 
-  const readLogFile = async () => {
+  const readLogFile = useCallback(async () => {
     try {
       // Don't read if component is unmounted or app is not active
       if (!isMountedRef.current || !isActiveRef.current) {
@@ -111,7 +110,7 @@ const LogViewer: React.FC<LogViewerProps> = ({
         setLoading(false);
       }
     }
-  };
+  }, [logFilePath, maxLines]);
 
   const shareAllLogs = async () => {
     try {
@@ -126,8 +125,7 @@ const LogViewer: React.FC<LogViewerProps> = ({
         return;
       }
 
-      const tempLogPath = `${RNFS.CachesDirectoryPath}/nexus_logs_${Date.now()}.txt`;
-      await RNFS.copyFile(logFilePath, tempLogPath);
+      const tempLogPath = await copyLndLog();
 
       await Share.open({
         url: `file://${tempLogPath}`,
@@ -144,6 +142,7 @@ const LogViewer: React.FC<LogViewerProps> = ({
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     // Handle app state changes
     const handleAppStateChange = (nextAppState: string) => {
       isActiveRef.current = nextAppState === 'active';
@@ -180,7 +179,7 @@ const LogViewer: React.FC<LogViewerProps> = ({
       
       appStateSubscription?.remove();
     };
-  }, [refreshInterval]);
+  }, [readLogFile, refreshInterval]);
 
   // Auto-scroll to bottom when new logs arrive
   useEffect(() => {

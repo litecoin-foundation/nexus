@@ -9,6 +9,7 @@ export const THUMB_HEIGHT_RATIO = 0.0547;
 
 // Frosted strip at the bottom of the screen that the capsule floats in.
 export const BAND_HEIGHT_RATIO = 0.108;
+export const BAND_BLUR_HEIGHT_RATIO = 0.65;
 export const BAND_BLUR_SIGMA = 8;
 
 export const PRESSED_SCALE = 1.06;

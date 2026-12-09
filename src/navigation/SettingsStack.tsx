@@ -19,7 +19,8 @@ import ImportSuccess, {
 import ImportDeeplink, {
   ImportDeeplinkNavigationOptions,
 } from '../screens/Settings/ImportDeeplink';
-import Support, {SupportNavigationOptions} from '../screens/Settings/Support';
+import Support, {SupportArticleScreen} from '../screens/Settings/Support';
+import SupportChat from '../screens/Settings/SupportChat';
 import ResetWallet from '../screens/Settings/ResetWallet';
 import RescanWallet from '../screens/Settings/RescanWallet';
 import TestPayment from '../screens/Settings/TestPayment';
@@ -124,7 +125,17 @@ function SettingsStack() {
       <Stack.Screen
         name="Support"
         component={Support}
-        options={SupportNavigationOptions}
+        options={ScreenHeaderNavigationOptions}
+      />
+      <Stack.Screen
+        name="SupportArticle"
+        component={SupportArticleScreen}
+        options={ScreenHeaderNavigationOptions}
+      />
+      <Stack.Screen
+        name="SupportChat"
+        component={SupportChat}
+        options={ScreenHeaderNavigationOptions}
       />
       <Stack.Screen
         name="ResetWallet"

@@ -1,4 +1,5 @@
 import {NavigatorScreenParams} from '@react-navigation/native';
+import type {SupportArticle} from '../services/support';
 
 export type RootStackParamList = {
   Loading: undefined;
@@ -159,6 +160,8 @@ export type SettingsStackParamList = {
   };
   RecoverLitewallet: undefined;
   Support: undefined;
+  SupportArticle: {article: SupportArticle};
+  SupportChat: undefined;
   ResetWallet: undefined;
   RescanWallet: undefined;
   TestPayment: undefined;

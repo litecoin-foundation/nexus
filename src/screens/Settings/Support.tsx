@@ -1,105 +1,117 @@
-import React from 'react';
-import {View, StyleSheet} from 'react-native';
-
+import React, {useEffect, useState} from 'react';
 import {
-  StackNavigationOptions,
-  StackNavigationProp,
-  TransitionPresets,
-} from '@react-navigation/stack';
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import type {StackScreenProps} from '@react-navigation/stack';
+import {useTranslation} from 'react-i18next';
 
-import ScreenHeader, {
-  ScreenHeaderCard,
-  ScreenHeaderNavigationOptions,
-  useScreenHeaderArrival,
-  useScreenHeaderLayout,
-} from '../../components/ScreenHeader';
-import ChatwootModal from '../../components/Modals/ChatwootModal';
+import {GLASS_BUTTON_TINT} from '../../components/Buttons/GlassButtonSurface';
+import {SECONDARY_TEXT} from '../../components/Cells/GlassCard';
+import type {SettingsStackParamList} from '../../navigation/types';
+import {listSupportArticles, type SupportArticle} from '../../services/support';
 import {useAppSelector} from '../../store/hooks';
+import {
+  styles,
+  SupportChatButton,
+  SupportError,
+  SupportLayout,
+  SupportMarkdown,
+} from '../../components/Support/SupportLayout';
 
-type RootStackParamList = {
-  Support: undefined;
-};
-
-interface Props {
-  navigation: StackNavigationProp<RootStackParamList, 'Support'>;
+export default function Support({
+  navigation,
+}: StackScreenProps<SettingsStackParamList, 'Support'>) {
+  const {t} = useTranslation('settingsTab');
+  const languageCode = useAppSelector(state => state.settings.languageCode);
+  const [articles, setArticles] = useState<SupportArticle[]>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setArticles(undefined);
+    setFailed(false);
+    listSupportArticles(languageCode).then(
+      result => {
+        if (active) setArticles(result);
+      },
+      () => {
+        if (active) setFailed(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [languageCode, retry]);
+  return (
+    <SupportLayout titleKey="support_title" scroll>
+      <Text accessibilityRole="header" style={styles.heading}>
+        {t('support_articles')}
+      </Text>
+      {failed ? (
+        <SupportError
+          message={t('support_articles_error')}
+          retry={() => setRetry(n => n + 1)}
+        />
+      ) : !articles ? (
+        <ActivityIndicator color={GLASS_BUTTON_TINT} />
+      ) : articles.length === 0 ? (
+        <Text style={styles.hint}>{t('support_no_articles')}</Text>
+      ) : (
+        <View style={styles.card}>
+          {articles.map((article, index) => (
+            <React.Fragment key={article.id}>
+              {index > 0 && <View style={styles.separator} />}
+              <Pressable
+                accessibilityRole="button"
+                style={local.row}
+                onPress={() =>
+                  navigation.navigate('SupportArticle', {article})
+                }>
+                <Text style={[styles.label, local.title]}>{article.title}</Text>
+                <Text accessible={false} style={local.chevron}>
+                  ›
+                </Text>
+              </Pressable>
+            </React.Fragment>
+          ))}
+        </View>
+      )}
+      <SupportChatButton onPress={() => navigation.navigate('SupportChat')} />
+    </SupportLayout>
+  );
 }
 
-const Support: React.FC<Props> = props => {
-  const {navigation} = props;
-  const {uniqueId, supportId} = useAppSelector(state => state.onboarding);
-  const {languageCode} = useAppSelector(state => state.settings);
-  const {cardHeight, rects, paddingHorizontal} = useScreenHeaderLayout(true);
-  const headerFadeStyle = useScreenHeaderArrival();
-
-  console.log(supportId);
-
-  const getChatwootLocale = (appLanguageCode: string): string => {
-    const languageMap: Record<string, string> = {
-      fr: 'fr',
-      es: 'es',
-      ru: 'ru',
-    };
-
-    return languageMap[appLanguageCode] || 'en';
-  };
-
-  const user = {
-    identifier: uniqueId,
-    name: '',
-    email: '',
-    identifier_hash: supportId,
-  };
-  const customAttributes = {
-    nexusversion: 3,
-  };
-  const websiteToken = 'SH4YF5fA3sHFqhHvKt23aQzz';
-  const baseUrl = 'https://support.nexuswallet.com';
-  const locale = getChatwootLocale(languageCode);
+export function SupportArticleScreen({
+  route,
+  navigation,
+}: StackScreenProps<SettingsStackParamList, 'SupportArticle'>) {
+  const {article} = route.params;
   return (
-    <View style={styles.container}>
-      <View style={[styles.container, {paddingTop: cardHeight}]}>
-        <ChatwootModal
-          websiteToken={websiteToken}
-          locale={locale}
-          baseUrl={baseUrl}
-          closeModal={() => navigation.goBack()}
-          user={user}
-          customAttributes={customAttributes}
-          colorScheme="light"
-        />
+    <SupportLayout titleKey="support_articles" scroll>
+      <View style={[styles.card, local.article]}>
+        <Text accessibilityRole="header" selectable style={styles.heading}>
+          {article.title}
+        </Text>
+        <SupportMarkdown>{article.content}</SupportMarkdown>
       </View>
-      <ScreenHeaderCard cardHeight={cardHeight} rounded={false} />
-      <ScreenHeader
-        rects={rects}
-        paddingHorizontal={paddingHorizontal}
-        fadeStyle={headerFadeStyle}
-      />
-    </View>
+      <SupportChatButton onPress={() => navigation.navigate('SupportChat')} />
+    </SupportLayout>
   );
-};
+}
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  webview: {
-    height: 400,
-  },
-  optionsContainer: {
-    height: 100,
-    backgroundColor: '#1D385F',
-    justifyContent: 'space-around',
-    alignItems: 'center',
+const local = StyleSheet.create({
+  row: {
     flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    minHeight: 52,
+    gap: 12,
   },
-  opacity: {
-    opacity: 0.4,
-  },
+  title: {flex: 1, lineHeight: 22},
+  chevron: {fontSize: 24, color: SECONDARY_TEXT},
+  article: {padding: 18, gap: 8},
 });
-
-export const SupportNavigationOptions: StackNavigationOptions = {
-  ...TransitionPresets.ModalPresentationIOS,
-  ...ScreenHeaderNavigationOptions,
-};
-
-export default Support;
