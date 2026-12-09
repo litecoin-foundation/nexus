@@ -8,6 +8,7 @@ import {
 } from '.';
 
 jest.mock('@dr.pogodin/react-native-fs', () => ({}));
+jest.mock('react-native-nitro-bsx', () => ({readLog: jest.fn()}));
 jest.mock('.', () => ({
   getInfo: jest.fn(),
   getSwapInfo: () => ({
@@ -46,7 +47,7 @@ it('shares documented fields and strips endpoint credentials and unlisted RPC da
   (listDeposits as jest.Mock).mockReturnValue([
     {deposit_id: 'deposit-1', extra: 'omit-deposit'},
   ]);
-  const report = await buildReport();
+  const report = await buildReport([], '');
   for (const value of [
     'public-identity',
     'example.com:9002',
@@ -59,4 +60,23 @@ it('shares documented fields and strips endpoint credentials and unlisted RPC da
     expect(report).toContain(value);
   }
   expect(report).not.toContain('omit-');
+});
+
+it('ends with the event log and the native log', async () => {
+  (getInfo as jest.Mock).mockReturnValue(null);
+  (readConfig as jest.Mock).mockResolvedValue(null);
+  (listRequests as jest.Mock).mockReturnValue(null);
+  (listSwaps as jest.Mock).mockReturnValue(null);
+  (listDeposits as jest.Mock).mockReturnValue(null);
+  const report = await buildReport(
+    [
+      {id: 0, data: 'first event'},
+      {id: 1, data: 'second event'},
+    ],
+    'native line 1\nnative line 2\n',
+  );
+  expect(report).toContain('\n## events (2)\nfirst event\nsecond event\n');
+  expect(
+    report.endsWith('\n## native log\nnative line 1\nnative line 2\n'),
+  ).toBe(true);
 });
