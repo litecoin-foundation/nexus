@@ -50,13 +50,13 @@ describe('validateAddress', () => {
 
 describe('addressErrorText', () => {
   it('says which format the coin needs', () => {
-    nativeError.mockReturnValueOnce('base58');
-    expect(addressErrorText('BTC', '1legacy')).toBe(
-      'Invalid format (requires a bech32 segwit address)',
-    );
     nativeError.mockReturnValueOnce('witness_version');
     expect(addressErrorText('BTC', 'bc1ptaproot')).toBe(
       "Invalid format (Taproot isn't supported, use a segwit v0 address)",
+    );
+    nativeError.mockReturnValueOnce('integrated');
+    expect(addressErrorText('XMR', '4integrated')).toBe(
+      "Invalid format (integrated addresses aren't supported, use a standard address or subaddress)",
     );
   });
 
