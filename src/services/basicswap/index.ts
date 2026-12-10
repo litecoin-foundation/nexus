@@ -1577,11 +1577,11 @@ export const addressErrorText = (coin: string, address: string): string => {
   try {
     reason = NitroBSX.addressError(coin, address);
   } catch {}
-  if (reason === 'base58') {
-    return 'Invalid format (requires a bech32 segwit address)';
-  }
   if (reason === 'witness_version') {
     return "Invalid format (Taproot isn't supported, use a segwit v0 address)";
+  }
+  if (reason === 'integrated') {
+    return "Invalid format (integrated addresses aren't supported, use a standard address or subaddress)";
   }
   return `Not a ${coin} address`;
 };
