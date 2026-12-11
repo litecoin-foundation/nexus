@@ -24,11 +24,23 @@ jest.mock('../../services/basicswap', () => ({
 }));
 jest.mock('../../services/basicswap/rates', () => ({refreshRates: jest.fn()}));
 jest.mock('../../services/basicswap/consent', () => ({
-  acceptTerms: jest.fn(() => Promise.resolve()),
+  LEGAL_KINDS: ['terms', 'privacy', 'disclaimer'],
+  LEGAL_DOCUMENTS: {
+    terms: {title: 'Terms and Conditions', url: ''},
+    privacy: {title: 'Privacy Policy', url: ''},
+    disclaimer: {title: 'Disclaimer', url: ''},
+  },
+  acceptTexts: jest.fn(() => Promise.resolve()),
+  consentDue: jest.fn(() => Promise.resolve(true)),
+  readAccepted: jest.fn(() => Promise.resolve(null)),
+  changedKinds: jest.fn(() => []),
+  fetchedTexts: jest.fn(() => ({terms: 't', privacy: 'p', disclaimer: 'd'})),
 }));
 
 const renderScreen = (onRetry = jest.fn()) => {
-  const store = configureStore({reducer: {mbsx: mbsxReducer}});
+  const store = configureStore({
+    reducer: {mbsx: mbsxReducer, settings: () => ({torEnabled: false})},
+  });
   const view = render(
     <Provider store={store}>
       <StartingScreen onRetry={onRetry} />

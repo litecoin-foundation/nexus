@@ -34,6 +34,7 @@ jest.mock('../screens/BasicSwap/MbsxDebug', () => mockScreen('Debug'));
 jest.mock('../components/BasicSwap/LegalPage', () => ({
   TermsOfService: mockScreen('Terms'),
   PrivacyPolicy: mockScreen('Privacy'),
+  Disclaimer: mockScreen('Disclaimer'),
 }));
 
 jest.mock(

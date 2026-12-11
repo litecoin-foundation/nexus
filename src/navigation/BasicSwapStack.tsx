@@ -15,7 +15,11 @@ import ElectrumServers from '../screens/BasicSwap/ElectrumServers';
 import ElectrumServer from '../screens/BasicSwap/ElectrumServer';
 import CoinRateServices from '../screens/BasicSwap/CoinRateServices';
 import MbsxDebug from '../screens/BasicSwap/MbsxDebug';
-import {PrivacyPolicy, TermsOfService} from '../components/BasicSwap/LegalPage';
+import {
+  Disclaimer,
+  PrivacyPolicy,
+  TermsOfService,
+} from '../components/BasicSwap/LegalPage';
 import type {BasicSwapStackParamList} from './types';
 
 const Stack = createStackNavigator<BasicSwapStackParamList>();
@@ -77,6 +81,7 @@ const BasicSwapStack = ({onScreenChange}: Props) => {
       <Stack.Screen name="CoinRateServices" component={CoinRateServices} />
       <Stack.Screen name="MbsxTerms" component={TermsOfService} />
       <Stack.Screen name="MbsxPrivacy" component={PrivacyPolicy} />
+      <Stack.Screen name="MbsxDisclaimer" component={Disclaimer} />
       <Stack.Screen name="MbsxDebug" component={MbsxDebug} />
     </Stack.Navigator>
   );
