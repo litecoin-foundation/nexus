@@ -118,22 +118,35 @@ describe('MbsxSettings servers', () => {
         },
       },
     });
-    (readConfig as jest.Mock).mockImplementation(() =>
-      Promise.resolve({
-        ...stored([
-          {url: 'tcp://a:1'},
-          {url: 'tcp://b:2'},
-          {url: 'tcp://c:3', disabled: true},
-        ]),
+    (readConfig as jest.Mock).mockImplementation(() => {
+      const config = stored([
+        {url: 'tcp://a:1'},
+        {url: 'tcp://b:2'},
+        {url: 'tcp://c:3', disabled: true},
+      ]);
+      return Promise.resolve({
+        ...config,
+        coins: {
+          ...config.coins,
+          ltc: {
+            enabled: true,
+            electrumx: [{url: 'tcp://ltc:1'}],
+            wallet: {type: 'host'},
+          },
+        },
         max_electrum_servers: 1,
-      }),
-    );
-    const {getByTestId} = renderSettings();
+      });
+    });
+    const {getByTestId, getAllByText, queryByText} = renderSettings();
     await waitFor(() =>
       expect(getByTestId('mbsx-servers-summary-part')).toHaveTextContent(
         '1 connected · 2 enabled · keeps 1',
       ),
     );
+    expect(getAllByText('LTC')).toHaveLength(1);
+    expect(getByTestId('mbsx-servers-ltc')).toBeTruthy();
+    expect(queryByText('Always on')).toBeNull();
+    expect(queryByText('Tor')).toBeNull();
     fireEvent.press(getByTestId('mbsx-servers-part'));
     expect(mockNavigate).toHaveBeenCalledWith('ElectrumServers', {
       coin: 'part',

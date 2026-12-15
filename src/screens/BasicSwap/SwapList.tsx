@@ -8,9 +8,11 @@ import {
 } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {StackScreenProps} from '@react-navigation/stack';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
+import SegmentedPills from '../../components/ButtonsV2/SegmentedPills';
+import ListEmptyMessage from '../../components/ListEmptyMessage';
 import {ScreenSizeContext} from '../../context/screenSize';
-import {triggerLightFeedback} from '../../utils/haptic';
 import {useAppSelector} from '../../store/hooks';
 import {getMbsxStyles} from '../../theme/basicswap';
 import {
@@ -25,7 +27,9 @@ import {
 } from '../../services/basicswap';
 import {coinString} from '../../components/BasicSwap/useSwapAmounts';
 import RemoveButton from '../../components/BasicSwap/RemoveButton';
-import RecoveryCard, {useSwapRecovery} from '../../components/BasicSwap/RecoveryCard';
+import RecoveryCard, {
+  useSwapRecovery,
+} from '../../components/BasicSwap/RecoveryCard';
 import {formatExpiry, kindLabel, shortId} from '../../utils/basicswap/format';
 import CoinPair from '../../components/BasicSwap/CoinPair';
 import {TimeLine} from '../../components/BasicSwap/Clock';
@@ -42,8 +46,17 @@ import type {SwapSummary} from '../../services/basicswap/types';
 
 type Props = StackScreenProps<BasicSwapStackParamList, 'SwapList'>;
 
+const FILTERS = [
+  {key: 'all', title: 'All'},
+  {key: 'active', title: 'Active'},
+  {key: 'finished', title: 'Finished'},
+  {key: 'failed', title: 'Failed'},
+] as const;
+
 const SwapList: React.FC<Props> = ({navigation}) => {
-  const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
+  const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
+    useContext(ScreenSizeContext);
+  const {left, right} = useSafeAreaInsets();
   const styles = getMbsxStyles(SCREEN_HEIGHT);
   const bottom = useBottomInset();
 
@@ -55,9 +68,7 @@ const SwapList: React.FC<Props> = ({navigation}) => {
   const [swaps, setSwaps] = useState<SwapSummary[]>([]);
   const [reserved, setReserved] = useState<bigint | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState<
-    'all' | 'active' | 'finished' | 'failed'
-  >('all');
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('all');
 
   const fetchSwaps = useCallback(() => {
     const rows = listSwaps();
@@ -98,28 +109,14 @@ const SwapList: React.FC<Props> = ({navigation}) => {
     }
     return true;
   });
-  const chips: {id: typeof filter; label: string}[] = [
-    {id: 'all', label: 'All'},
-    {id: 'active', label: 'Active'},
-    {id: 'finished', label: 'Finished'},
-    {id: 'failed', label: 'Failed'},
-  ];
+  const hasSwaps = swaps.length > 0;
+  const showRecovery = recovering !== null && (filter === 'all' || !hasSwaps);
 
   return (
     <View style={styles.container}>
-      {/* Outside the ScrollView, so the section's main action stays put however
-          long the list gets. */}
-      <View style={styles.headerAction}>
-        <TouchableOpacity
-          testID="mbsx-new-swap"
-          style={[styles.button, !running ? styles.buttonDisabled : null]}
-          disabled={!running}
-          onPress={() => navigation.popTo('CreateSwap')}>
-          <Text style={styles.buttonText}>New Swap</Text>
-        </TouchableOpacity>
-        {/* Removes the request each finished swap belongs to, since a swap on
-            its own leaves the request that funded it behind. */}
-        {autoRemove ? null : (
+      {hasSwaps && !autoRemove ? (
+        <View style={styles.headerAction}>
+          {/* A swap on its own leaves the request that funded it behind. */}
           <RemoveButton
             testID="mbsx-remove-finished"
             label="Remove Finished"
@@ -131,9 +128,9 @@ const SwapList: React.FC<Props> = ({navigation}) => {
               return describeRemoval(rv, 'Nothing finished to remove');
             }}
           />
-        )}
-      </View>
-      {reserved !== null && reserved > 0n ? (
+        </View>
+      ) : null}
+      {hasSwaps && reserved !== null && reserved > 0n ? (
         <Text style={styles.empty}>
           {`Reserved for swaps: ${coinString(Number(reserved) / 1e8)} LTC`}
         </Text>
@@ -151,46 +148,28 @@ const SwapList: React.FC<Props> = ({navigation}) => {
             }}
           />
         }>
-        <View style={styles.chipRow}>
-          {chips.map(chip => {
-            const on = filter === chip.id;
-            return (
-              <TouchableOpacity
-                key={chip.id}
-                testID={`mbsx-swap-filter-${chip.id}`}
-                style={[styles.chip, on ? styles.chipSelected : null]}
-                onPress={() => setFilter(chip.id)}>
-                <Text
-                  style={[
-                    styles.chipText,
-                    on ? styles.chipTextSelected : null,
-                  ]}>
-                  {chip.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        {recovering !== null && filter === 'all' ? (
+        {hasSwaps ? (
+          <SegmentedPills
+            segments={[...FILTERS]}
+            activeIndex={FILTERS.findIndex(segment => segment.key === filter)}
+            onSelect={index => setFilter(FILTERS[index].key)}
+            width={SCREEN_WIDTH - left - right - 2 * styles.scroll.padding}
+            tone="light"
+            style={styles.listFilters}
+          />
+        ) : null}
+        {showRecovery ? (
           <RecoveryCard count={recovering} listed={shown.length} />
         ) : null}
         {shown.length === 0 ? (
-          running && !(recovering !== null && filter === 'all') ? (
-            <View style={swapCards.card}>
-              <Text style={swapCards.note}>
-                {filter === 'all' ? 'No swaps yet' : 'Nothing here'}
-              </Text>
-              {filter === 'all' ? (
-                <TouchableOpacity
-                  testID="mbsx-empty-new-swap"
-                  onPress={() => {
-                    triggerLightFeedback();
-                    navigation.popTo('CreateSwap');
-                  }}>
-                  <Text style={swapCards.link}>New Swap</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
+          running && !showRecovery ? (
+            <ListEmptyMessage
+              textValue={
+                hasSwaps
+                  ? 'No swaps match this filter'
+                  : 'Your swaps will appear here'
+              }
+            />
           ) : null
         ) : (
           shown.map(swap => {

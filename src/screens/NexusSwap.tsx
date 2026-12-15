@@ -45,7 +45,6 @@ import StartingScreen from '../components/BasicSwap/StartingScreen';
 import BridgeStatus from '../components/BasicSwap/BridgeStatus';
 import AnchorDispute from '../components/BasicSwap/AnchorDispute';
 import ScanBanner from '../components/BasicSwap/ScanBanner';
-import TorIndicator from '../components/BasicSwap/TorIndicator';
 import TabScreenHeader from '../components/TabScreenHeader';
 import SegmentedPills from '../components/ButtonsV2/SegmentedPills';
 import {useScreenHeaderLayout} from '../components/ScreenHeader';
@@ -356,7 +355,6 @@ const NexusSwap = ({
           }
           actionIcon={require('../assets/icons/settings-cog.png')}
           actionLabel="Swap settings"
-          actionAccessory={<TorIndicator />}
           actionVisible={canNavigate && sectionIndex !== -1}
         />
       </Animated.View>

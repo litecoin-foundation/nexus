@@ -2,11 +2,13 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import {
   Image,
+  Keyboard,
   Platform,
   ScrollView,
   StyleSheet,
@@ -48,7 +50,6 @@ import {
   isCompiled,
   isRunning,
   parseAmount,
-  readConfig,
   confirmedSpend,
   fundingFeeRate,
   recordLeases,
@@ -100,12 +101,26 @@ const HOST_COIN = 'LTC';
 
 const CHAIN_FEE_RESERVE = 10000n;
 
+type SwapFunding = ReturnType<typeof getSwapFundingOutputs>;
+
+const positiveAmount = (coin: string, amount: string): bigint | null => {
+  if (!coin || !amount) {
+    return null;
+  }
+  try {
+    const units = parseAmount(coin, amount);
+    return units > 0n ? units : null;
+  } catch {
+    return null;
+  }
+};
+
 // getSwapFundingOutputs lists the lock output first, then one output per fee
 const swapFeeSats = (outputs: {value: number | bigint}[] | undefined): bigint =>
   (outputs ?? [])
     .slice(1)
     .reduce((sum, output) => sum + BigInt(output.value), 0n);
-const feeCapNote = (funding: ReturnType<typeof getSwapFundingOutputs>) => {
+const feeCapNote = (funding: SwapFunding) => {
   if (
     funding.error ||
     funding.total_fee_bps === undefined ||
@@ -120,21 +135,17 @@ const feeCapNote = (funding: ReturnType<typeof getSwapFundingOutputs>) => {
     : '';
 };
 const receiveMinimumNote = (
-  funding: ReturnType<typeof getSwapFundingOutputs>,
-  amountTo: string,
+  funding: SwapFunding,
+  receiveUnits: bigint | null,
   receiveCoin: string,
 ) => {
-  if (funding.error || funding.min_amount_receive === undefined) {
+  if (receiveUnits === null || funding.min_amount_receive === undefined) {
     return '';
   }
-  try {
-    return parseAmount(receiveCoin, amountTo) <
-      parseAmount(receiveCoin, funding.min_amount_receive)
-      ? `Too small for the swap server's fees: receive at least ${funding.min_amount_receive} ${receiveCoin}`
-      : '';
-  } catch {
-    return '';
-  }
+  const minimum = positiveAmount(receiveCoin, funding.min_amount_receive);
+  return minimum !== null && receiveUnits < minimum
+    ? `Too small for the swap server's fees: receive at least ${funding.min_amount_receive} ${receiveCoin}`
+    : '';
 };
 const fiatFieldWidth = (value: string) =>
   Math.max(18, (value || '0').length * 10);
@@ -167,8 +178,9 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
   const lastCoin = useAppSelector(state => state.mbsxAddresses.lastCoin);
   const connected = useAppSelector(state => state.mbsx.connected);
   const running = useAppSelector(state => state.mbsx.running);
-  const torEnabled = useAppSelector(state => state.settings.torEnabled);
-  const [torApplied, setTorApplied] = useState<boolean | null>(null);
+  const walletBalance = useAppSelector(state => state.balance);
+  const isHwWallet = useAppSelector(isHwWalletSelectedSelector);
+  const {ltcAccount} = useAppSelector(selectedAccountNamesSelector);
   const [coinTo, setCoinTo] = useState(lastCoin);
   const [payIn, setPayIn] = useState(false);
   const [buyCoin, setBuyCoin] = useState(HOST_COIN);
@@ -194,6 +206,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
   const [receiversOpen, setReceiversOpen] = useState(false);
   const [buyReceiversOpen, setBuyReceiversOpen] = useState(false);
   const keyboardHeight = useKeyboardHeight();
+  const bottomPadding = keyboardHeight > 0 ? 24 : Math.max(insets.bottom, 24);
   const scrollRef = useRef<ScrollView>(null);
   const amountY = useRef({from: 0, to: 0});
   const showAmount = (which: 'from' | 'to') => {
@@ -204,25 +217,18 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
       });
     }, 80);
   };
-  const [spendNote, setSpendNote] = useState('');
-
   // `running` goes true when initialise() returns, before the handshake that
   // carries the prices.
   useFocusEffect(
     useCallback(() => {
-      let live = true;
       const read = () => {
         setPrices(getCoinPrices());
         setInfo(getInfo());
       };
       read();
-      readConfig().then(cfg => live && setTorApplied(cfg?.proxy !== undefined));
       setBalanceReads(reads => reads + 1);
       const timer = setInterval(read, 2000);
-      return () => {
-        live = false;
-        clearInterval(timer);
-      };
+      return () => clearInterval(timer);
     }, []),
   );
 
@@ -239,13 +245,18 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
   const buyCoins = [HOST_COIN, ...offeredCoins].filter(coin => coin !== coinTo);
 
   // The handshake says which coins the server bridges; no request before it
-  const unbridgedCoin = [sendCoin, receiveCoin].find(
-    coin => coin !== '' && info?.coins[coin]?.bridge_supported !== true,
-  );
-  const bridgeNote = unbridgedCoin
-    ? `The swap server has no bridge for ${unbridgedCoin}`
-    : '';
-  const torPending = torApplied !== null && torEnabled !== torApplied;
+  const bridgeProblem = (snapshot: MbsxInfo) => {
+    const unbridgedCoin = [sendCoin, receiveCoin].find(
+      coin => coin !== '' && snapshot.coins[coin]?.bridge_supported !== true,
+    );
+    if (unbridgedCoin) {
+      return `The swap server has no bridge for ${unbridgedCoin}`;
+    }
+    if (payIn && snapshot.coins[sendCoin]?.deposit_scan) {
+      return `Wait for the ${sendCoin} pay-in scan to finish`;
+    }
+    return '';
+  };
 
   const rates = useAppSelector(state => state.mbsx.rates ?? {});
   const pricesFor = (send: string, receive: string) => {
@@ -309,90 +320,112 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
     !buysToHost && buyAddress !== '' && !validateAddress(buyCoin, buyAddress);
   const amountFrom = amounts.fromCoin;
   const amountTo = amounts.toCoin;
+  const sendUnits = running ? positiveAmount(sendCoin, amountFrom) : null;
+  const receiveUnits = running ? positiveAmount(receiveCoin, amountTo) : null;
 
-  // The cap is enforced at offer receipt; refusing here saves leasing coins
-  const [feeNote, setFeeNote] = useState('');
-  const [quote, setQuote] = useState<{
-    feeBps: number;
-    feeSats: bigint;
-    unit: bigint;
-    raisedFrom: bigint | null;
-  } | null>(null);
+  const funding = useMemo(
+    () =>
+      running && info && sendUnits !== null && receiveCoin
+        ? getSwapFundingOutputs(sendCoin, receiveCoin, amountFrom)
+        : null,
+    [running, info, sendUnits, receiveCoin, sendCoin, amountFrom],
+  );
+  const quote = useMemo(() => {
+    if (
+      !funding ||
+      funding.error ||
+      funding.total_fee_bps === undefined ||
+      funding.max_fee_bps === undefined
+    ) {
+      return null;
+    }
+    return {
+      feeBps: Number(funding.fee_bps ?? funding.total_fee_bps),
+      feeSats: swapFeeSats(funding.outputs),
+      unit: positiveAmount(sendCoin, '1') ?? 0n,
+      raisedFrom:
+        funding.fees_raised && funding.nominal_fee_bps !== undefined
+          ? funding.nominal_fee_bps
+          : null,
+    };
+  }, [funding, sendCoin]);
+
   useEffect(() => {
     if (balanceReads === 0) {
       return;
     }
     let live = true;
-    swapBalances()
+    swapBalances(ltcAccount)
       .then(rv => live && setBalances(rv))
       .catch(() => live && setBalances(null));
     return () => {
       live = false;
     };
-  }, [balanceReads, running]);
+  }, [balanceReads, ltcAccount, running, walletBalance]);
   useEffect(() => {
     setReceiveFeeBps(0);
   }, [sendCoin, receiveCoin]);
   useEffect(() => {
-    setFeeNote('');
-    setSpendNote('');
-    setQuote(null);
-    if (
-      amountFrom === '' ||
-      sendCoin === '' ||
-      receiveCoin === '' ||
-      !running
-    ) {
-      return;
-    }
-    const funding = getSwapFundingOutputs(sendCoin, receiveCoin, amountFrom);
-    if (funding.min_amount !== undefined) {
-      setFeeNote(funding.error ?? '');
-    }
-    if (
-      !funding.error &&
-      funding.total_fee_bps !== undefined &&
-      funding.max_fee_bps !== undefined
-    ) {
-      let unit: bigint;
-      try {
-        unit = parseAmount(sendCoin, '1');
-      } catch {
-        unit = 0n;
-      }
-      setQuote({
-        feeBps: Number(funding.fee_bps ?? funding.total_fee_bps),
-        feeSats: swapFeeSats(funding.outputs),
-        unit,
-        raisedFrom:
-          funding.fees_raised && funding.nominal_fee_bps !== undefined
-            ? funding.nominal_fee_bps
-            : null,
-      });
+    if (funding && !funding.error) {
       setReceiveFeeBps(Number(funding.receive_fee_bps ?? 0));
-      setFeeNote(
-        feeCapNote(funding) ||
-          receiveMinimumNote(funding, amountTo, receiveCoin),
-      );
     }
-    if (payIn || !balances) {
-      return;
-    }
-    let amountSats: bigint;
-    try {
-      amountSats = parseAmount(HOST_COIN, amountFrom);
-    } catch {
-      return;
-    }
-    const feeSats = funding.error ? 0n : swapFeeSats(funding.outputs);
-    if (amountSats + feeSats + CHAIN_FEE_RESERVE > balances.spendable) {
-      setSpendNote(
-        'That is more than you can spend. The network fee and the swap fee come out of this Litecoin.',
-      );
-    }
-  }, [amountFrom, amountTo, balances, payIn, receiveCoin, running, sendCoin]);
+  }, [funding]);
 
-  const blockNote = bridgeNote || feeNote;
+  const fundingProblem = (current: SwapFunding) => {
+    if (current.min_amount !== undefined) {
+      return current.error || `Send at least ${current.min_amount} ${sendCoin}`;
+    }
+    // Monero's funding preview cannot build a placeholder lock address. Its
+    // pay-in uses a deposit address instead.
+    const lockAddressUnavailable =
+      payIn && current.error === 'Could not encode a lock address';
+    if (current.error && !lockAddressUnavailable) {
+      return current.error;
+    }
+    if (!payIn && !current.outputs) {
+      return 'Could not size the swap';
+    }
+    return (
+      feeCapNote(current) ||
+      receiveMinimumNote(current, receiveUnits, receiveCoin)
+    );
+  };
+  const spendLimit = (current: SwapFunding) => {
+    if (
+      !payIn &&
+      balances &&
+      sendUnits !== null &&
+      sendUnits + swapFeeSats(current.outputs) + CHAIN_FEE_RESERVE >
+        balances.spendable
+    ) {
+      return 'That is more than you can spend. The network fee and the swap fee come out of this Litecoin.';
+    }
+    return '';
+  };
+
+  const blockNote =
+    (info ? bridgeProblem(info) : '') ||
+    (funding ? fundingProblem(funding) : '');
+  const spendNote = funding ? spendLimit(funding) : '';
+  const canGetOffers =
+    running &&
+    connected &&
+    info?.connected === true &&
+    offeredCoins.includes(coinTo) &&
+    (!payIn || PAY_IN_COINS.includes(coinTo)) &&
+    addressTo !== '' &&
+    !addressInvalid &&
+    (buysToHost ||
+      (offeredCoins.includes(buyCoin) &&
+        buyAddress !== '' &&
+        !buyAddressInvalid)) &&
+    sendUnits !== null &&
+    receiveUnits !== null &&
+    (payIn || (!isHwWallet && balances !== null)) &&
+    funding !== null &&
+    blockNote === '' &&
+    spendNote === '' &&
+    (!offReference || rateAcknowledged);
 
   const dispatch = useAppDispatch();
   const [savedAddresses, reloadSaved] = useSavedAddresses(coinTo ?? '');
@@ -508,12 +541,10 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
     }
   };
 
-  const isHwWallet = useAppSelector(isHwWalletSelectedSelector);
-  const {ltcAccount} = useAppSelector(selectedAccountNamesSelector);
   const {authorize, prompt} = useSwapAuthorization(
     stringifyRpc([
       confirming,
-      connected,
+      canGetOffers,
       isHwWallet,
       ltcAccount,
       sendCoin,
@@ -530,84 +561,41 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
       rateAcknowledged,
     ]),
   );
-  const walletName = ltcAccount
-    ? `Nexus Wallet: ${ltcAccount}`
-    : 'Nexus Wallet';
 
-  // Every check submit makes before it commits, so confirmSwap never needs to call it
-  const validate = (): {message: string; feeNote?: string} | null => {
+  // The bridge and fee schedule may change while the user reviews the request.
+  const recheckFunding = () => {
     if (!isRunning()) {
-      return {message: 'Swaps are not running'};
+      throw new Error('Swaps are not running');
     }
-    if (!coinTo) {
-      return {
-        message: payIn ? 'Select a coin to pay' : 'Select a coin to receive',
-      };
+    const snapshot = getInfo();
+    if (!snapshot?.connected) {
+      throw new Error('Not connected to the swap server');
     }
-    if (!offeredCoins.includes(coinTo)) {
-      return {message: `${coinTo} is disabled`};
+    const bridge = bridgeProblem(snapshot);
+    if (bridge) {
+      throw new Error(bridge);
     }
-    if (!addressTo) {
-      return {
-        message: payIn ? 'Missing refund address' : 'Missing receive address',
-      };
+    const current = getSwapFundingOutputs(sendCoin, receiveCoin, amountFrom);
+    const problem = fundingProblem(current) || spendLimit(current);
+    if (problem) {
+      throw new Error(problem);
     }
-    if (!validateAddress(coinTo, addressTo)) {
-      return {message: addressErrorText(coinTo, addressTo)};
-    }
-    // Amounts are entered in whole coins; the module holds the only conversion.
-    try {
-      parseAmount(sendCoin, amountFrom);
-    } catch {
-      return {message: 'Invalid amount to send'};
-    }
-    // Parsed only to reject it here: the module is sent the string. Leasing
-    // coins and then failing on the receive amount would strand them.
-    try {
-      parseAmount(receiveCoin, amountTo);
-    } catch {
-      return {message: 'Invalid amount to receive'};
-    }
-    const quoted = getSwapFundingOutputs(sendCoin, receiveCoin, amountFrom);
-    if (quoted.min_amount !== undefined) {
-      return {message: quoted.error ?? '', feeNote: quoted.error ?? ''};
-    }
-    const capNote =
-      feeCapNote(quoted) || receiveMinimumNote(quoted, amountTo, receiveCoin);
-    if (capNote) {
-      return {message: capNote, feeNote: capNote};
-    }
-    if (payIn && !buysToHost) {
-      if (!offeredCoins.includes(buyCoin)) {
-        return {message: `${buyCoin} is disabled`};
-      }
-      if (!buyAddress) {
-        return {message: 'Missing receive address'};
-      }
-      if (!validateAddress(buyCoin, buyAddress)) {
-        return {message: addressErrorText(buyCoin, buyAddress)};
-      }
-    }
-    return null;
+    return current;
   };
 
   const submit = async () => {
+    if (!canSubmit || busy) {
+      return;
+    }
     if (!payIn && !(await authorize())) {
       return;
     }
-    setConfirming(false);
     triggerLightFeedback();
     setRequestId('');
     setError('');
     setBusy(true);
     try {
-      const problem = validate();
-      if (problem) {
-        if (problem.feeNote !== undefined) {
-          setFeeNote(problem.feeNote);
-        }
-        throw new Error(problem.message);
-      }
+      const currentFunding = recheckFunding();
       if (payIn) {
         let receiveAddress = buyAddress;
         if (buysToHost) {
@@ -657,18 +645,17 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
         throw new Error('Could not get a change address');
       }
 
-      const funding = getSwapFundingOutputs(HOST_COIN, receiveCoin, amountFrom);
-      if (funding.error || !funding.outputs) {
-        throw new Error(`Could not size the swap: ${funding.error}`);
+      if (!currentFunding.outputs) {
+        throw new Error('Could not size the swap');
       }
       const spendSat = confirmedSpend(
-        funding.outputs,
+        currentFunding.outputs,
         amountFrom,
         quote && quote.feeBps > 0 ? quote.feeSats : 0n,
       );
-      const feeRate = await fundingFeeRate(funding.outputs);
+      const feeRate = await fundingFeeRate(currentFunding.outputs);
       const prevouts = await selectAndLeasePrevouts(
-        funding.outputs,
+        currentFunding.outputs,
         isHwWallet,
         ltcAccount,
       );
@@ -728,6 +715,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      setConfirming(false);
       setBusy(false);
     }
   };
@@ -737,12 +725,12 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
       return;
     }
     const probe = coinString(Number(balances.spendable) / 1e8);
-    const funding =
+    const maxFunding =
       probe && receiveCoin
         ? getSwapFundingOutputs(HOST_COIN, receiveCoin, probe)
         : null;
     const feeSats =
-      funding && !funding.error ? swapFeeSats(funding.outputs) : 0n;
+      maxFunding && !maxFunding.error ? swapFeeSats(maxFunding.outputs) : 0n;
     const room = balances.spendable - feeSats - CHAIN_FEE_RESERVE;
     setAmount('from', 'coin', coinString(Number(room > 0n ? room : 0n) / 1e8));
   };
@@ -806,19 +794,21 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
   }, [confirming]);
   const noOffers =
     payIn && estimate?.state === 'answered' && !offersAvailable(estimate);
+  const canSubmit = canGetOffers && (!noOffers || noOffersAcknowledged);
 
   const confirmSwap = () => {
-    setRequestId('');
-    const problem = validate();
-    if (problem) {
-      if (problem.feeNote !== undefined) {
-        setFeeNote(problem.feeNote);
-      }
-      setError(problem.message);
+    if (!canGetOffers || busy) {
       return;
     }
-    setError('');
-    setConfirming(true);
+    setRequestId('');
+    try {
+      recheckFunding();
+      Keyboard.dismiss();
+      setError('');
+      setConfirming(true);
+    } catch (e) {
+      setError((e as Error).message);
+    }
   };
 
   const menuCoins = payIn
@@ -1053,10 +1043,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
         ref={scrollRef}
         style={look.scroller}
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={[
-          styles.scroll,
-          keyboardHeight > 0 ? {paddingBottom: 24} : null,
-        ]}
+        contentContainerStyle={[styles.scroll, {paddingBottom: bottomPadding}]}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => {
           if (confirming) scrollRef.current?.scrollToEnd({animated: true});
@@ -1120,9 +1107,6 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
               {`${coinString(Number(balances.unconfirmed) / 1e8)} ${HOST_COIN} unconfirmed`}
             </Text>
           ) : null}
-          <Text style={look.fromLine}>
-            {payIn ? 'From Another Wallet' : `From ${walletName}`}
-          </Text>
           {payIn ? addressBlock : null}
           {spendNote !== '' ? (
             <Text testID="mbsx-spend-note" style={styles.error}>
@@ -1184,9 +1168,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
           </View>
           {!payIn ? (
             addressBlock
-          ) : buysToHost ? (
-            <Text style={look.fromLine}>{`To ${walletName}`}</Text>
-          ) : (
+          ) : !buysToHost ? (
             <>
               <TextInput
                 testID="mbsx-buy-address"
@@ -1215,8 +1197,20 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
                 scanTarget: 'buy',
               })}
             </>
-          )}
+          ) : null}
         </View>
+
+        {!confirming ? (
+          <View style={look.offerAction}>
+            <BlueButtonV2
+              testID="mbsx-submit"
+              textValue="Get Offers"
+              loading={busy}
+              onPress={confirmSwap}
+              disabled={!canGetOffers}
+            />
+          </View>
+        ) : null}
 
         {rateLine !== '' || feeLine !== '' || marketRate !== '' ? (
           <View testID="mbsx-quote" style={look.quote}>
@@ -1310,12 +1304,6 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
             )}%.`}
           </Text>
         ) : null}
-        {torPending ? (
-          <Text testID="mbsx-tor-pending" style={styles.rowMessage}>
-            Tor is on in Nexus. It applies to this swap after you leave and come
-            back, or after the app restarts while a swap is in flight.
-          </Text>
-        ) : null}
         {blockNote !== '' ? (
           <Text testID="mbsx-bridge-note" style={styles.rowMessage}>
             {blockNote}
@@ -1335,106 +1323,82 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
           </TouchableOpacity>
         ) : null}
         {confirming ? (
-          <View testID="mbsx-confirm" style={look.confirmCard}>
-            <Text style={look.confirmTitle}>Confirm Request</Text>
-            {Platform.OS === 'ios' ? (
-              <Text style={look.confirmNote}>{IOS_SWAP_MONITORING_NOTICE}</Text>
-            ) : null}
-            <Text style={look.confirmLine}>
-              {payIn
-                ? `Pay ${amountFrom} ${sendCoin} from another wallet`
-                : `Send ${amountFrom} ${sendCoin}`}
-            </Text>
-            <Text style={look.confirmLine}>
-              {`Receive ${amountTo} ${receiveCoin}`}
-            </Text>
-            <Text style={look.confirmLine} numberOfLines={2}>
-              {payIn ? `Refund to ${addressTo}` : `To ${addressTo}`}
-            </Text>
-            {buysToHost ? null : (
-              <Text style={look.confirmLine} numberOfLines={2}>
-                {`To ${buyAddress}`}
-              </Text>
-            )}
-            {rateLine ? <Text style={look.confirmLine}>{rateLine}</Text> : null}
-            {feeLine ? <Text style={look.confirmLine}>{feeLine}</Text> : null}
-            {raisedNote ? (
-              <Text style={look.confirmNote}>{raisedNote}</Text>
-            ) : null}
-            {payIn ? (
-              <>
-                <Text testID="mbsx-offers-estimate" style={look.confirmLine}>
-                  {`Offers Now: ${offersEstimateText(estimate)}`}
-                </Text>
+          <>
+            <View testID="mbsx-confirm" style={look.confirmCard}>
+              <Text style={look.confirmTitle}>Confirm Request</Text>
+              {Platform.OS === 'ios' ? (
                 <Text style={look.confirmNote}>
-                  An estimate: offers can be withdrawn before your payment
-                  confirms.
+                  {IOS_SWAP_MONITORING_NOTICE}
                 </Text>
-              </>
-            ) : null}
-            {noOffers ? (
-              <TouchableOpacity
-                testID="mbsx-no-offers-warning"
-                onPress={() => setNoOffersAcknowledged(true)}>
-                <Text style={styles.error}>
-                  {`${NO_OFFERS_WARNING}${
-                    noOffersAcknowledged
-                      ? ''
-                      : ' Tap this warning to continue anyway.'
-                  }`}
+              ) : null}
+              <Text style={look.confirmLine}>
+                {`${payIn ? 'Pay' : 'Send'} ${amountFrom} ${sendCoin}`}
+              </Text>
+              <Text style={look.confirmLine}>
+                {`Receive ${amountTo} ${receiveCoin}`}
+              </Text>
+              <Text style={look.confirmLine} numberOfLines={2}>
+                {payIn ? `Refund to ${addressTo}` : `To ${addressTo}`}
+              </Text>
+              {buysToHost ? null : (
+                <Text style={look.confirmLine} numberOfLines={2}>
+                  {`To ${buyAddress}`}
                 </Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
+              )}
+              {rateLine ? (
+                <Text style={look.confirmLine}>{rateLine}</Text>
+              ) : null}
+              {feeLine ? <Text style={look.confirmLine}>{feeLine}</Text> : null}
+              {raisedNote ? (
+                <Text style={look.confirmNote}>{raisedNote}</Text>
+              ) : null}
+              {payIn ? (
+                <>
+                  <Text testID="mbsx-offers-estimate" style={look.confirmLine}>
+                    {`Offers Now: ${offersEstimateText(estimate)}`}
+                  </Text>
+                  <Text style={look.confirmNote}>
+                    An estimate: offers can be withdrawn before your payment
+                    confirms.
+                  </Text>
+                </>
+              ) : null}
+              {noOffers ? (
+                <TouchableOpacity
+                  testID="mbsx-no-offers-warning"
+                  onPress={() => setNoOffersAcknowledged(true)}>
+                  <Text style={styles.error}>
+                    {`${NO_OFFERS_WARNING}${
+                      noOffersAcknowledged
+                        ? ''
+                        : ' Tap this warning to continue anyway.'
+                    }`}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            <View style={look.confirmActions}>
+              <View style={look.confirmAction}>
+                <WhiteButtonV2
+                  testID="mbsx-confirm-cancel"
+                  textValue="Cancel"
+                  onPress={() => setConfirming(false)}
+                  disabled={busy}
+                />
+              </View>
+              <View style={look.confirmAction}>
+                <BlueButtonV2
+                  testID="mbsx-submit"
+                  textValue="Get Offers"
+                  loading={busy}
+                  onPress={submit}
+                  disabled={!canSubmit}
+                />
+              </View>
+            </View>
+          </>
         ) : null}
       </ScrollView>
-      <View
-        style={[
-          look.footer,
-          {
-            paddingBottom:
-              keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 12),
-          },
-        ]}>
-        {confirming ? (
-          <View style={look.confirmActions}>
-            <View style={look.confirmAction}>
-              <WhiteButtonV2
-                testID="mbsx-confirm-cancel"
-                textValue="Cancel"
-                onPress={() => setConfirming(false)}
-                disabled={busy}
-              />
-            </View>
-            <View style={look.confirmAction}>
-              <BlueButtonV2
-                testID="mbsx-submit"
-                textValue="Get Offers"
-                loading={busy}
-                onPress={() => void submit()}
-                disabled={
-                  blockNote !== '' || (noOffers && !noOffersAcknowledged)
-                }
-              />
-            </View>
-          </View>
-        ) : (
-          <BlueButtonV2
-            testID="mbsx-submit"
-            textValue="Get Offers"
-            loading={busy}
-            onPress={confirmSwap}
-            disabled={
-              !connected ||
-              !coinChosen ||
-              addressInvalid ||
-              buyAddressInvalid ||
-              blockNote !== '' ||
-              (offReference && !rateAcknowledged)
-            }
-          />
-        )}
-      </View>
       {prompt}
     </View>
   );
@@ -1544,15 +1508,6 @@ const look = StyleSheet.create({
     fontFamily: 'Satoshi Variable',
     color: '#2C72FF',
     fontWeight: '700',
-    fontSize: 14,
-  },
-  fromLine: {
-    marginTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#E8E8E8',
-    paddingTop: 12,
-    fontFamily: 'Satoshi Variable',
-    color: colors.text,
     fontSize: 14,
   },
   flipWrap: {
@@ -1747,10 +1702,8 @@ const look = StyleSheet.create({
   scroller: {
     flex: 1,
   },
-  footer: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    backgroundColor: colors.page,
+  offerAction: {
+    marginVertical: 8,
   },
   confirmCard: {
     backgroundColor: '#fff',

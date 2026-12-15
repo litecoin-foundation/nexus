@@ -35,7 +35,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('../../services/basicswap', () => ({
-  PAY_IN_COINS: ['BTC', 'PART'],
+  PAY_IN_COINS: ['BTC', 'PART', 'XMR'],
   isCompiled: () => true,
   confirmedSpend: jest.fn(() => 0n),
   createDeposit: jest.fn(),
@@ -45,8 +45,16 @@ jest.mock('../../services/basicswap', () => ({
   getOffersEstimate: jest.fn(),
   getSwapFundingOutputs: jest.fn(() => ({error: 'not running'})),
   isRunning: jest.fn(() => false),
-  parseAmount: () => 0n,
-  readConfig: () => Promise.resolve(null),
+  parseAmount: (_coin: string, amount: string) => {
+    const match = /^(\d*)(?:\.(\d{0,8}))?$/.exec(amount);
+    if (!match || !`${match[1]}${match[2] ?? ''}`) {
+      throw new Error('Invalid amount');
+    }
+    return (
+      BigInt(match[1] || '0') * 100_000_000n +
+      BigInt((match[2] ?? '').padEnd(8, '0'))
+    );
+  },
   recordLeases: jest.fn(),
   recordSigning: jest.fn(),
   removeRequest: jest.fn(),
@@ -96,7 +104,6 @@ const renderScreen = (connected = false, rates = {}) => {
         action.type === 'test/running'
           ? {...state, running: action.payload === true}
           : state,
-      settings: (state = {torEnabled: false}) => state,
       mbsxAddresses: mbsxAddressesReducer,
       wallets: (state = {wallets: [], selectedWalletId: ''}) => state,
     },
@@ -149,9 +156,16 @@ describe('CreateSwap', () => {
     const {newAddress} = jest.requireMock('react-native-nitro-lndltc');
     const {notifySwapProblem} = jest.requireMock('../../services/basicswap/notify');
     const bridged = {bridge_supported: true};
-    adapter.getInfo.mockReturnValue({coins: {LTC: bridged, BTC: bridged}});
+    adapter.getInfo.mockReturnValue({
+      connected: true,
+      coins: {LTC: bridged, BTC: bridged},
+    });
     adapter.isRunning.mockReturnValue(true);
     adapter.getSwapFundingOutputs.mockReturnValue({outputs: []});
+    adapter.swapBalances.mockResolvedValueOnce({
+      spendable: 200_000_000n,
+      unconfirmed: 0n,
+    });
     newAddress.mockResolvedValueOnce({address: 'wallet-change'});
     const prevouts = [{vout: 1}];
     adapter.selectAndLeasePrevouts.mockResolvedValueOnce(prevouts);
@@ -168,6 +182,7 @@ describe('CreateSwap', () => {
       fireEvent.changeText(getByTestId('mbsx-address-to'), 'receiver');
       fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
       fireEvent.changeText(getByTestId('mbsx-amount-to'), '2');
+      await waitFor(() => expect(getByTestId('mbsx-submit')).toBeEnabled());
       fireEvent.press(getByTestId('mbsx-submit'));
       fireEvent.press(getByTestId('mbsx-submit'));
       expect(adapter.requestSwap).not.toHaveBeenCalled();
@@ -246,10 +261,13 @@ describe('CreateSwap', () => {
   });
 
   it('flipped, pays in a coin with no host wallet and asks where to refund it', () => {
-    const {getByTestId, queryByTestId} = renderScreen();
+    const {getByTestId, queryByTestId, queryByText} = renderScreen();
+
+    expect(queryByText(/From Nexus Wallet/i)).toBeNull();
 
     fireEvent.press(getByTestId('mbsx-flip'));
 
+    expect(queryByText(/From Another Wallet|To Nexus Wallet/i)).toBeNull();
     expect(queryByTestId('mbsx-max')).toBeNull();
     expect(getByTestId('mbsx-address-to')).toBeDisabled();
     expect(getByTestId('mbsx-address-to').props.placeholder).toBe(
@@ -392,6 +410,7 @@ describe('CreateSwap', () => {
       coins: {LTC: bridged, BTC: bridged, PART: bridged, FIRO: bridged},
     });
     adapter.isRunning.mockReturnValue(true);
+    adapter.getSwapFundingOutputs.mockReturnValue({outputs: []});
     adapter.createDeposit.mockReturnValueOnce({deposit_id: 'd1'});
     adapter.validateAddress.mockImplementation(
       (coin: string, address: string) => address !== `not ${coin}`,
@@ -443,11 +462,45 @@ describe('CreateSwap', () => {
     } finally {
       adapter.getInfo.mockReturnValue(null);
       adapter.isRunning.mockReturnValue(false);
+      adapter.getSwapFundingOutputs.mockReturnValue({error: 'not running'});
       adapter.validateAddress.mockImplementation(() => true);
     }
   });
 
-  it('stops at a missing field without starting the swap', () => {
+  it('allows a Monero pay-in when its preview has no lock address', () => {
+    const adapter = jest.requireMock('../../services/basicswap');
+    const bridged = {bridge_supported: true};
+    adapter.getInfo.mockReturnValue({
+      connected: true,
+      coins: {LTC: bridged, XMR: bridged},
+    });
+    adapter.isRunning.mockReturnValue(true);
+    adapter.getSwapFundingOutputs.mockReturnValue({
+      error: 'Could not resolve the swap fees',
+    });
+    try {
+      const {getByTestId} = renderScreen(true);
+      fireEvent.press(getByTestId('mbsx-flip'));
+      fireEvent.press(getByTestId('mbsx-coin-pill'));
+      fireEvent.press(getByTestId('mbsx-coin-XMR'));
+      fireEvent.changeText(getByTestId('mbsx-address-to'), 'refund');
+      fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
+      fireEvent.changeText(getByTestId('mbsx-amount-to'), '2');
+      expect(getByTestId('mbsx-submit')).toBeDisabled();
+
+      adapter.getSwapFundingOutputs.mockReturnValue({
+        error: 'Could not encode a lock address',
+      });
+      fireEvent.changeText(getByTestId('mbsx-amount-from'), '1.5');
+      expect(getByTestId('mbsx-submit')).toBeEnabled();
+    } finally {
+      adapter.getInfo.mockReturnValue(null);
+      adapter.isRunning.mockReturnValue(false);
+      adapter.getSwapFundingOutputs.mockReturnValue({error: 'not running'});
+    }
+  });
+
+  it('enables offers only with valid amounts, a receiver and enough spendable Litecoin', async () => {
     const adapter = jest.requireMock('../../services/basicswap');
     const haptic = jest.requireMock('../../utils/haptic');
     adapter.selectAndLeasePrevouts.mockClear();
@@ -460,25 +513,47 @@ describe('CreateSwap', () => {
       coins: {LTC: bridged, BTC: bridged},
     });
     adapter.isRunning.mockReturnValue(true);
+    adapter.getSwapFundingOutputs.mockReturnValue({outputs: []});
+    adapter.swapBalances.mockResolvedValueOnce({
+      spendable: 150_000_000n,
+      unconfirmed: 0n,
+    });
     try {
       const {getByTestId, queryByTestId} = renderScreen(true);
       fireEvent.press(getByTestId('mbsx-coin-pill'));
       fireEvent.press(getByTestId('mbsx-coin-BTC'));
+      const offerButton = () => getByTestId('mbsx-submit');
       fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
       fireEvent.changeText(getByTestId('mbsx-amount-to'), '2');
-      fireEvent.press(getByTestId('mbsx-submit'));
+      expect(offerButton()).toBeDisabled();
+      fireEvent.press(offerButton());
 
-      expect(getByTestId('mbsx-error')).toHaveTextContent(
-        'Missing receive address',
-      );
       expect(queryByTestId('mbsx-confirm')).toBeNull();
       expect(haptic.triggerLightFeedback).not.toHaveBeenCalled();
       expect(adapter.selectAndLeasePrevouts).not.toHaveBeenCalled();
       expect(adapter.requestSwap).not.toHaveBeenCalled();
       expect(adapter.createDeposit).not.toHaveBeenCalled();
+
+      fireEvent.changeText(getByTestId('mbsx-amount-to'), '');
+      fireEvent.changeText(getByTestId('mbsx-address-to'), 'receiver');
+      expect(offerButton()).toBeDisabled();
+      fireEvent.changeText(getByTestId('mbsx-amount-to'), '0');
+      expect(offerButton()).toBeDisabled();
+      fireEvent.changeText(getByTestId('mbsx-amount-to'), '0.000000001');
+      expect(offerButton()).toBeDisabled();
+      fireEvent.changeText(getByTestId('mbsx-amount-to'), '2');
+      await waitFor(() => expect(offerButton()).toBeEnabled());
+
+      fireEvent.changeText(getByTestId('mbsx-amount-from'), '1.5');
+      expect(offerButton()).toBeDisabled();
+      expect(getByTestId('mbsx-spend-note')).toBeTruthy();
+      fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
+      fireEvent.press(offerButton());
+      expect(getByTestId('mbsx-confirm')).toBeTruthy();
     } finally {
       adapter.getInfo.mockReturnValue(null);
       adapter.isRunning.mockReturnValue(false);
+      adapter.getSwapFundingOutputs.mockReturnValue({error: 'not running'});
     }
   });
 
@@ -491,6 +566,7 @@ describe('CreateSwap', () => {
       coins: {LTC: bridged, BTC: bridged, PART: bridged, FIRO: bridged},
     });
     adapter.isRunning.mockReturnValue(true);
+    adapter.getSwapFundingOutputs.mockReturnValue({outputs: []});
     adapter.createDeposit.mockReturnValueOnce({deposit_id: 'd1'});
     adapter.requestOffersEstimate.mockReturnValue({message_id: 'e1'});
     adapter.getOffersEstimate.mockReturnValue({
@@ -532,6 +608,7 @@ describe('CreateSwap', () => {
     } finally {
       adapter.getInfo.mockReturnValue(null);
       adapter.isRunning.mockReturnValue(false);
+      adapter.getSwapFundingOutputs.mockReturnValue({error: 'not running'});
       adapter.requestOffersEstimate.mockReturnValue({error: 'not running'});
       adapter.getOffersEstimate.mockReset();
     }
@@ -547,6 +624,7 @@ describe('CreateSwap', () => {
       coins: {LTC: bridged, BTC: bridged, PART: bridged, FIRO: bridged},
     });
     adapter.isRunning.mockReturnValue(true);
+    adapter.getSwapFundingOutputs.mockReturnValue({outputs: []});
     try {
       const {getByTestId} = renderScreen(true);
       fireEvent.press(getByTestId('mbsx-flip'));
@@ -568,13 +646,13 @@ describe('CreateSwap', () => {
       });
       fireEvent.press(getByTestId('mbsx-submit'));
       await waitFor(() =>
-        expect(getByTestId('mbsx-bridge-note')).toHaveTextContent(
+        expect(getByTestId('mbsx-error')).toHaveTextContent(
           'The swap server charges 5%, above your limit of 2%',
         ),
       );
       expect(adapter.createDeposit).not.toHaveBeenCalled();
 
-      adapter.getSwapFundingOutputs.mockReturnValue({error: 'not running'});
+      adapter.getSwapFundingOutputs.mockReturnValue({outputs: []});
       fireEvent.changeText(getByTestId('mbsx-amount-from'), '1.5');
       fireEvent.press(getByTestId('mbsx-submit'));
       expect(getByTestId('mbsx-submit')).toBeEnabled();

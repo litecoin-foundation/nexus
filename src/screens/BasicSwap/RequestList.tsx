@@ -11,9 +11,11 @@ import {
 import {CopyChip} from '../../components/BasicSwap/CopyButton';
 import {useFocusEffect} from '@react-navigation/native';
 import {StackScreenProps} from '@react-navigation/stack';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
+import SegmentedPills from '../../components/ButtonsV2/SegmentedPills';
+import ListEmptyMessage from '../../components/ListEmptyMessage';
 import {ScreenSizeContext} from '../../context/screenSize';
-import {triggerLightFeedback} from '../../utils/haptic';
 import {useAppSelector} from '../../store/hooks';
 import {getMbsxStyles} from '../../theme/basicswap';
 import {
@@ -32,7 +34,9 @@ import {
 } from '../../services/basicswap';
 import {depositTimeLeft, formatExpiry, shortId} from '../../utils/basicswap/format';
 import RemoveButton from '../../components/BasicSwap/RemoveButton';
-import RecoveryCard, {useSwapRecovery} from '../../components/BasicSwap/RecoveryCard';
+import RecoveryCard, {
+  useSwapRecovery,
+} from '../../components/BasicSwap/RecoveryCard';
 import {TimeLine} from '../../components/BasicSwap/Clock';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
 import {COIN_ICONS, swapCards} from '../../theme/basicswap/swapCards';
@@ -52,6 +56,13 @@ import type {
 
 type Props = StackScreenProps<BasicSwapStackParamList, 'RequestList'>;
 
+const FILTERS = [
+  {key: 'all', title: 'All'},
+  {key: 'open', title: 'Open'},
+  {key: 'ended', title: 'Ended'},
+  {key: 'payins', title: 'Pay-ins'},
+] as const;
+
 const Pair = ({from, to}: {from: string; to: string}) => (
   <View style={swapCards.pair}>
     {COIN_ICONS[from] ? (
@@ -65,7 +76,9 @@ const Pair = ({from, to}: {from: string; to: string}) => (
 );
 
 const RequestList: React.FC<Props> = ({navigation}) => {
-  const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
+  const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
+    useContext(ScreenSizeContext);
+  const {left, right} = useSafeAreaInsets();
   const styles = getMbsxStyles(SCREEN_HEIGHT);
   const bottom = useBottomInset();
 
@@ -77,9 +90,7 @@ const RequestList: React.FC<Props> = ({navigation}) => {
   const [swaps, setSwaps] = useState<SwapSummary[]>([]);
   const [deposits, setDeposits] = useState<Deposit[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState<'all' | 'open' | 'ended' | 'payins'>(
-    'all',
-  );
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('all');
 
   const fetchRequests = useCallback(() => {
     const rows = listRequests();
@@ -140,16 +151,12 @@ const RequestList: React.FC<Props> = ({navigation}) => {
       : filter === 'payins'
         ? [...deposits].reverse()
         : deposits.filter(deposit => !ENDED_DEPOSIT_STATES.has(deposit.state));
-  const chips: {id: typeof filter; label: string}[] = [
-    {id: 'all', label: 'All'},
-    {id: 'open', label: 'Open'},
-    {id: 'ended', label: 'Ended'},
-    {id: 'payins', label: 'Pay-ins'},
-  ];
+  const hasEntries = requests.length > 0 || deposits.length > 0;
+  const showRecovery = recovering !== null && (filter === 'all' || !hasEntries);
 
   return (
     <View style={styles.container}>
-      {autoRemove ? null : (
+      {requests.length > 0 && !autoRemove ? (
         <View style={styles.headerAction}>
           <RemoveButton
             testID="mbsx-remove-expired"
@@ -163,7 +170,7 @@ const RequestList: React.FC<Props> = ({navigation}) => {
             }}
           />
         </View>
-      )}
+      ) : null}
       <ScrollView
         contentContainerStyle={[styles.scroll, {paddingBottom: bottom}]}
         refreshControl={
@@ -176,27 +183,17 @@ const RequestList: React.FC<Props> = ({navigation}) => {
             }}
           />
         }>
-        <View style={styles.chipRow}>
-          {chips.map(chip => {
-            const on = filter === chip.id;
-            return (
-              <TouchableOpacity
-                key={chip.id}
-                testID={`mbsx-request-filter-${chip.id}`}
-                style={[styles.chip, on ? styles.chipSelected : null]}
-                onPress={() => setFilter(chip.id)}>
-                <Text
-                  style={[
-                    styles.chipText,
-                    on ? styles.chipTextSelected : null,
-                  ]}>
-                  {chip.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        {recovering !== null && filter === 'all' ? (
+        {hasEntries ? (
+          <SegmentedPills
+            segments={[...FILTERS]}
+            activeIndex={FILTERS.findIndex(segment => segment.key === filter)}
+            onSelect={index => setFilter(FILTERS[index].key)}
+            width={SCREEN_WIDTH - left - right - 2 * styles.scroll.padding}
+            tone="light"
+            style={styles.listFilters}
+          />
+        ) : null}
+        {showRecovery ? (
           <RecoveryCard count={recovering} listed={shown.length} />
         ) : null}
         {payIns.map(deposit => (
@@ -224,22 +221,14 @@ const RequestList: React.FC<Props> = ({navigation}) => {
           </TouchableOpacity>
         ))}
         {shown.length === 0 && payIns.length === 0 ? (
-          running && !(recovering !== null && filter === 'all') ? (
-            <View style={swapCards.card}>
-              <Text style={swapCards.note}>
-                {filter === 'all' ? 'No requests yet' : 'Nothing here'}
-              </Text>
-              {filter === 'all' ? (
-                <TouchableOpacity
-                  testID="mbsx-empty-new-request"
-                  onPress={() => {
-                    triggerLightFeedback();
-                    navigation.popTo('CreateSwap');
-                  }}>
-                  <Text style={swapCards.link}>New Swap</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
+          running && !showRecovery ? (
+            <ListEmptyMessage
+              textValue={
+                hasEntries
+                  ? 'No requests match this filter'
+                  : 'Your swap requests will appear here'
+              }
+            />
           ) : null
         ) : (
           shown.map(request => (

@@ -85,8 +85,6 @@ const MbsxSettings: React.FC = () => {
   const dispatch = useAppDispatch();
   const {config, setConfig, dirty, saved} = useSettingsDraft();
   const storedJson = useAppSelector(state => state.mbsx.settingsStoredJson);
-  // Read-only here: Nexus owns the switch, and a second one could disagree.
-  const torEnabled = useAppSelector(state => state.settings.torEnabled);
   const [activeCoins, setActiveCoins] = useState<Map<string, CoinUse> | null>(
     null,
   );
@@ -413,13 +411,8 @@ const MbsxSettings: React.FC = () => {
     );
   }
 
-  // What the running core has, which is last start's setting rather than the
-  // one the switch shows.
-  const torPending = torEnabled !== (config.proxy !== undefined);
-
-  // A coin the build does not have cannot be enabled, so its switch would do
-  // nothing.
-  const shownCoins = Object.keys(config.coins).filter(isCompiled);
+  const compiledCoins = Object.keys(config.coins).filter(isCompiled);
+  const optionalCoins = compiledCoins.filter(coin => coin !== 'ltc');
 
   const saveActions = (
     <>
@@ -564,26 +557,13 @@ const MbsxSettings: React.FC = () => {
             Alerts when a swap ends or needs attention. Amounts are never
             included.
           </Text>
-
-          <View style={look.cardRow}>
-            <Text style={[styles.label, look.rowLabel]}>Tor</Text>
-            <Text testID="mbsx-tor-state" style={styles.value}>
-              {torEnabled ? 'On' : 'Off'}
-            </Text>
-          </View>
-          <Text testID="mbsx-tor" style={look.note}>
-            {torPending
-              ? 'Set in Nexus settings. Applies to swaps on re-entering the BasicSwap section, or after an app restart while a swap is in flight.'
-              : 'Set in Nexus settings, and applied to swaps as well.'}
-          </Text>
         </View>
 
-        <Text style={swapCards.section}>Coins</Text>
-        {shownCoins.map(coin => {
+        {optionalCoins.length > 0 ? (
+          <Text style={swapCards.section}>Coins</Text>
+        ) : null}
+        {optionalCoins.map(coin => {
           const enabled = config.coins[coin].enabled === true;
-          // The coin this app funds its own side of every swap from. Turning it
-          // off leaves nothing to swap with.
-          const ownCoin = config.coins[coin].wallet?.type === 'host';
           const ticker = coin.toUpperCase();
           return (
             <View key={coin} style={swapCards.card}>
@@ -605,15 +585,11 @@ const MbsxSettings: React.FC = () => {
                   </View>
                   <Text style={styles.label}>{ticker}</Text>
                 </View>
-                {ownCoin ? (
-                  <Text style={styles.value}>Always on</Text>
-                ) : (
-                  <Switch
-                    testID={`mbsx-coin-enabled-${coin}`}
-                    value={enabled}
-                    onValueChange={value => toggleCoin(coin, value)}
-                  />
-                )}
+                <Switch
+                  testID={`mbsx-coin-enabled-${coin}`}
+                  value={enabled}
+                  onValueChange={value => toggleCoin(coin, value)}
+                />
               </View>
               {enabled && POS_COINS.includes(coin) ? (
                 <>
@@ -684,7 +660,7 @@ const MbsxSettings: React.FC = () => {
 
         <Text style={swapCards.section}>Public Servers</Text>
         <View style={swapCards.card}>
-          {shownCoins
+          {compiledCoins
             .filter(coin => config.coins[coin].enabled === true)
             .map((coin, i) => {
               const servers = coinServers(config.coins[coin]);

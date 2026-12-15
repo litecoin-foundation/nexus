@@ -43,7 +43,6 @@ jest.mock(
 jest.mock('../components/BasicSwap/BridgeStatus', () => () => null);
 jest.mock('../components/BasicSwap/AnchorDispute', () => () => null);
 jest.mock('../components/BasicSwap/ScanBanner', () => () => null);
-jest.mock('../components/BasicSwap/TorIndicator', () => () => null);
 jest.mock('../components/TabScreenHeader', () =>
   jest.fn(() =>
     require('react').createElement(

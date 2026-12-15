@@ -43,6 +43,9 @@ export const getMbsxStyles = (screenHeight: number) => {
     headerAction: {
       paddingHorizontal: spacing.md,
     },
+    listFilters: {
+      marginBottom: spacing.md,
+    },
     scroll: {
       flexGrow: 1,
       padding: spacing.md,
