@@ -2196,7 +2196,7 @@
 
     "react-native-modal-datetime-picker": ["react-native-modal-datetime-picker@18.0.0", "", { "dependencies": { "prop-types": "^15.7.2" }, "peerDependencies": { "@react-native-community/datetimepicker": ">=6.7.0", "react-native": ">=0.65.0" } }, "sha512-0jdvhhraZQlRACwr7pM6vmZ2kxgzJ4CpnmV6J3TVA6MrXMXK6Zo/upRBKkRp0+fTOiKuNblzesA2U59rYo6SGA=="],
 
-    "react-native-nitro-bsx": ["react-native-nitro-bsx@github:basicswap/react-native-nitro-bsx#0e84686", { "peerDependencies": { "react": "*", "react-native": "*", "react-native-nitro-modules": "*" } }, "basicswap-react-native-nitro-bsx-0e84686", "sha512-RLCVg6BWMZDbDQMU4XBcQNk1KJ9wSCeenNtma3tluAmyNT01hWfvPlJw4kbLBekksVP8i5gCrVdAOL0EaLST2A=="],
+    "react-native-nitro-bsx": ["react-native-nitro-bsx@github:basicswap/react-native-nitro-bsx#7545fb2", { "peerDependencies": { "react": "*", "react-native": "*", "react-native-nitro-modules": "*" } }, "basicswap-react-native-nitro-bsx-7545fb2", "sha512-3A9AcKat3bj1uBW6Zr1VMX1VgUm8hTpKSTs0hCTj+zoEOk4V2aEUNT1B7np9naqXmMlFSYVekn+aEFkSZGXWRQ=="],
 
     "react-native-nitro-jade": ["react-native-nitro-jade@0.0.2", "", { "peerDependencies": { "react": "*", "react-native": "*", "react-native-nitro-modules": "*" } }, "sha512-9DBDRub3/884il66DoTgRokF3w26y4oG2Hg8RRSd+TQNYn2UrCSpobrRObDYE7R9AXDCA8a831MudDAMrgL5YQ=="],
 
