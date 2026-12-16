@@ -25,10 +25,16 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ScreenSizeContext} from '../../context/screenSize';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {getMbsxStyles} from '../../theme/basicswap';
-import {COIN_ICONS, coinPlate, swapCards} from '../../theme/basicswap/swapCards';
+import {
+  COIN_ICONS,
+  coinPlate,
+  swapCards,
+} from '../../theme/basicswap/swapCards';
+import {setSwapMarketRate} from '../../reducers/settings';
+import {HOST_COIN, SWAP_COINS} from '../../services/basicswap/coins';
+import {slippageFor} from '../../components/BasicSwap/useSwapAmounts';
 import {setRunning} from '../../reducers/basicswap';
 import {
-  PAY_IN_COINS,
   addCaCert,
   coinServers,
   coinsInUse,
@@ -39,13 +45,12 @@ import {
   listCaCerts,
   removeCaCert,
   rescanDeposits,
-  clearFailedBlocks,
   requestSwapRecovery,
   restoreBirthday,
   serverList,
   updateConfig,
 } from '../../services/basicswap';
-import type {CaCert, CoinUse, MbsxConfig} from '../../services/basicswap';
+import type {CaCert, MbsxConfig} from '../../services/basicswap';
 import {
   AUTO_REMOVE_DAYS,
   AUTO_REMOVE_MIN_DAYS,
@@ -68,9 +73,7 @@ import {
   exportLogs,
   saveLogs,
 } from '../../services/basicswap/exportLogs';
-import type {BasicSwapStackParamList} from '../../navigation/types';
-
-const POS_COINS = ['part'];
+import type {NexusSwapStackParamList} from '../../navigation/types';
 
 // The module's own default when the config leaves it out.
 const DEFAULT_MAX_ELECTRUM_SERVERS = 2;
@@ -79,16 +82,15 @@ const MbsxSettings: React.FC = () => {
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = getMbsxStyles(SCREEN_HEIGHT);
   const insets = useSafeAreaInsets();
+  const fixedRate = useAppSelector(
+    state => state.settings.swapMarketRate !== false,
+  );
   const [advanced, setAdvanced] = useState(false);
   const keyboardHeight = useKeyboardHeight();
 
   const dispatch = useAppDispatch();
   const {config, setConfig, dirty, saved} = useSettingsDraft();
   const storedJson = useAppSelector(state => state.mbsx.settingsStoredJson);
-  const [activeCoins, setActiveCoins] = useState<Map<string, CoinUse> | null>(
-    null,
-  );
-  // Null while the core is stopped, which shows every coin in the config.
   const [error, setError] = useState('');
   // A coin-scoped error renders inside that coin's block. At the foot of the
   // screen, next to Save, it is off screen for whichever coin was pressed.
@@ -98,7 +100,6 @@ const MbsxSettings: React.FC = () => {
   const [exporting, setExporting] = useState(false);
   const messages = useAppSelector(state => state.mbsx.messages);
 
-  const [failedBlocks, setFailedBlocks] = useState<Record<string, number>>({});
   const [recoveryAsked, setRecoveryAsked] = useState(false);
   const [recoveryError, setRecoveryError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -197,32 +198,18 @@ const MbsxSettings: React.FC = () => {
   const readServerStates = useCallback(() => {
     const info = getInfo();
     const states: Record<string, ServerRow> = {};
-    const failed: Record<string, number> = {};
     for (const [ticker, coin] of Object.entries(info?.coins ?? {})) {
       for (const server of coin.electrum_servers ?? []) {
         states[`${ticker.toLowerCase()} ${server.url}`] = server;
       }
-      failed[ticker.toLowerCase()] = Number(coin.failed_blocks ?? 0);
     }
     setServerStates(states);
-    setFailedBlocks(failed);
   }, []);
-
-  const clearRefused = (coin: string) => {
-    try {
-      clearFailedBlocks(coin.toUpperCase());
-      fail('');
-    } catch (e) {
-      fail((e as Error).message, coin);
-    }
-    readServerStates();
-  };
 
   const load = useCallback(async () => {
     if (await loadSettingsDraft(dispatch)) {
       setStatus('Certificate checking was off; set to pinned');
     }
-    setActiveCoins(coinsInUse());
     readServerStates();
     loadCerts();
   }, [dispatch, loadCerts, readServerStates]);
@@ -251,21 +238,19 @@ const MbsxSettings: React.FC = () => {
     );
   }, [load]);
 
-  // Unsaved edits outlive leaving the section, so coming back keeps them
+  // Keep unsaved edits when returning to this section.
   useEffect(() => {
     if (!dirtyRef.current) {
       load();
       return;
     }
-    setActiveCoins(coinsInUse());
     readServerStates();
     loadCerts();
     offerReload();
   }, [load, loadCerts, offerReload, readServerStates]);
 
-  // A drawer switch cannot be blocked, so the alert offers the way back
-  // instead of preventing it.
-  const navigation = useNavigation<StackNavigationProp<BasicSwapStackParamList>>();
+  const navigation =
+    useNavigation<StackNavigationProp<NexusSwapStackParamList>>();
   useEffect(() => {
     const readRates = () =>
       readRateServices().then(
@@ -279,7 +264,7 @@ const MbsxSettings: React.FC = () => {
       offerReload();
     });
   }, [navigation, offerReload, readServerStates]);
-  useUnsavedDraftGuard(dirty, 'MbsxSettings');
+  useUnsavedDraftGuard(dirty);
 
   const edit = (patch: Partial<MbsxConfig>) => {
     setStatus('');
@@ -291,7 +276,7 @@ const MbsxSettings: React.FC = () => {
   const toggleCoin = (coin: string, enabled: boolean) => {
     setStatus('');
     if (!enabled) {
-      const problem = coinInUseProblem(coin, activeCoins);
+      const problem = coinInUseProblem(coin, coinsInUse());
       if (problem) {
         fail(problem, coin);
         return;
@@ -303,18 +288,6 @@ const MbsxSettings: React.FC = () => {
         ? {
             ...prev,
             coins: {...prev.coins, [coin]: {...prev.coins[coin], enabled}},
-          }
-        : prev,
-    );
-  };
-
-  const toggleVerifyPos = (coin: string, verify_pos: boolean) => {
-    setStatus('');
-    setConfig(prev =>
-      prev
-        ? {
-            ...prev,
-            coins: {...prev.coins, [coin]: {...prev.coins[coin], verify_pos}},
           }
         : prev,
     );
@@ -398,7 +371,6 @@ const MbsxSettings: React.FC = () => {
     } finally {
       setSaving(false);
       dispatch(setRunning(isRunning()));
-      setActiveCoins(coinsInUse());
       readServerStates();
     }
   };
@@ -411,8 +383,12 @@ const MbsxSettings: React.FC = () => {
     );
   }
 
-  const compiledCoins = Object.keys(config.coins).filter(isCompiled);
-  const optionalCoins = compiledCoins.filter(coin => coin !== 'ltc');
+  const compiledCoins = SWAP_COINS.map(coin => coin.toLowerCase()).filter(
+    coin => config.coins[coin] && isCompiled(coin),
+  );
+  const optionalCoins = compiledCoins.filter(
+    coin => coin !== HOST_COIN.toLowerCase(),
+  );
 
   const saveActions = (
     <>
@@ -434,7 +410,7 @@ const MbsxSettings: React.FC = () => {
           setConfig(current =>
             current
               ? {
-                  ...withCoinsInUseKept(defaultConfig(), current, activeCoins),
+                  ...withCoinsInUseKept(defaultConfig(), current, coinsInUse()),
                   show_raw_states: current.show_raw_states,
                   notify_swaps: current.notify_swaps,
                   show_debug: current.show_debug,
@@ -591,45 +567,7 @@ const MbsxSettings: React.FC = () => {
                   onValueChange={value => toggleCoin(coin, value)}
                 />
               </View>
-              {enabled && POS_COINS.includes(coin) ? (
-                <>
-                  <View style={[look.cardRow, look.cardRowLine]}>
-                    <Text style={[styles.label, look.rowLabel]}>
-                      PoS Validation
-                    </Text>
-                    <Switch
-                      testID={`mbsx-verify-pos-${coin}`}
-                      value={config.coins[coin].verify_pos !== false}
-                      onValueChange={value => toggleVerifyPos(coin, value)}
-                    />
-                  </View>
-                  <Text style={look.note}>
-                    Nexus checks each Particl block itself instead of trusting
-                    the relay. Keep this on: with it off, a dishonest server
-                    could make a payment look confirmed when it isn't, and you
-                    could lose coins.
-                  </Text>
-                  {(failedBlocks[coin] ?? 0) > 0 ? (
-                    <>
-                      <Text
-                        testID={`mbsx-failed-blocks-${coin}`}
-                        style={look.note}>
-                        {`${failedBlocks[coin]} block${failedBlocks[coin] === 1 ? '' : 's'} refused`}
-                      </Text>
-                      <TouchableOpacity
-                        testID={`mbsx-clear-failed-blocks-${coin}`}
-                        style={styles.buttonSecondary}
-                        disabled={!isRunning()}
-                        onPress={() => clearRefused(coin)}>
-                        <Text style={styles.buttonSecondaryText}>
-                          Clear Refused Blocks
-                        </Text>
-                      </TouchableOpacity>
-                    </>
-                  ) : null}
-                </>
-              ) : null}
-              {enabled && PAY_IN_COINS.includes(ticker) ? (
+              {enabled ? (
                 <>
                   <TouchableOpacity
                     testID={`mbsx-rescan-deposits-${coin}`}
@@ -730,6 +668,38 @@ const MbsxSettings: React.FC = () => {
         </TouchableOpacity>
         {advanced ? (
           <>
+            <View style={swapCards.card}>
+              <Text style={swapCards.section}>Swap amounts</Text>
+              <View style={look.cardRow}>
+                <Text style={[styles.label, look.rowLabel]}>
+                  Fill in at market rate
+                </Text>
+                <Switch
+                  testID="mbsx-fix-rate"
+                  accessibilityLabel="Fill in at market rate"
+                  value={fixedRate}
+                  onValueChange={value => {
+                    dispatch(setSwapMarketRate(value));
+                  }}
+                />
+              </View>
+              <Text style={look.note}>
+                {fixedRate
+                  ? 'Entering one amount calculates the other using the current rate and fees.'
+                  : 'Enter both amounts to set your own minimum rate.'}
+              </Text>
+              {fixedRate ? (
+                <View style={[look.cardRow, look.cardRowLine]}>
+                  <Text style={[styles.label, look.rowLabel]}>
+                    Max slippage
+                  </Text>
+                  <Text
+                    style={
+                      styles.value
+                    }>{`${+(slippageFor(getInfo()?.max_margin_bps) * 100).toFixed(2)}%`}</Text>
+                </View>
+              ) : null}
+            </View>
             <View style={swapCards.card}>
               <Text style={swapCards.section}>Display</Text>
               <View style={look.cardRow}>

@@ -34,13 +34,14 @@ import {formatPrice} from 'react-native-nitro-bsx';
 import {formatTimestamp, plainAddress} from '../../utils/basicswap/format';
 import {useShowUtcTimes} from '../../utils/basicswap/stateText';
 import {getMbsxStyles} from '../../theme/basicswap';
+import AddressActions from '../../components/AddressActions';
 import CopyButton from '../../components/BasicSwap/CopyButton';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
 import {COIN_ICONS, swapCards} from '../../theme/basicswap/swapCards';
-import type {BasicSwapStackParamList} from '../../navigation/types';
+import type {NexusSwapStackParamList} from '../../navigation/types';
 import type {MbsxCoinPrices} from '../../services/basicswap/types';
 
-type Props = StackScreenProps<BasicSwapStackParamList, 'CoinAddresses'>;
+type Props = StackScreenProps<NexusSwapStackParamList, 'CoinAddresses'>;
 
 const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
   const utc = useShowUtcTimes();
@@ -182,35 +183,22 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
               }}
               autoCapitalize="none"
             />
-            <TouchableOpacity
-              testID="mbsx-address-paste"
-              style={look.iconBtn}
-              onPress={async () => {
+            <AddressActions
+              testIDPrefix="mbsx-address-"
+              onPastePress={async () => {
                 const text = plainAddress(await Clipboard.getString());
                 if (text) {
                   setAddress(text);
                   setAddressError('');
                 }
-              }}>
-              <Image
-                source={require('../../assets/images/paste.png')}
-                style={look.toolIcon}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity
-              testID="mbsx-address-scan"
-              style={look.iconBtn}
-              onPress={() =>
+              }}
+              onScanPress={() =>
                 navigation.getParent()?.navigate('Scan', {
-                  returnRoute: 'NexusSwap',
+                  returnRoute: 'NexusSwapStack',
                   returnScreen: 'CoinAddresses',
                 })
-              }>
-              <Image
-                source={require('../../assets/images/qrcode-btn.png')}
-                style={look.toolIcon}
-              />
-            </TouchableOpacity>
+              }
+            />
           </View>
           {addressError !== '' ? (
             <Text testID="mbsx-address-error" style={styles.error}>
@@ -348,11 +336,6 @@ const look = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,
-  },
-  toolIcon: {
-    width: 18,
-    height: 18,
-    tintColor: '#484859',
   },
 });
 

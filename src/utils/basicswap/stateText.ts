@@ -6,9 +6,7 @@ import {autoRemoveDays, readConfig} from '../../services/basicswap';
 const COIN_NAMES: Record<string, string> = {
   LTC: 'Litecoin',
   BTC: 'Bitcoin',
-  PART: 'Particl',
   XMR: 'Monero',
-  FIRO: 'Firo',
 };
 
 export const coinName = (ticker: string) => COIN_NAMES[ticker] ?? ticker;

@@ -28,7 +28,7 @@ jest.mock('../components/ScreenHeader', () => ({
   }),
 }));
 
-it('returns a scanned swap address to the existing Swaps tab and preserves its coin', () => {
+const scanAddress = (returnRoute: string, returnScreen: string) => {
   const navigation = {dispatch: jest.fn(), popTo: jest.fn()};
   render(
     <Scan
@@ -36,7 +36,7 @@ it('returns a scanned swap address to the existing Swaps tab and preserves its c
       route={{
         name: 'Scan',
         key: 'scan',
-        params: {returnRoute: 'NexusSwap', returnScreen: 'CoinAddresses'},
+        params: {returnRoute, returnScreen},
       }}
     />,
   );
@@ -46,15 +46,31 @@ it('returns a scanned swap address to the existing Swaps tab and preserves its c
       [{value: 'scanned-address', type: 'qr'}],
       {} as any,
     );
+  return navigation;
+};
+
+it('returns a scanned address to the existing Swaps form', () => {
+  const navigation = scanAddress('NexusSwap', 'CreateSwap');
   const action = navigation.dispatch.mock.lastCall![0];
   expect(action.payload.name).toBe('Main');
   expect(action.payload.params.screen).toBe('NexusSwap');
-  const destination = action.payload.params.params;
+  expect(action.payload.params.params).toMatchObject({
+    screen: 'CreateSwap',
+    params: {scanData: 'scanned-address'},
+    merge: true,
+  });
+  expect(navigation.popTo).not.toHaveBeenCalled();
+});
+
+it('returns to the full-screen address editor and preserves its selected coin', () => {
+  const navigation = scanAddress('NexusSwapStack', 'CoinAddresses');
+  const [stack, destination] = navigation.popTo.mock.lastCall!;
+  expect(stack).toBe('NexusSwapStack');
   expect(destination.screen).toBe('CoinAddresses');
 
-  const router = StackRouter({initialRouteName: 'CreateSwap'});
+  const router = StackRouter({initialRouteName: 'AddressList'});
   const options = {
-    routeNames: ['CreateSwap', 'CoinAddresses'],
+    routeNames: ['AddressList', 'CoinAddresses'],
     routeParamList: {},
     routeGetIdList: {},
   };
@@ -82,5 +98,5 @@ it('returns a scanned swap address to the existing Swaps tab and preserves its c
     coin: 'XMR',
     scanData: 'scanned-address',
   });
-  expect(navigation.popTo).not.toHaveBeenCalled();
+  expect(navigation.dispatch).not.toHaveBeenCalled();
 });

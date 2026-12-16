@@ -37,7 +37,8 @@ import {
   useOffersEstimate,
 } from '../../components/BasicSwap/useOffersEstimate';
 import CoinPair from '../../components/BasicSwap/CoinPair';
-import CoinSelector, {COINS} from '../../components/BasicSwap/CoinSelector';
+import {HOST_COIN, PAY_IN_COINS} from '../../services/basicswap/coins';
+import SwapCoinPicker from '../../components/BasicSwap/SwapCoinPicker';
 import {TimeLine} from '../../components/BasicSwap/Clock';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
 import CopyButton from '../../components/BasicSwap/CopyButton';
@@ -68,8 +69,6 @@ type Props = StackScreenProps<BasicSwapStackParamList, 'PayInDetail'>;
 const PAYABLE = new Set(['WAITING', 'SEEN', 'SHORT']);
 const URI_SCHEMES: Record<string, {scheme: string; amount: string}> = {
   BTC: {scheme: 'bitcoin', amount: 'amount'},
-  PART: {scheme: 'particl', amount: 'amount'},
-  FIRO: {scheme: 'firo', amount: 'amount'},
   // wallet2's make_uri
   XMR: {scheme: 'monero', amount: 'tx_amount'},
 };
@@ -87,7 +86,6 @@ const CANCELLABLE = new Set([
   'REQUESTED',
   'RECOVERED',
 ]);
-const HOST_COIN = 'LTC';
 
 const paymentTerms = (deposit: Deposit | null) =>
   deposit && [
@@ -348,7 +346,7 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
   const loadedCoins = needsTarget ? Object.keys(getInfo()?.coins ?? {}) : [];
   const targetCoins = [
     HOST_COIN,
-    ...COINS.filter(coin => loadedCoins.includes(coin)),
+    ...PAY_IN_COINS.filter(coin => loadedCoins.includes(coin)),
   ].filter(coin => coin !== deposit.coin);
   const requoteBlocked =
     floor === '' ||
@@ -641,13 +639,16 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
             </Text>
             <View style={swapCards.card}>
               {needsTarget ? (
-                <CoinSelector
-                  label="You Receive"
-                  value={pickedCoinTo}
-                  coins={targetCoins}
-                  onChange={setPickedCoinTo}
-                  ids="mbsx-payin-coin-to-"
-                />
+                <View style={swapCards.amountRow}>
+                  <Text style={styles.label}>You receive</Text>
+                  <SwapCoinPicker
+                    side="to"
+                    id="mbsx-payin-coin-to"
+                    coin={pickedCoinTo}
+                    coins={targetCoins}
+                    onSelect={setPickedCoinTo}
+                  />
+                </View>
               ) : null}
               <Text style={[swapCards.note, look.floorNote]}>
                 {deposit.state === 'NO_OFFER'

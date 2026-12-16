@@ -45,12 +45,11 @@ import {
   serverErrorLabel,
   serverStateLabel,
   useSettingsDraft,
-  useUnsavedDraftGuard,
 } from './settingsDraft';
 import type {ServerRow} from './settingsDraft';
 import {swapCards} from '../../theme/basicswap/swapCards';
 import {getMbsxStyles} from '../../theme/basicswap';
-import type {BasicSwapStackParamList} from '../../navigation/types';
+import type {NexusSwapStackParamList} from '../../navigation/types';
 
 const ALL_MODES: VerifyCertsMode[] = ['none', 'pinned', 'optional', 'strict'];
 const MODE_LABELS: Record<VerifyCertsMode, string> = {
@@ -68,7 +67,7 @@ const chainsChecked = (server: ServerConfig) =>
 
 const colonHex = (hex: string) => hex.match(/.{1,2}/g)?.join(':') ?? hex;
 
-type Props = StackScreenProps<BasicSwapStackParamList, 'ElectrumServer'>;
+type Props = StackScreenProps<NexusSwapStackParamList, 'ElectrumServer'>;
 
 const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
   const {coin, index} = route.params;
@@ -88,7 +87,6 @@ const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
-  useUnsavedDraftGuard(dirty, 'ElectrumServer');
 
   const settings = config?.coins[coin];
   const list = settings ? serverList(settings) : 'electrumx';

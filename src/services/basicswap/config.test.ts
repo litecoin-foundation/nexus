@@ -44,7 +44,6 @@ const versionZero = (): MbsxConfig => ({
   coins: {
     ltc: {electrumx: [{url: 'tcp://10.0.2.2:50004'}], wallet: {type: 'host'}},
     btc: {electrumx: [{url: 'tcp://10.0.2.2:50001'}]},
-    part: {enabled: false, electrumx: [{url: 'tcp://10.0.2.2:50007'}]},
   },
 });
 
@@ -121,7 +120,6 @@ describe('migrateConfig', () => {
     expect(config.config_version).toBe(CONFIG_VERSION);
     expect(config.coins.ltc.enabled).toBe(true);
     expect(config.coins.btc.enabled).toBe(true);
-    expect(config.coins.part.enabled).toBe(false);
   });
 
   it('leaves a current config alone, so a coin with no flag stays off', () => {
@@ -302,13 +300,10 @@ describe('migrateConfig', () => {
     expect(defaultConfig().client).toBe('nexus');
   });
 
-  it('adds xmr to an older config, off, and keeps one already there', () => {
+  it('enables Monero by default and preserves custom nodes', () => {
     const regtest = {...versionZero(), config_version: 2};
     expect(migrateConfig(regtest)).toBe(true);
-    expect(regtest.coins.xmr).toEqual({
-      ...defaultConfig().coins.xmr,
-      enabled: false,
-    });
+    expect(regtest.coins.xmr).toEqual(defaultConfig().coins.xmr);
 
     const mainnet: MbsxConfig = {
       ...versionZero(),
@@ -317,7 +312,7 @@ describe('migrateConfig', () => {
     };
     expect(migrateConfig(mainnet)).toBe(true);
     const daemons = mainnet.coins.xmr.monerod ?? [];
-    expect(mainnet.coins.xmr.enabled).toBe(false);
+    expect(mainnet.coins.xmr.enabled).toBe(true);
     expect(daemons).toHaveLength(8);
     expect(daemons.map(daemon => monerodUrlError(daemon.url))).toEqual(
       daemons.map(() => ''),
@@ -337,6 +332,31 @@ describe('migrateConfig', () => {
     expect(own.coins.xmr).toEqual(xmr);
   });
 
+  it('removes development assets on upgrade and keeps explicit opt-outs', () => {
+    const old = {
+      ...versionZero(),
+      config_version: 7,
+      chain: 'mainnet' as const,
+    };
+    old.coins.btc.enabled = false;
+    old.coins.retired = {enabled: true, electrumx: []};
+    old.coins.xmr = {
+      electrumx: [],
+      monerod: [{url: 'https://mine.example:18089'}],
+    };
+    expect(migrateConfig(old)).toBe(true);
+    expect(Object.keys(old.coins)).toEqual(['ltc', 'btc', 'xmr']);
+    expect(old.coins.ltc.enabled).toBe(true);
+    expect(old.coins.btc.enabled).toBe(false);
+    expect(old.coins.xmr.enabled).toBe(true);
+    expect(old.coins.xmr.monerod).toEqual([
+      {url: 'https://mine.example:18089'},
+    ]);
+    old.coins.xmr.enabled = false;
+    expect(migrateConfig(old)).toBe(false);
+    expect(old.coins.xmr.enabled).toBe(false);
+  });
+
   it('leaves out a coin the build does not have', () => {
     setCompiledCheck(coin => coin.toUpperCase() !== 'XMR');
     try {
@@ -353,7 +373,8 @@ describe('migrateConfig', () => {
   it('has nothing to do for the defaults', () => {
     const config = defaultConfig();
     expect(migrateConfig(config)).toBe(false);
-    expect(config.coins.firo.enabled).toBe(true);
+    expect(Object.keys(config.coins)).toEqual(['ltc', 'btc', 'xmr']);
+    expect(Object.values(config.coins).every(coin => coin.enabled)).toBe(true);
   });
 });
 

@@ -1,6 +1,7 @@
 import * as RNFS from '@dr.pogodin/react-native-fs';
 
 import {fileExists} from '../../utils/file';
+import {isSwapCoin} from './coins';
 import {getNetwork} from './network';
 import type {LitecoinNetwork} from './network';
 import {
@@ -34,8 +35,6 @@ export type WalletConfig = {
 export type CoinConfig = {
   // Absent means disabled.
   enabled?: boolean;
-  // Proof of stake chains only, absent means validated.
-  verify_pos?: boolean;
   electrumx: ElectrumServer[];
   // A view-key coin's daemons, in place of its electrumx list.
   monerod?: ElectrumServer[];
@@ -77,7 +76,7 @@ export type MbsxConfig = {
   coins: Record<string, CoinConfig>;
 };
 
-export const CONFIG_VERSION = 7;
+export const CONFIG_VERSION = 8;
 
 export const AUTO_REMOVE_DAYS = 30;
 export const AUTO_REMOVE_MIN_DAYS = 2;
@@ -171,14 +170,6 @@ const DEFAULTS: Record<LitecoinNetwork, MbsxConfig> = {
         enabled: true,
         electrumx: [{url: 'tcp://10.0.2.2:50001'}],
       },
-      part: {
-        enabled: true,
-        electrumx: [{url: 'tcp://10.0.2.2:50007'}],
-      },
-      firo: {
-        enabled: true,
-        electrumx: [{url: 'tcp://10.0.2.2:50010'}],
-      },
       xmr: {
         enabled: true,
         electrumx: [],
@@ -231,23 +222,9 @@ const DEFAULTS: Record<LitecoinNetwork, MbsxConfig> = {
           },
         ],
       },
-      part: {
-        enabled: true,
-        electrumx: [
-          {
-            url: 'ssl://178.62.110.5:50002',
-            cert_sha256:
-              '5de8911741e09e95d2fe729d4305d85660225644ee480c16deb385f264290f61',
-          },
-        ],
-      },
-      firo: {
-        electrumx: [
-          {url: 'ssl://electrumx.firo.org:50002', verify_certs_mode: 'strict'},
-        ],
-      },
       // Cake Wallet's node list (assets/node_list.yml)
       xmr: {
+        enabled: true,
         electrumx: [],
         monerod: [
           {
@@ -369,17 +346,6 @@ export const migrateConfig = (config: MbsxConfig): boolean => {
       JSON.stringify(DEFAULTS.mainnet.coins.ltc.electrumx),
     );
   }
-  // Off, so an existing install gains only the switch
-  const xmr = DEFAULTS[config.chain]?.coins.xmr;
-  if (
-    version < 3 &&
-    config.coins &&
-    !config.coins.xmr &&
-    xmr &&
-    isCompiled('xmr')
-  ) {
-    config.coins.xmr = JSON.parse(JSON.stringify({...xmr, enabled: false}));
-  }
   if (version < 4) {
     config.client = CLIENT_NAME;
   }
@@ -406,6 +372,19 @@ export const migrateConfig = (config: MbsxConfig): boolean => {
   }
   if (version < 7 && config.chain === 'mainnet') {
     adoptServerIdentity(config);
+  }
+  // A missing flag on the old Monero default meant off. Honour explicit
+  // opt-outs and retain custom servers when enabling the v2 defaults.
+  const defaults = DEFAULTS[config.chain];
+  if (defaults && config.coins) {
+    for (const [ticker, settings] of Object.entries(defaults.coins)) {
+      if (!isCompiled(ticker)) continue;
+      config.coins[ticker] ??= JSON.parse(JSON.stringify(settings));
+      config.coins[ticker].enabled ??= true;
+    }
+    for (const ticker of Object.keys(config.coins)) {
+      if (!isSwapCoin(ticker)) delete config.coins[ticker];
+    }
   }
   config.config_version = CONFIG_VERSION;
   return true;

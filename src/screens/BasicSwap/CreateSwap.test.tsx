@@ -4,9 +4,49 @@ import {Provider} from 'react-redux';
 import {configureStore} from '@reduxjs/toolkit';
 
 import {ScreenSizeContext} from '../../context/screenSize';
-import mbsxAddressesReducer from '../../reducers/basicswapAddresses';
+import mbsxAddressesReducer, {
+  setLastCoin,
+} from '../../reducers/basicswapAddresses';
 import CreateSwap from './CreateSwap';
+import NexusSwapStack from '../../navigation/NexusSwapStack';
+import {DropdownHost} from '../../components/DropdownLayer';
+import {
+  NavigationContainer,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
+import {createStackNavigator} from '@react-navigation/stack';
+import type {
+  BasicSwapStackParamList,
+  MainStackParamList,
+  NewWalletStackParamList,
+} from '../../navigation/types';
+import {Modal, Text} from 'react-native';
 import PinModalContent from '../../components/Modals/PinModalContent';
+
+jest.mock('../../components/ScreenHeader', () => ({
+  __esModule: true,
+  default: ({titleValue}: {titleValue: string}) =>
+    require('react').createElement(
+      require('react-native').Text,
+      {},
+      titleValue,
+    ),
+  ScreenHeaderCard: () => null,
+  ScreenHeaderNavigationOptions: {headerShown: false, animation: 'none'},
+  useScreenHeaderArrival: () => ({}),
+  useScreenHeaderLayout: () => ({
+    cardHeight: 100,
+    rects: {},
+    paddingHorizontal: 16,
+  }),
+}));
+jest.mock('./AddressList', () => () => null);
+jest.mock('./CoinAddresses', () => () => null);
+jest.mock('./MbsxSettings', () => () => null);
+jest.mock('./ElectrumServers', () => () => null);
+jest.mock('./ElectrumServer', () => () => null);
+jest.mock('./CoinRateServices', () => () => null);
+jest.mock('./MbsxDebug', () => () => null);
 
 jest.mock('../../components/Modals/PinModalContent', () => () => null);
 
@@ -27,15 +67,12 @@ jest.mock('@react-native-clipboard/clipboard', () => ({
   setString: jest.fn(),
 }));
 
-jest.mock('@react-navigation/native', () => ({
-  useFocusEffect: (effect: () => void | (() => void)) => {
-    const {useEffect} = require('react');
-    useEffect(effect, [effect]);
-  },
-}));
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
 
 jest.mock('../../services/basicswap', () => ({
-  PAY_IN_COINS: ['BTC', 'PART', 'XMR'],
   isCompiled: () => true,
   confirmedSpend: jest.fn(() => 0n),
   createDeposit: jest.fn(),
@@ -70,7 +107,9 @@ jest.mock('../../services/basicswap', () => ({
   validateAddress: jest.fn(() => true),
 }));
 
-jest.mock('../../components/BasicSwap/useKeyboardHeight', () => ({useKeyboardHeight: () => 0}));
+jest.mock('../../components/BasicSwap/useKeyboardHeight', () => ({
+  useKeyboardHeight: () => 0,
+}));
 jest.mock('../../services/basicswap/notify', () => ({
   notifySwapProblem: jest.fn(() => Promise.resolve()),
 }));
@@ -82,15 +121,19 @@ const screenSize = {
   testDeviceHeaderHeight: 103,
 };
 
-const navigation = {
-  navigate: jest.fn(),
-  getParent: jest.fn(),
-  setParams: jest.fn(),
-} as any;
+const Wallet = createStackNavigator<NewWalletStackParamList>();
+const Main = createStackNavigator<MainStackParamList>();
+const Stack = createStackNavigator<BasicSwapStackParamList>();
+const options = {headerShown: false, animation: 'none'} as const;
+const Details = () => <Text>Swap submitted</Text>;
 
-const route = {key: 'CreateSwap', name: 'CreateSwap', params: undefined} as any;
-
-const renderScreen = (connected = false, rates = {}) => {
+const renderScreen = (
+  connected = false,
+  rates = {},
+  scanData?: string,
+  swapMarketRate = true,
+) => {
+  const navigation = createNavigationContainerRef<NewWalletStackParamList>();
   const store = configureStore({
     reducer: {
       mbsx: (
@@ -105,20 +148,274 @@ const renderScreen = (connected = false, rates = {}) => {
           ? {...state, running: action.payload === true}
           : state,
       mbsxAddresses: mbsxAddressesReducer,
+      settings: (state = {swapMarketRate}) => state,
       wallets: (state = {wallets: [], selectedWalletId: ''}) => state,
     },
   });
   const screen = render(
     <Provider store={store}>
       <ScreenSizeContext.Provider value={screenSize}>
-        <CreateSwap navigation={navigation} route={route} />
+        <NavigationContainer ref={navigation}>
+          <Wallet.Navigator screenOptions={options}>
+            <Wallet.Screen name="Main">
+              {() => (
+                <DropdownHost>
+                  <Main.Navigator screenOptions={options}>
+                    <Main.Screen name="NexusSwap">
+                      {() => (
+                        <Stack.Navigator screenOptions={options}>
+                          <Stack.Screen
+                            name="CreateSwap"
+                            component={CreateSwap}
+                            initialParams={{scanData}}
+                          />
+                          <Stack.Screen
+                            name="PayInDetail"
+                            component={Details}
+                          />
+                          <Stack.Screen
+                            name="RequestDetail"
+                            component={Details}
+                          />
+                        </Stack.Navigator>
+                      )}
+                    </Main.Screen>
+                  </Main.Navigator>
+                  <Text testID="glass-tab-bar">Main tabs</Text>
+                </DropdownHost>
+              )}
+            </Wallet.Screen>
+            <Wallet.Screen name="NexusSwapStack" component={NexusSwapStack} />
+          </Wallet.Navigator>
+        </NavigationContainer>
       </ScreenSizeContext.Provider>
     </Provider>,
   );
-  return {...screen, store};
+  return {...screen, store, navigation};
 };
 
 describe('CreateSwap', () => {
+  beforeEach(() => {
+    jest
+      .requireActual('react-native/jest/MockNativeMethods')
+      .default.measureInWindow.mockImplementation(
+        (measure: (...rect: number[]) => void) => measure(32, 245, 105, 46),
+      );
+  });
+
+  it('drops a menu from the coin pill without opening a modal or changing the draft on dismiss', () => {
+    const {getByTestId, queryByTestId, UNSAFE_queryByType} = renderScreen();
+    const pill = () => getByTestId('mbsx-coin-pill');
+    fireEvent.press(pill());
+    expect(UNSAFE_queryByType(Modal)).toBeNull();
+    expect(pill().props.accessibilityState.expanded).toBe(true);
+    expect(getByTestId('mbsx-coin-dropdown')).toHaveStyle({left: 32, top: 297});
+    fireEvent.press(getByTestId('mbsx-coin-dismiss'));
+    expect(queryByTestId('mbsx-coin-dropdown')).toBeNull();
+    expect(pill().props.accessibilityState.expanded).toBe(false);
+    expect(pill()).toHaveTextContent('Select coin');
+  });
+
+  it('clears unsupported selections and offers only the enabled swap assets', () => {
+    const adapter = jest.requireMock('../../services/basicswap');
+    adapter.getInfo.mockReturnValueOnce({
+      coins: {LTC: {}, BTC: {}, XMR: {}, OLD: {}},
+    });
+    const {getByTestId, queryByTestId, store} = renderScreen();
+    act(() => {
+      store.dispatch(setLastCoin('OLD'));
+    });
+    expect(store.getState().mbsxAddresses.lastCoin).toBe('');
+    fireEvent.press(getByTestId('mbsx-coin-pill'));
+    expect(getByTestId('mbsx-coin-BTC')).toBeTruthy();
+    expect(getByTestId('mbsx-coin-XMR')).toBeTruthy();
+    expect(queryByTestId('mbsx-coin-OLD')).toBeNull();
+  });
+
+  it('opens above the pill when there is no space above the tab bar', () => {
+    const {getByTestId} = renderScreen();
+    jest
+      .requireActual('react-native/jest/MockNativeMethods')
+      .default.measureInWindow.mockImplementationOnce(
+        (measure: (...rect: number[]) => void) => measure(32, 650, 105, 46),
+      );
+    fireEvent.press(getByTestId('mbsx-coin-pill'));
+    expect(getByTestId('mbsx-coin-dropdown')).toHaveStyle({
+      left: 32,
+      bottom: 168,
+    });
+  });
+
+  it('inverts both displayed rates without changing the order or bypassing its warning', () => {
+    const adapter = jest.requireMock('../../services/basicswap');
+    const bridged = {bridge_supported: true};
+    adapter.getInfo.mockReturnValue({
+      connected: true,
+      coins: {LTC: bridged, BTC: bridged},
+    });
+    adapter.getCoinPrices.mockReturnValue({
+      currency: 'USD',
+      prices: {LTC: 100, BTC: 50000},
+    });
+    adapter.isRunning.mockReturnValue(true);
+    adapter.getSwapFundingOutputs.mockReturnValue({
+      outputs: [],
+      total_fee_bps: 25n,
+      max_fee_bps: 200n,
+      fee_bps: 25n,
+    });
+    adapter.createDeposit.mockClear();
+    try {
+      const {getByTestId, queryByTestId, navigation} = renderScreen(
+        true,
+        {},
+        undefined,
+        false,
+      );
+      const tap = (id: string) => fireEvent.press(getByTestId(`mbsx-${id}`));
+      tap('flip');
+      tap('coin-pill');
+      tap('coin-BTC');
+      fireEvent.changeText(getByTestId('mbsx-address-to'), 'refund');
+      fireEvent.changeText(getByTestId('mbsx-amount-from'), '0.01');
+      fireEvent.changeText(getByTestId('mbsx-amount-to'), '4');
+      tap('submit');
+      expect(navigation.getCurrentRoute()?.name).toBe('ReviewSwap');
+      expect(queryByTestId('mbsx-amount-from')).toBeNull();
+      expect(queryByTestId('glass-tab-bar')).toBeNull();
+      expect(navigation.getRootState().routes.map(r => r.name)).toEqual([
+        'Main',
+        'NexusSwapStack',
+      ]);
+      expect(getByTestId('mbsx-reference')).toHaveTextContent(
+        '1 BTC ≈ 500 LTC',
+      );
+      expect(getByTestId('mbsx-minimum-rate')).toHaveTextContent(
+        '1 BTC ≈ 400 LTC',
+      );
+      tap('invert-rates');
+      expect(getByTestId('mbsx-reference')).toHaveTextContent(
+        '1 LTC ≈ 0.002 BTC',
+      );
+      expect(getByTestId('mbsx-minimum-rate')).toHaveTextContent(
+        '1 LTC ≈ 0.0025 BTC',
+      );
+      expect(getByTestId('mbsx-submit')).toBeDisabled();
+      tap('rate-warning');
+      expect(getByTestId('mbsx-submit')).toBeEnabled();
+      expect(queryByTestId('mbsx-confirm-cancel')).toBeNull();
+      act(() => navigation.goBack());
+      expect(getByTestId('mbsx-amount-from').props.value).toBe('0.01');
+      expect(getByTestId('mbsx-amount-to').props.value).toBe('4');
+      expect(getByTestId('mbsx-address-to').props.value).toBe('refund');
+      tap('submit');
+      expect(getByTestId('mbsx-submit')).toBeDisabled();
+      expect(adapter.createDeposit).not.toHaveBeenCalled();
+    } finally {
+      adapter.getCoinPrices.mockReturnValue(null);
+      adapter.getInfo.mockReturnValue(null);
+      adapter.isRunning.mockReturnValue(false);
+      adapter.getSwapFundingOutputs.mockReturnValue({error: 'not running'});
+    }
+  });
+
+  it('opens settings and its child pages above Main and returns to the draft', () => {
+    const {getByText, getByTestId, queryByTestId, navigation} = renderScreen();
+    fireEvent.changeText(getByTestId('mbsx-amount-from'), '0.123');
+    const open = (screen: 'MbsxSettings' | 'MbsxPrivacy') =>
+      act(() => navigation.navigate('NexusSwapStack', {screen}));
+    open('MbsxSettings');
+    expect(getByText('Swap settings')).toBeTruthy();
+    expect(queryByTestId('glass-tab-bar')).toBeNull();
+    open('MbsxPrivacy');
+    expect(getByText('Privacy Policy')).toBeTruthy();
+    expect(queryByTestId('glass-tab-bar')).toBeNull();
+    act(() => navigation.goBack());
+    expect(getByText('Swap settings')).toBeTruthy();
+    act(() => navigation.goBack());
+    expect(getByTestId('glass-tab-bar')).toBeTruthy();
+    expect(getByTestId('mbsx-amount-from').props.value).toBe('0.123');
+  });
+
+  it('changes either coin directly, drops the old refund and reverses an external pair', () => {
+    const {getByTestId, queryByTestId, getByText} = renderScreen();
+    const tap = (id: string) => fireEvent.press(getByTestId(`mbsx-${id}`));
+    tap('coin-pill');
+    tap('coin-XMR');
+    fireEvent.changeText(getByTestId('mbsx-address-to'), 'merchant');
+    tap('send-pill');
+    expect(getByText('Litecoin')).toBeTruthy();
+    expect(getByText('Bitcoin')).toBeTruthy();
+    expect(getByTestId('mbsx-send-LTC').props.accessibilityState.selected).toBe(
+      true,
+    );
+    tap('send-BTC');
+    expect(getByTestId('mbsx-address-to').props.value).toBe('');
+    expect(getByTestId('mbsx-buy-address')).toBeEnabled();
+    expect(queryByTestId('mbsx-half')).toBeNull();
+    fireEvent.changeText(getByTestId('mbsx-address-to'), 'refund');
+    fireEvent.changeText(getByTestId('mbsx-buy-address'), 'destination');
+    tap('coin-pill');
+    tap('coin-BTC');
+    expect(getByTestId('mbsx-address-to').props.value).toBe('refund');
+    tap('flip');
+    expect(getByTestId('mbsx-coin-pill')).toHaveTextContent('XMR');
+    expect(getByTestId('mbsx-buy-pill')).toHaveTextContent('BTC');
+    expect(getByTestId('mbsx-address-to').props.value).toBe('');
+    expect(getByTestId('mbsx-buy-address').props.value).toBe('');
+    tap('coin-pill');
+    tap('coin-LTC');
+    expect(getByTestId('mbsx-coin-pill')).toHaveTextContent('BTC');
+    expect(queryByTestId('mbsx-buy-address')).toBeNull();
+    expect(getByTestId('mbsx-half')).toBeTruthy();
+  });
+
+  it('rounds Half down to whole sats and keeps both fee reserves for Max', async () => {
+    const adapter = jest.requireMock('../../services/basicswap');
+    adapter.swapBalances.mockResolvedValueOnce({
+      spendable: 29096151n,
+      unconfirmed: 0n,
+    });
+    const {getByTestId, getByText} = renderScreen();
+    fireEvent.press(getByTestId('mbsx-coin-pill'));
+    fireEvent.press(getByTestId('mbsx-coin-XMR'));
+    await waitFor(() => expect(getByTestId('mbsx-half')).toBeEnabled());
+    expect(getByText('0.29096151 LTC')).toBeTruthy();
+    fireEvent.press(getByTestId('mbsx-half'));
+    expect(getByTestId('mbsx-amount-from').props.value).toBe('0.14548075');
+    adapter.getSwapFundingOutputs.mockReturnValueOnce({
+      outputs: [{value: 29096151n}, {value: 500n}],
+    });
+    fireEvent.press(getByTestId('mbsx-max'));
+    expect(getByTestId('mbsx-amount-from').props.value).toBe('0.29085651');
+  });
+
+  it('selects a saved recipient and pastes a URI without its parameters', async () => {
+    const adapter = jest.requireMock('../../services/basicswap');
+    const clipboard = jest.requireMock('@react-native-clipboard/clipboard');
+    adapter.savedAddresses.mockImplementation((coin: string) =>
+      coin === 'BTC' ? [{address: 'home'}, {address: 'work'}] : [],
+    );
+    try {
+      const {getByTestId, store} = renderScreen();
+      act(() => {
+        store.dispatch({type: 'test/running', payload: true});
+      });
+      fireEvent.press(getByTestId('mbsx-coin-pill'));
+      fireEvent.press(getByTestId('mbsx-coin-BTC'));
+      fireEvent.press(getByTestId('mbsx-addresses'));
+      fireEvent.press(getByTestId('mbsx-saved-work'));
+      expect(getByTestId('mbsx-address-to').props.value).toBe('work');
+      clipboard.getString.mockResolvedValueOnce('bitcoin:btc-dest?amount=1');
+      await act(async () => {
+        fireEvent.press(getByTestId('mbsx-paste'));
+      });
+      expect(getByTestId('mbsx-address-to').props.value).toBe('btc-dest');
+    } finally {
+      adapter.savedAddresses.mockImplementation(() => []);
+    }
+  });
+
   it('uses the selected coin’s saved receiver and requires an explicit refund address', () => {
     const adapter = jest.requireMock('../../services/basicswap');
     adapter.savedAddresses.mockClear();
@@ -137,8 +434,8 @@ describe('CreateSwap', () => {
       };
       select('BTC');
       expect(getByTestId('mbsx-address-to').props.value).toBe('BTC-merchant');
-      select('PART');
-      expect(getByTestId('mbsx-address-to').props.value).toBe('PART-merchant');
+      select('XMR');
+      expect(getByTestId('mbsx-address-to').props.value).toBe('XMR-merchant');
       fireEvent.press(getByTestId('mbsx-flip'));
       expect(getByTestId('mbsx-address-to').props.value).toBe('');
       select('BTC');
@@ -154,7 +451,9 @@ describe('CreateSwap', () => {
   it('keeps funding reserved and alerts the user when request rollback fails', async () => {
     const adapter = jest.requireMock('../../services/basicswap');
     const {newAddress} = jest.requireMock('react-native-nitro-lndltc');
-    const {notifySwapProblem} = jest.requireMock('../../services/basicswap/notify');
+    const {notifySwapProblem} = jest.requireMock(
+      '../../services/basicswap/notify',
+    );
     const bridged = {bridge_supported: true};
     adapter.getInfo.mockReturnValue({
       connected: true,
@@ -162,7 +461,7 @@ describe('CreateSwap', () => {
     });
     adapter.isRunning.mockReturnValue(true);
     adapter.getSwapFundingOutputs.mockReturnValue({outputs: []});
-    adapter.swapBalances.mockResolvedValueOnce({
+    adapter.swapBalances.mockResolvedValue({
       spendable: 200_000_000n,
       unconfirmed: 0n,
     });
@@ -176,7 +475,7 @@ describe('CreateSwap', () => {
     adapter.removeRequest.mockRejectedValueOnce(new Error('revocation failed'));
     adapter.releasePrevouts.mockClear();
     try {
-      const {getByTestId, UNSAFE_getByType} = renderScreen(true);
+      const {getByTestId, UNSAFE_getByType, navigation} = renderScreen(true);
       fireEvent.press(getByTestId('mbsx-coin-pill'));
       fireEvent.press(getByTestId('mbsx-coin-BTC'));
       fireEvent.changeText(getByTestId('mbsx-address-to'), 'receiver');
@@ -184,6 +483,7 @@ describe('CreateSwap', () => {
       fireEvent.changeText(getByTestId('mbsx-amount-to'), '2');
       await waitFor(() => expect(getByTestId('mbsx-submit')).toBeEnabled());
       fireEvent.press(getByTestId('mbsx-submit'));
+      await waitFor(() => expect(getByTestId('mbsx-submit')).toBeEnabled());
       fireEvent.press(getByTestId('mbsx-submit'));
       expect(adapter.requestSwap).not.toHaveBeenCalled();
       const first = UNSAFE_getByType(PinModalContent).props;
@@ -193,10 +493,13 @@ describe('CreateSwap', () => {
       const changed = UNSAFE_getByType(PinModalContent).props;
       await act(async () => first.handleValidationSuccess());
       expect(adapter.requestSwap).not.toHaveBeenCalled();
+      act(() => navigation.goBack());
+      expect(getByTestId('mbsx-address-to').props.value).toBe('receiver');
       fireEvent.changeText(getByTestId('mbsx-address-to'), 'new-receiver');
       await act(async () => changed.handleValidationSuccess());
       expect(adapter.requestSwap).not.toHaveBeenCalled();
       fireEvent.press(getByTestId('mbsx-submit'));
+      await waitFor(() => expect(getByTestId('mbsx-submit')).toBeEnabled());
       fireEvent.press(getByTestId('mbsx-submit'));
       const second = UNSAFE_getByType(PinModalContent).props;
       await act(async () => {
@@ -221,7 +524,14 @@ describe('CreateSwap', () => {
       expect(notifySwapProblem).toHaveBeenCalledWith(
         expect.stringContaining('reserved'),
       );
+      fireEvent.press(getByTestId('mbsx-request'));
+      expect(navigation.getCurrentRoute()).toMatchObject({
+        name: 'RequestDetail',
+        params: {requestId: 'request-1'},
+      });
+      expect(adapter.requestSwap).toHaveBeenCalledTimes(1);
     } finally {
+      adapter.swapBalances.mockResolvedValue(null);
       adapter.getInfo.mockReturnValue(null);
       adapter.isRunning.mockReturnValue(false);
       adapter.getSwapFundingOutputs.mockReturnValue({error: 'not running'});
@@ -229,13 +539,10 @@ describe('CreateSwap', () => {
   });
 
   it('takes a scanned address once, so a coin change does not bring it back', () => {
-    route.params = {scanData: 'rltc1qscanned'};
-    try {
-      renderScreen();
-      expect(navigation.setParams).toHaveBeenCalledWith({scanData: undefined});
-    } finally {
-      route.params = undefined;
-    }
+    const {navigation} = renderScreen(false, {}, 'rltc1qscanned');
+    expect(navigation.getCurrentRoute()?.params).toMatchObject({
+      scanData: undefined,
+    });
   });
 
   it('locks every other input until a coin is chosen', () => {
@@ -274,7 +581,6 @@ describe('CreateSwap', () => {
       'Refund Address',
     );
     fireEvent.press(getByTestId('mbsx-coin-pill'));
-    expect(queryByTestId('mbsx-coin-FIRO')).toBeNull();
     fireEvent.press(getByTestId('mbsx-coin-BTC'));
     expect(getByTestId('mbsx-address-to')).toBeEnabled();
 
@@ -285,36 +591,111 @@ describe('CreateSwap', () => {
     );
   });
 
-  it('shows the fee at this amount, and says when it was raised', () => {
+  describe('review pricing', () => {
     const adapter = jest.requireMock('../../services/basicswap');
-    adapter.getInfo.mockReturnValueOnce({
-      connected: true,
-      coins: {LTC: {bridge_supported: true}, BTC: {bridge_supported: true}},
+    beforeEach(() => {
+      adapter.getInfo.mockReturnValue({
+        connected: true,
+        coins: {LTC: {bridge_supported: true}, BTC: {bridge_supported: true}},
+      });
+      adapter.getCoinPrices.mockReturnValue({
+        currency: 'USD',
+        prices: {LTC: '100', BTC: '50000'},
+      });
+      adapter.swapBalances.mockResolvedValue({
+        spendable: 200_000_000n,
+        unconfirmed: 0n,
+      });
+      adapter.isRunning.mockReturnValue(true);
     });
-    adapter.getSwapFundingOutputs.mockReturnValue({
-      outputs: [],
-      total_fee_bps: 200n,
-      max_fee_bps: 500n,
-      fee_bps: 196n,
-      nominal_fee_bps: 100n,
-      fees_raised: true,
+    afterEach(() => {
+      adapter.getSwapFundingOutputs.mockReturnValue({error: 'not running'});
+      adapter.getCoinPrices.mockReturnValue(null);
+      adapter.getInfo.mockReturnValue(null);
+      adapter.swapBalances.mockResolvedValue(null);
+      adapter.isRunning.mockReturnValue(false);
     });
-    adapter.isRunning.mockReturnValue(true);
-    try {
-      const {getByTestId, getByText} = renderScreen();
 
+    const review = async (amount: string, rates = {}) => {
+      const view = renderScreen(true, rates);
+      const {getByTestId, queryByTestId} = view;
       fireEvent.press(getByTestId('mbsx-coin-pill'));
       fireEvent.press(getByTestId('mbsx-coin-BTC'));
-      fireEvent.changeText(getByTestId('mbsx-amount-from'), '0.0015');
+      fireEvent.changeText(getByTestId('mbsx-address-to'), 'receiver');
+      fireEvent.changeText(getByTestId('mbsx-amount-from'), amount);
+      await waitFor(() => expect(getByTestId('mbsx-submit')).toBeEnabled());
+      expect(queryByTestId('mbsx-advanced')).toBeNull();
+      expect(queryByTestId('mbsx-fix-rate')).toBeNull();
+      expect(queryByTestId('mbsx-reference')).toBeNull();
+      expect(queryByTestId('mbsx-quote')).toBeNull();
+      expect(queryByTestId('mbsx-server-price-note')).toBeNull();
+      const received = getByTestId('mbsx-amount-to').props.value;
+      fireEvent.press(getByTestId('mbsx-submit'));
+      return {...view, received};
+    };
 
-      expect(getByText('Swap fee 1.96%')).toBeTruthy();
+    it('only shows fees and the small-amount surcharge on Review', async () => {
+      adapter.getSwapFundingOutputs.mockReturnValue({
+        outputs: [],
+        total_fee_bps: 200n,
+        max_fee_bps: 500n,
+        fee_bps: 196n,
+        nominal_fee_bps: 100n,
+        fees_raised: true,
+      });
+      const {getByTestId, getByText} = await review('0.0015');
+      expect(getByText('1.96%')).toBeTruthy();
       expect(getByTestId('mbsx-fee-raised')).toHaveTextContent(
         'Raised from 1% because the amount is small',
       );
-    } finally {
-      adapter.getSwapFundingOutputs.mockReturnValue({error: 'not running'});
-      adapter.isRunning.mockReturnValue(false);
-    }
+    });
+
+    it('deducts the receive fee using the independent rate and shows its source on Review', async () => {
+      adapter.getSwapFundingOutputs.mockReturnValue({
+        outputs: [],
+        total_fee_bps: 50n,
+        max_fee_bps: 500n,
+        fee_bps: 0n,
+        receive_fee_bps: 50n,
+      });
+      const now = Math.floor(Date.now() / 1000);
+      const {received, getByTestId, getByText} = await review('1', {
+        LTC: {usd: 80, source: 'coingecko', at: now},
+        BTC: {usd: 100000, source: 'coinpaprika', at: now},
+      });
+      expect(received).toBe('0.00078804');
+      expect(getByText('0.5%')).toBeTruthy();
+      expect(getByText('0.00000396 BTC')).toBeTruthy();
+      expect(getByText('CoinGecko and CoinPaprika rate')).toBeTruthy();
+      expect(getByTestId('mbsx-reference')).toHaveTextContent(
+        '1 LTC ≈ 0.0008 BTC',
+      );
+      expect(getByTestId('mbsx-server-price-note')).toHaveTextContent(
+        "The server's prices differ from the CoinGecko and CoinPaprika rate by 150%.",
+      );
+    });
+
+    it('labels the server fallback on Review when no rate is fresh', async () => {
+      adapter.getSwapFundingOutputs.mockReturnValue({
+        outputs: [],
+        total_fee_bps: 0n,
+        max_fee_bps: 500n,
+      });
+      const old = Math.floor(Date.now() / 1000) - 301;
+      const {received, getByText, getByTestId, queryByTestId} = await review(
+        '1',
+        {
+          LTC: {usd: 80, source: 'coingecko', at: old},
+          BTC: {usd: 100000, source: 'coingecko', at: old},
+        },
+      );
+      expect(received).toBe('0.00198');
+      expect(getByText("Server's rate, not checked")).toBeTruthy();
+      expect(getByTestId('mbsx-reference')).toHaveTextContent(
+        '1 LTC ≈ 0.002 BTC',
+      );
+      expect(queryByTestId('mbsx-server-price-note')).toBeNull();
+    });
   });
 
   it('quotes the fee and reads the balance again once the core runs', async () => {
@@ -330,17 +711,20 @@ describe('CreateSwap', () => {
       fee_bps: 196n,
     });
     try {
-      const {getByTestId, queryByText, store} = renderScreen();
+      const {getByTestId, store} = renderScreen();
       fireEvent.press(getByTestId('mbsx-coin-pill'));
       fireEvent.press(getByTestId('mbsx-coin-BTC'));
       fireEvent.changeText(getByTestId('mbsx-amount-from'), '0.0015');
-      expect(queryByText('Swap fee 1.96%')).toBeNull();
+      adapter.getSwapFundingOutputs.mockClear();
+      expect(getByTestId('mbsx-submit')).toBeDisabled();
       const reads = adapter.swapBalances.mock.calls.length;
 
       act(() => {
         store.dispatch({type: 'test/running', payload: true});
       });
-      await waitFor(() => expect(queryByText('Swap fee 1.96%')).toBeTruthy());
+      await waitFor(() =>
+        expect(adapter.getSwapFundingOutputs).toHaveBeenCalled(),
+      );
       expect(adapter.swapBalances.mock.calls.length).toBeGreaterThan(reads);
     } finally {
       adapter.getInfo.mockReturnValue(null);
@@ -407,7 +791,7 @@ describe('CreateSwap', () => {
     const bridged = {bridge_supported: true};
     adapter.getInfo.mockReturnValue({
       connected: true,
-      coins: {LTC: bridged, BTC: bridged, PART: bridged, FIRO: bridged},
+      coins: {LTC: bridged, BTC: bridged, XMR: bridged},
     });
     adapter.isRunning.mockReturnValue(true);
     adapter.getSwapFundingOutputs.mockReturnValue({outputs: []});
@@ -416,7 +800,7 @@ describe('CreateSwap', () => {
       (coin: string, address: string) => address !== `not ${coin}`,
     );
     try {
-      const {getByTestId, queryByTestId} = renderScreen(true);
+      const {getByTestId, queryByTestId, navigation} = renderScreen(true);
 
       fireEvent.press(getByTestId('mbsx-flip'));
       fireEvent.press(getByTestId('mbsx-coin-pill'));
@@ -424,41 +808,51 @@ describe('CreateSwap', () => {
       expect(queryByTestId('mbsx-buy-address')).toBeNull();
       fireEvent.press(getByTestId('mbsx-buy-pill'));
       expect(queryByTestId('mbsx-buy-BTC')).toBeNull();
-      fireEvent.press(getByTestId('mbsx-buy-PART'));
+      fireEvent.press(getByTestId('mbsx-buy-XMR'));
       expect(getByTestId('mbsx-buy-address')).toBeTruthy();
 
       fireEvent.press(getByTestId('mbsx-coin-pill'));
-      fireEvent.press(getByTestId('mbsx-coin-PART'));
+      fireEvent.press(getByTestId('mbsx-coin-XMR'));
       expect(queryByTestId('mbsx-buy-address')).toBeNull();
 
       fireEvent.press(getByTestId('mbsx-buy-pill'));
-      fireEvent.press(getByTestId('mbsx-buy-FIRO'));
+      fireEvent.press(getByTestId('mbsx-buy-BTC'));
       fireEvent.changeText(getByTestId('mbsx-address-to'), 'refund');
-      fireEvent.changeText(getByTestId('mbsx-buy-address'), 'not FIRO');
+      fireEvent.changeText(getByTestId('mbsx-buy-address'), 'not BTC');
       expect(getByTestId('mbsx-buy-address-error')).toBeTruthy();
       expect(getByTestId('mbsx-submit')).toBeDisabled();
-      fireEvent.changeText(getByTestId('mbsx-buy-address'), 'firo-dest');
+      fireEvent.changeText(getByTestId('mbsx-buy-address'), 'btc-dest');
       fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
       fireEvent.changeText(getByTestId('mbsx-amount-to'), '2');
       fireEvent.press(getByTestId('mbsx-submit'));
-      expect(getByTestId('mbsx-confirm')).toHaveTextContent(/To firo-dest/);
+      expect(navigation.getCurrentRoute()?.name).toBe('ReviewSwap');
+      expect(queryByTestId('mbsx-form')).toBeNull();
+      expect(getByTestId('mbsx-confirm')).toHaveTextContent(/btc-dest/);
+      expect(getByTestId('mbsx-confirm')).toHaveTextContent(/refund/);
       fireEvent.press(getByTestId('mbsx-submit'));
 
       await waitFor(() =>
         expect(adapter.createDeposit).toHaveBeenCalledWith({
-          coin_from: 'PART',
+          coin_from: 'XMR',
           amount_from: '1',
-          coin_to: 'FIRO',
+          coin_to: 'BTC',
           min_amount_to: '2',
           refund_address: 'refund',
-          address_to: 'firo-dest',
+          address_to: 'btc-dest',
         }),
       );
-      expect(navigation.navigate).toHaveBeenCalledWith('PayInDetail', {
-        depositId: 'd1',
-      });
-      expect(adapter.rememberAddress).toHaveBeenCalledWith('PART', 'refund');
-      expect(adapter.rememberAddress).toHaveBeenCalledWith('FIRO', 'firo-dest');
+      await waitFor(() =>
+        expect(navigation.getCurrentRoute()).toMatchObject({
+          name: 'PayInDetail',
+          params: {depositId: 'd1'},
+        }),
+      );
+      act(() => navigation.goBack());
+      expect(navigation.getCurrentRoute()?.name).toBe('CreateSwap');
+      expect(getByTestId('mbsx-amount-from').props.value).toBe('');
+      expect(getByTestId('mbsx-address-to').props.value).toBe('');
+      expect(adapter.rememberAddress).toHaveBeenCalledWith('XMR', 'refund');
+      expect(adapter.rememberAddress).toHaveBeenCalledWith('BTC', 'btc-dest');
     } finally {
       adapter.getInfo.mockReturnValue(null);
       adapter.isRunning.mockReturnValue(false);
@@ -563,7 +957,7 @@ describe('CreateSwap', () => {
     const bridged = {bridge_supported: true};
     adapter.getInfo.mockReturnValue({
       connected: true,
-      coins: {LTC: bridged, BTC: bridged, PART: bridged, FIRO: bridged},
+      coins: {LTC: bridged, BTC: bridged, XMR: bridged},
     });
     adapter.isRunning.mockReturnValue(true);
     adapter.getSwapFundingOutputs.mockReturnValue({outputs: []});
@@ -582,22 +976,20 @@ describe('CreateSwap', () => {
       fireEvent.press(getByTestId('mbsx-coin-pill'));
       fireEvent.press(getByTestId('mbsx-coin-BTC'));
       fireEvent.press(getByTestId('mbsx-buy-pill'));
-      fireEvent.press(getByTestId('mbsx-buy-PART'));
+      fireEvent.press(getByTestId('mbsx-buy-XMR'));
       fireEvent.changeText(getByTestId('mbsx-address-to'), 'refund');
-      fireEvent.changeText(getByTestId('mbsx-buy-address'), 'part-dest');
+      fireEvent.changeText(getByTestId('mbsx-buy-address'), 'xmr-dest');
       fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
       fireEvent.changeText(getByTestId('mbsx-amount-to'), '2');
       fireEvent.press(getByTestId('mbsx-submit'));
 
       await waitFor(() =>
-        expect(getByTestId('mbsx-offers-estimate')).toHaveTextContent(
-          'Offers Now: None',
-        ),
+        expect(getByTestId('mbsx-offers-estimate')).toHaveTextContent('None'),
       );
       expect(adapter.requestOffersEstimate).toHaveBeenCalledWith({
         coin_from: 'BTC',
         amount_from: '1',
-        coin_to: 'PART',
+        coin_to: 'XMR',
         min_amount_to: '2',
       });
       expect(getByTestId('mbsx-submit')).toBeDisabled();
@@ -614,26 +1006,26 @@ describe('CreateSwap', () => {
     }
   });
 
-  it('rechecks the fee limit and the bridge from the confirm card', async () => {
+  it('rechecks the fee limit and the bridge on the review screen', async () => {
     jest.useFakeTimers();
     const adapter = jest.requireMock('../../services/basicswap');
     adapter.createDeposit.mockClear();
     const bridged = {bridge_supported: true};
     adapter.getInfo.mockReturnValue({
       connected: true,
-      coins: {LTC: bridged, BTC: bridged, PART: bridged, FIRO: bridged},
+      coins: {LTC: bridged, BTC: bridged, XMR: bridged},
     });
     adapter.isRunning.mockReturnValue(true);
     adapter.getSwapFundingOutputs.mockReturnValue({outputs: []});
     try {
-      const {getByTestId} = renderScreen(true);
+      const {getByTestId, navigation} = renderScreen(true);
       fireEvent.press(getByTestId('mbsx-flip'));
       fireEvent.press(getByTestId('mbsx-coin-pill'));
-      fireEvent.press(getByTestId('mbsx-coin-PART'));
+      fireEvent.press(getByTestId('mbsx-coin-BTC'));
       fireEvent.press(getByTestId('mbsx-buy-pill'));
-      fireEvent.press(getByTestId('mbsx-buy-FIRO'));
+      fireEvent.press(getByTestId('mbsx-buy-XMR'));
       fireEvent.changeText(getByTestId('mbsx-address-to'), 'refund');
-      fireEvent.changeText(getByTestId('mbsx-buy-address'), 'firo-dest');
+      fireEvent.changeText(getByTestId('mbsx-buy-address'), 'xmr-dest');
       fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
       fireEvent.changeText(getByTestId('mbsx-amount-to'), '2');
       fireEvent.press(getByTestId('mbsx-submit'));
@@ -653,12 +1045,13 @@ describe('CreateSwap', () => {
       expect(adapter.createDeposit).not.toHaveBeenCalled();
 
       adapter.getSwapFundingOutputs.mockReturnValue({outputs: []});
+      act(() => navigation.goBack());
       fireEvent.changeText(getByTestId('mbsx-amount-from'), '1.5');
       fireEvent.press(getByTestId('mbsx-submit'));
       expect(getByTestId('mbsx-submit')).toBeEnabled();
       adapter.getInfo.mockReturnValue({
         connected: true,
-        coins: {LTC: bridged, BTC: bridged, PART: bridged, FIRO: {}},
+        coins: {LTC: bridged, BTC: bridged, XMR: {}},
       });
       act(() => {
         jest.advanceTimersByTime(2000);
@@ -678,7 +1071,7 @@ describe('CreateSwap', () => {
     const bridged = {bridge_supported: true};
     adapter.getInfo.mockReturnValue({
       connected: true,
-      coins: {LTC: bridged, BTC: bridged, FIRO: {bridge_supported: false}},
+      coins: {LTC: bridged, BTC: bridged, XMR: {bridge_supported: false}},
     });
     try {
       const {getByTestId, queryByTestId} = renderScreen(true);
@@ -688,75 +1081,28 @@ describe('CreateSwap', () => {
       fireEvent.press(getByTestId('mbsx-coin-BTC'));
       expect(queryByTestId('mbsx-bridge-note')).toBeNull();
       fireEvent.press(getByTestId('mbsx-buy-pill'));
-      fireEvent.press(getByTestId('mbsx-buy-FIRO'));
+      fireEvent.press(getByTestId('mbsx-buy-XMR'));
       expect(getByTestId('mbsx-bridge-note')).toHaveTextContent(
-        'The swap server has no bridge for FIRO',
+        'The swap server has no bridge for XMR',
       );
     } finally {
       adapter.getInfo.mockReturnValue(null);
     }
   });
 
-  it('takes a fee on what it receives out of the amount to receive, and quotes it', () => {
-    const adapter = jest.requireMock('../../services/basicswap');
-    adapter.getInfo.mockReturnValueOnce({
-      connected: true,
-      coins: {LTC: {bridge_supported: true}, BTC: {bridge_supported: true}},
-    });
-    adapter.getCoinPrices.mockReturnValue({
-      currency: 'USD',
-      prices: {LTC: '100', BTC: '50000'},
-    });
-    adapter.getSwapFundingOutputs.mockReturnValue({
-      outputs: [],
-      total_fee_bps: 50n,
-      max_fee_bps: 500n,
-      fee_bps: 0n,
-      receive_fee_bps: 50n,
-    });
-    adapter.isRunning.mockReturnValue(true);
-    try {
-      const now = Math.floor(Date.now() / 1000);
-      const {getByTestId, getByText} = renderScreen(false, {
-        LTC: {usd: 80, source: 'coingecko', at: now},
-        BTC: {usd: 100000, source: 'coinpaprika', at: now},
-      });
-      fireEvent.press(getByTestId('mbsx-coin-pill'));
-      fireEvent.press(getByTestId('mbsx-coin-BTC'));
-      fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
-
-      expect(getByTestId('mbsx-amount-to').props.value).toBe('0.00078804');
-      expect(getByText('Swap fee 0.5% (0.00000396 BTC)')).toBeTruthy();
-    } finally {
-      adapter.getSwapFundingOutputs.mockReturnValue({error: 'not running'});
-      adapter.isRunning.mockReturnValue(false);
-    }
-  });
-
-  it('derives the amounts from the independent rate and names it', () => {
+  it('keeps a receive amount entered before choosing the first coin', () => {
     const adapter = jest.requireMock('../../services/basicswap');
     adapter.getCoinPrices.mockReturnValue({
       currency: 'USD',
       prices: {LTC: '100', BTC: '50000'},
     });
     try {
-      const now = Math.floor(Date.now() / 1000);
-      const {getByTestId, getByText} = renderScreen(false, {
-        LTC: {usd: 80, source: 'coingecko', at: now},
-        BTC: {usd: 100000, source: 'coinpaprika', at: now},
-      });
+      const {getByTestId} = renderScreen();
+      fireEvent.changeText(getByTestId('mbsx-amount-to'), '0.0010');
       fireEvent.press(getByTestId('mbsx-coin-pill'));
       fireEvent.press(getByTestId('mbsx-coin-BTC'));
-      fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
-
-      expect(getByTestId('mbsx-amount-to').props.value).toBe('0.000792');
-      expect(getByText('CoinGecko and CoinPaprika rate')).toBeTruthy();
-      expect(getByTestId('mbsx-reference')).toHaveTextContent(
-        '1 LTC ≈ 0.0008 BTC',
-      );
-      expect(getByTestId('mbsx-server-price-note')).toHaveTextContent(
-        "The server's prices differ from the CoinGecko and CoinPaprika rate by 150%.",
-      );
+      expect(getByTestId('mbsx-amount-to').props.value).toBe('0.0010');
+      expect(getByTestId('mbsx-amount-from').props.value).toBe('0.50505051');
     } finally {
       adapter.getCoinPrices.mockReturnValue(null);
     }
@@ -766,7 +1112,7 @@ describe('CreateSwap', () => {
     const adapter = jest.requireMock('../../services/basicswap');
     adapter.getCoinPrices.mockReturnValue({
       currency: 'USD',
-      prices: {LTC: '100', BTC: '50000', PART: '1'},
+      prices: {LTC: '100', BTC: '50000', XMR: '1'},
     });
     try {
       const {getByTestId} = renderScreen();
@@ -778,7 +1124,7 @@ describe('CreateSwap', () => {
       expect(getByTestId('mbsx-amount-to').props.value).toBe('0.00198');
 
       fireEvent.press(getByTestId('mbsx-coin-pill'));
-      fireEvent.press(getByTestId('mbsx-coin-PART'));
+      fireEvent.press(getByTestId('mbsx-coin-XMR'));
       expect(getByTestId('mbsx-amount-to').props.value).toBe('99');
       expect(getByTestId('mbsx-amount-from').props.value).toBe('1');
     } finally {
@@ -790,7 +1136,7 @@ describe('CreateSwap', () => {
     const adapter = jest.requireMock('../../services/basicswap');
     adapter.getCoinPrices.mockReturnValue({
       currency: 'USD',
-      prices: {LTC: '100', BTC: '50000', PART: '1'},
+      prices: {LTC: '100', BTC: '50000', XMR: '1'},
     });
     try {
       const {getByTestId} = renderScreen();
@@ -803,37 +1149,10 @@ describe('CreateSwap', () => {
       expect(getByTestId('mbsx-amount-to').props.value).toBe('0.495');
 
       fireEvent.press(getByTestId('mbsx-coin-pill'));
-      fireEvent.press(getByTestId('mbsx-coin-PART'));
+      fireEvent.press(getByTestId('mbsx-coin-XMR'));
       expect(getByTestId('mbsx-usd-from').props.value).toBe('50');
       expect(getByTestId('mbsx-amount-from').props.value).toBe('50');
       expect(getByTestId('mbsx-amount-to').props.value).toBe('0.495');
-    } finally {
-      adapter.getCoinPrices.mockReturnValue(null);
-    }
-  });
-
-  it("uses the server's prices, labelled, when no rate is fresh", () => {
-    const adapter = jest.requireMock('../../services/basicswap');
-    adapter.getCoinPrices.mockReturnValue({
-      currency: 'USD',
-      prices: {LTC: '100', BTC: '50000'},
-    });
-    try {
-      const old = Math.floor(Date.now() / 1000) - 301;
-      const {getByTestId, getByText, queryByTestId} = renderScreen(false, {
-        LTC: {usd: 80, source: 'coingecko', at: old},
-        BTC: {usd: 100000, source: 'coingecko', at: old},
-      });
-      fireEvent.press(getByTestId('mbsx-coin-pill'));
-      fireEvent.press(getByTestId('mbsx-coin-BTC'));
-      fireEvent.changeText(getByTestId('mbsx-amount-from'), '1');
-
-      expect(getByTestId('mbsx-amount-to').props.value).toBe('0.00198');
-      expect(getByText("Server's rate, not checked")).toBeTruthy();
-      expect(getByTestId('mbsx-reference')).toHaveTextContent(
-        '1 LTC ≈ 0.002 BTC',
-      );
-      expect(queryByTestId('mbsx-server-price-note')).toBeNull();
     } finally {
       adapter.getCoinPrices.mockReturnValue(null);
     }

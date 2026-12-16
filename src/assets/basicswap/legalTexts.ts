@@ -24,7 +24,7 @@ The short version: CoreSwaps is software that lets you swap coins directly with 
 | App | The CoreSwaps browser extension, the web app, or the swap screens inside a Partner Wallet that use the Service, whatever name they show. |
 | Backup | The encrypted backup file the App asks you to save, which holds the keys to your swap wallet. |
 | Passphrase | The passphrase you choose to encrypt your wallet and Backup. We never receive it. |
-| Digital Asset | A coin the Service supports, such as Bitcoin (BTC), Litecoin (LTC), Monero (XMR) or Particl (PART). |
+| Digital Asset | A coin the Service supports, such as Bitcoin (BTC), Litecoin (LTC) or Monero (XMR). |
 | Swap | An exchange of one Digital Asset for another between you and a Counterparty, settled directly on the two blockchains. |
 | Counterparty | The independent person or business whose offer you take. Counterparties are also called makers. |
 | Lock Transaction | The on-chain transaction that locks the Digital Asset you send into the Swap. |
@@ -202,7 +202,7 @@ The Service relies on things we don't control, including the blockchains themsel
 
 **15.3 Our marks and content.** The CoreSwaps name, logo and the design and content of our website and App belong to us or our licensors. You may not use them without our written permission, except to refer to the Service accurately.
 
-**15.4 Other marks.** BasicSwap, Bitcoin, Litecoin, Monero, Particl, and the names of Partner Wallets belong to their respective owners. We use them only to describe compatibility, and their use doesn't mean those owners endorse us.
+**15.4 Other marks.** BasicSwap, Bitcoin, Litecoin, Monero, and the names of Partner Wallets belong to their respective owners. We use them only to describe compatibility, and their use doesn't mean those owners endorse us.
 
 **15.5 Feedback.** If you send us ideas or suggestions, we may use them freely, without paying you or crediting you.
 

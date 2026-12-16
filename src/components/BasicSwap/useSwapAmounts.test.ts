@@ -60,6 +60,45 @@ describe('offerWarning', () => {
 });
 
 describe('useSwapAmounts', () => {
+  it('prices an amount entered during startup once, when both quotes arrive', () => {
+    const {result, rerender} = renderHook(
+      ({from, to}: {from: string; to: string}) =>
+        useSwapAmounts(from, to, 0.01, 'USD'),
+      {initialProps: {from: '', to: ''}},
+    );
+    act(() => result.current.setAmount('from', 'coin', '1.00'));
+    expect(result.current.amounts.toCoin).toBe('');
+    rerender({from: '100', to: '50000'});
+    expect(result.current.amounts.fromCoin).toBe('1.00');
+    expect(result.current.amounts.toCoin).toBe('0.00198');
+    rerender({from: '120', to: '50000'});
+    expect(result.current.amounts.toCoin).toBe('0.00198');
+  });
+
+  it('converts each manual fiat entry once when its price arrives', () => {
+    const {result, rerender} = renderHook(
+      ({from, to}: {from: string; to: string}) =>
+        useSwapAmounts(from, to, 0.01, 'USD', false),
+      {initialProps: {from: '', to: ''}},
+    );
+    act(() => {
+      result.current.setAmount('from', 'usd', '100.00');
+      result.current.setAmount('to', 'usd', '98');
+    });
+
+    rerender({from: '100', to: ''});
+    expect(result.current.amounts.fromCoin).toBe('1');
+    expect(result.current.amounts.toCoin).toBe('');
+
+    rerender({from: '120', to: '50000'});
+    expect(result.current.amounts).toEqual({
+      fromCoin: '1',
+      fromUsd: '100.00',
+      toCoin: '0.00196',
+      toUsd: '98',
+    });
+  });
+
   it('keeps the send amount when fees update after switching the receive coin', () => {
     const {result, rerender} = renderHook(
       ({to, fee}: {to: string; fee: number}) => useSwapAmounts('100', to, fee),
@@ -175,8 +214,9 @@ describe('useSwapAmounts', () => {
   });
 
   it('leaves both sides alone on a recalculation with the rate unfixed', () => {
-    const {result} = renderHook(() => useSwapAmounts('100', '50000', 0.01));
-    act(() => result.current.setFixedRate(false));
+    const {result} = renderHook(() =>
+      useSwapAmounts('100', '50000', 0.01, 'USD', false),
+    );
     act(() => result.current.setAmount('to', 'coin', '0.001'));
     act(() => result.current.setAmount('from', 'coin', '2'));
     act(() => result.current.recalculate('100', '1'));

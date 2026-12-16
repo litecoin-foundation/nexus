@@ -6,7 +6,6 @@ import {Provider} from 'react-redux';
 import mbsx from '../../reducers/basicswap';
 import {consentDue} from '../../services/basicswap/consent';
 import {
-  firstStartDue,
   start,
   mountSection,
   reconcileNow,
@@ -19,7 +18,6 @@ jest.mock('../../services/basicswap/rates', () => ({
   startRateFetcher: jest.fn(() => jest.fn()),
 }));
 jest.mock('../../services/basicswap', () => ({
-  firstStartDue: jest.fn(),
   start: jest.fn(() => Promise.resolve()),
   mountSection: jest.fn(),
   reconcileNow: jest.fn(() => Promise.resolve()),
@@ -36,7 +34,6 @@ const stopRemover = jest.fn();
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(consentDue).mockResolvedValue(true);
-  jest.mocked(firstStartDue).mockResolvedValue(null);
   jest.mocked(mountSection).mockReturnValue(leave);
   jest.mocked(startAutoRemover).mockReturnValue(stopRemover);
 });
@@ -58,7 +55,6 @@ it('waits for agreement, then starts once and releases the session on exit', asy
   const session = mountSession();
   await waitFor(() => expect(session.result.current.checkedConsent).toBe(true));
   expect(session.store.getState().mbsx.consentDue).toBe(true);
-  expect(firstStartDue).not.toHaveBeenCalled();
   expect(start).not.toHaveBeenCalled();
   expect(startAutoRemover).not.toHaveBeenCalled();
 
@@ -76,14 +72,25 @@ it('waits for agreement, then starts once and releases the session on exit', asy
   expect(stopRemover).toHaveBeenCalledTimes(1);
 });
 
-it('waits for first-start choices before starting the native module', async () => {
-  jest.mocked(consentDue).mockResolvedValue(false);
-  jest.mocked(firstStartDue).mockResolvedValue({recovered: true});
+it('releases the form while the engine is still starting after consent', async () => {
+  let finish!: () => void;
+  jest.mocked(start).mockReturnValueOnce(
+    new Promise(resolve => {
+      finish = resolve;
+    }),
+  );
   const session = mountSession();
   await waitFor(() =>
-    expect(session.store.getState().mbsx.firstStart).toEqual({recovered: true}),
+    expect(session.store.getState().mbsx.consentDue).toBe(true),
   );
-  expect(start).not.toHaveBeenCalled();
+  jest.mocked(consentDue).mockResolvedValue(false);
+  act(() => session.result.current.retry());
+  await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+  expect(session.result.current.checkedConsent).toBe(true);
+  expect(session.store.getState().mbsx.consentDue).toBe(false);
+  expect(session.store.getState().mbsx.running).toBe(false);
+  await act(async () => finish());
+  expect(session.store.getState().mbsx.running).toBe(true);
 });
 
 it('cannot start or publish consent results after the tab has unmounted', async () => {
@@ -96,6 +103,5 @@ it('cannot start or publish consent results after the tab has unmounted', async 
   const session = mountSession();
   session.unmount();
   await act(async () => complete(false));
-  expect(firstStartDue).not.toHaveBeenCalled();
   expect(start).not.toHaveBeenCalled();
 });

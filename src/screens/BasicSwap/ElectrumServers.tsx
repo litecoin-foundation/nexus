@@ -26,17 +26,16 @@ import {
   serverErrorLabel,
   serverStateLabel,
   useSettingsDraft,
-  useUnsavedDraftGuard,
 } from './settingsDraft';
 import type {ServerRow} from './settingsDraft';
 import {swapCards} from '../../theme/basicswap/swapCards';
 import {getMbsxStyles} from '../../theme/basicswap';
-import type {BasicSwapStackParamList} from '../../navigation/types';
+import type {NexusSwapStackParamList} from '../../navigation/types';
 
 const DEFAULT_MAX_ELECTRUM_SERVERS = 2;
 const REFRESH_MS = 5000;
 
-type Props = StackScreenProps<BasicSwapStackParamList, 'ElectrumServers'>;
+type Props = StackScreenProps<NexusSwapStackParamList, 'ElectrumServers'>;
 
 const ElectrumServers: React.FC<Props> = ({navigation, route}) => {
   const {coin} = route.params;
@@ -51,8 +50,6 @@ const ElectrumServers: React.FC<Props> = ({navigation, route}) => {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
-  useUnsavedDraftGuard(dirty, 'ElectrumServers');
-
 
   useEffect(() => {
     if (!config) {

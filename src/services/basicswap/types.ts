@@ -202,7 +202,6 @@ export type MbsxInfo = {
         source: 'glue' | 'database';
       };
       deposit_scan?: MbsxDepositScan;
-      failed_blocks?: number;
       scanned_height?: number;
       catch_up_height?: number;
       electrum_servers?: {

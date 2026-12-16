@@ -112,7 +112,7 @@ const Track: React.FC<{progress: number}> = ({progress}) => {
   );
 };
 
-const ScanBanner: React.FC = () => {
+const ScanBanner = ({inset = false}: {inset?: boolean}) => {
   const running = useAppSelector(state => state.mbsx.running);
   const [scans, setScans] = useState<Entry[]>([]);
 
@@ -135,7 +135,7 @@ const ScanBanner: React.FC = () => {
     return null;
   }
   return (
-    <View style={styles.banner}>
+    <View style={[styles.banner, inset && styles.inset]}>
       {scans.map(entry => (
         <View
           key={entry.coin}
@@ -160,6 +160,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     gap: 12,
+  },
+  inset: {
+    marginHorizontal: '4%',
+    marginTop: 12,
+    paddingVertical: 10,
+    borderRadius: 18,
+    borderCurve: 'continuous',
   },
   row: {
     gap: 6,

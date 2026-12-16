@@ -99,7 +99,11 @@ const Scan = ({
               // scanning into it would then be the same as opening it blank.
               navigation.popTo(
                 returnRoute,
-                {screen: returnScreen, params: {scanData}},
+                {
+                  screen: returnScreen,
+                  params: {scanData},
+                  merge: returnRoute === 'NexusSwapStack',
+                },
                 {merge: true},
               );
             } else {

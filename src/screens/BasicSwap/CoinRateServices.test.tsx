@@ -115,7 +115,7 @@ describe('CoinRateServices', () => {
         rates: {},
         results: {
           coingecko: {kind: 'limited', until: 1_800_000_000},
-          coinpaprika: {kind: 'ok', at: 1_800_000_000, coins: ['PART']},
+          coinpaprika: {kind: 'ok', at: 1_800_000_000, coins: ['BTC']},
           mexc: {kind: 'failed', at: 1_800_000_000, message: 'HTTP 500'},
         },
       }),
@@ -125,7 +125,7 @@ describe('CoinRateServices', () => {
       /^Rate limited until /,
     );
     expect(view.getByTestId('mbsx-rates-status-coinpaprika')).toHaveTextContent(
-      /^PART at /,
+      /^BTC at /,
     );
     expect(view.getByTestId('mbsx-rates-status-mexc')).toHaveTextContent(
       /: HTTP 500$/,

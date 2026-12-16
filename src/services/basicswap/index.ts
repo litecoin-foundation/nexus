@@ -35,6 +35,7 @@ import {
   withTorSetting,
   writeConfig,
 } from './config';
+import {isSwapCoin} from './coins';
 import type {MbsxConfig} from './config';
 import {
   lndUp,
@@ -101,6 +102,7 @@ let compiled: string[] | undefined;
 
 // Fixed for the build, and readable before initialise()
 export const isCompiled = (coin: string): boolean => {
+  if (!isSwapCoin(coin)) return false;
   compiled ??= NitroBSX.getCompiledCoins();
   return compiled.includes(coin.toUpperCase());
 };
@@ -116,8 +118,8 @@ const KEY_ID_PATH = `${MBSX_ROOT_DIR}/key_id`;
 const DB_PATH = `${MBSX_DATA_DIR}/db.sqlite`;
 // The key id of a seed the wallet was recovered from
 const SEED_RECOVERED_PATH = `${MBSX_ROOT_DIR}/seed_recovered`;
-// The first start's choice, kept until a start with it initialises
-const FIRST_START_PATH = `${MBSX_ROOT_DIR}/first_start`;
+// Keep recovery intent across an interrupted initialisation, including upgrades.
+const PENDING_RECOVERY_PATH = `${MBSX_ROOT_DIR}/first_start`;
 
 // sqlite3_open can leave a zero-byte placeholder after an early read. A WAL
 // or rollback journal can hold recoverable data independently of the main file.
@@ -186,64 +188,21 @@ const seedWasRecovered = async (keyId: string | null) =>
   (await RNFS.exists(SEED_RECOVERED_PATH)) &&
   (await RNFS.readFile(SEED_RECOVERED_PATH, 'utf8')).trim() === keyId;
 
-type FirstStartChoice = {recover: boolean};
+type RecoveryPlan = {recover: boolean};
 
-const readFirstStart = async (): Promise<FirstStartChoice | null> => {
-  if (!(await RNFS.exists(FIRST_START_PATH))) {
+const readPendingRecovery = async (): Promise<RecoveryPlan | null> => {
+  if (!(await RNFS.exists(PENDING_RECOVERY_PATH))) {
     return null;
   }
   try {
-    const parsed = JSON.parse(await RNFS.readFile(FIRST_START_PATH, 'utf8'));
+    const parsed = JSON.parse(
+      await RNFS.readFile(PENDING_RECOVERY_PATH, 'utf8'),
+    );
     return {recover: parsed?.recover === true};
   } catch {
     // Unreadable, so the default for the seed decides
     return null;
   }
-};
-
-// Null once a module has run here or the choice is made
-export const firstStartDue = async (): Promise<{recovered: boolean} | null> => {
-  if (
-    NitroBSX.isRunning() ||
-    (await readKeyId()) !== null ||
-    (await hasSwapDatabase()) ||
-    (await RNFS.exists(FIRST_START_PATH))
-  ) {
-    return null;
-  }
-  return {recovered: await seedWasRecovered(await storedSeedKeyId())};
-};
-
-export type FirstStartCoin = {coin: string; enabled: boolean; host: boolean};
-
-export const firstStartCoins = async (): Promise<FirstStartCoin[]> => {
-  const config = await loadOrCreateConfig();
-  return Object.keys(config.coins)
-    .filter(isCompiled)
-    .map(coin => ({
-      coin,
-      enabled: config.coins[coin].enabled === true,
-      host: config.coins[coin].wallet?.type === 'host',
-    }));
-};
-
-export const saveFirstStart = async (
-  coins: Record<string, boolean>,
-  recover: boolean,
-) => {
-  await updateConfig(config => ({
-    ...config,
-    coins: Object.fromEntries(
-      Object.entries(config.coins).map(([coin, settings]) => [
-        coin,
-        coin in coins && settings.wallet?.type !== 'host'
-          ? {...settings, enabled: coins[coin]}
-          : settings,
-      ]),
-    ),
-  }));
-  await RNFS.mkdir(MBSX_ROOT_DIR, {NSURLIsExcludedFromBackupKey: true});
-  await RNFS.writeFile(FIRST_START_PATH, JSON.stringify({recover}), 'utf8');
 };
 
 type MbsxResult<T> = T & {error?: string};
@@ -370,12 +329,14 @@ const startOnce = async (tor_enabled?: boolean) => {
   if (NitroBSX.setMainExtkey(mainExtkey) !== 0) {
     throw new Error('mbsx could not use its main key');
   }
-  const choice =
-    (await readFirstStart()) ??
-    (ids.owner === null ? {recover: await seedWasRecovered(ids.keyId)} : null);
-  if (choice?.recover) {
+  let plan = await readPendingRecovery();
+  if (!plan && ids.owner === null) {
+    plan = {recover: await seedWasRecovered(ids.keyId)};
+    await RNFS.writeFile(PENDING_RECOVERY_PATH, JSON.stringify(plan), 'utf8');
+  }
+  if (plan?.recover) {
     NitroBSX.setRestoreBirthday(await restoreBirthday());
-  } else if (choice) {
+  } else if (plan) {
     NitroBSX.setSkipRecovery();
   }
   if (ids.owner === null) {
@@ -389,8 +350,8 @@ const startOnce = async (tor_enabled?: boolean) => {
   if (rv !== 0) {
     throw new Error('mbsx failed to initialise');
   }
-  if (await RNFS.exists(FIRST_START_PATH)) {
-    await RNFS.unlink(FIRST_START_PATH);
+  if (await RNFS.exists(PENDING_RECOVERY_PATH)) {
+    await RNFS.unlink(PENDING_RECOVERY_PATH);
   }
   await forgetMigratedPins(config.forget_pins);
 
@@ -1212,8 +1173,6 @@ export const removeRequest = async (
   await releaseRemovedRequestLeases(requestId, newlyFunded);
 };
 
-export const PAY_IN_COINS = ['BTC', 'PART', 'FIRO', 'XMR'];
-
 export const ENDED_DEPOSIT_STATES = new Set([
   'SPENT',
   'SWEPT',
@@ -1351,13 +1310,6 @@ export const setDepositRefundAddress = (depositId: string, address: string) => {
 // The module ignores the date for a coin it scans by address
 export const rescanDeposits = (coin: string, fromDate?: string) => {
   const rv = NitroBSX.rescanDeposits(coin, fromDate) as MbsxResult<{}>;
-  if (rv.error) {
-    throw new Error(rv.error);
-  }
-};
-
-export const clearFailedBlocks = (coin: string) => {
-  const rv = NitroBSX.clearFailedBlocks(coin) as MbsxResult<{}>;
   if (rv.error) {
     throw new Error(rv.error);
   }

@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useRef} from 'react';
+import {useCallback, useEffect, useMemo} from 'react';
 import {Alert} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {useStore} from 'react-redux';
@@ -21,16 +21,14 @@ import type {
   MbsxConfig,
   VerifyCertsMode,
 } from '../../services/basicswap';
-import {draftChanged, draftLoaded, draftSaved, setError} from '../../reducers/basicswap';
+import {
+  draftChanged,
+  draftLoaded,
+  draftSaved,
+  setError,
+} from '../../reducers/basicswap';
 import {getNetwork} from '../../services/basicswap/network';
 import {AUTO_REMOVE_MIN_DAYS} from '../../services/basicswap/config';
-
-const SETTINGS_ROUTES = [
-  'MbsxSettings',
-  'ElectrumServers',
-  'ElectrumServer',
-  'CoinRateServices',
-];
 
 export const persisted = (cfg: MbsxConfig) => {
   const copy = {...cfg};
@@ -515,41 +513,41 @@ export const saveSettingsDraft = async (
   return true;
 };
 
+// The full settings stack can be dismissed by its parent. Guard the screen
+// that owns the draft, so pushing and popping its editors keeps the edits.
 export const useUnsavedDraftGuard = (
   dirty: boolean,
-  route: string,
   onDiscard?: () => void,
 ) => {
   const navigation = useNavigation();
   const dispatch = useAppDispatch();
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
-  const discardRef = useRef(onDiscard);
-  discardRef.current = onDiscard;
   useEffect(() => {
-    return navigation.addListener('blur', () => {
-      if (!dirtyRef.current) {
-        return;
-      }
-      const state = navigation.getState?.();
-      const focused = state?.routes[state.index]?.name;
-      if (focused && SETTINGS_ROUTES.includes(focused)) {
-        return;
-      }
+    if (!dirty) return;
+    return navigation.addListener('beforeRemove', event => {
+      event.preventDefault();
       Alert.alert('Settings Not Applied', 'Save to apply your changes.', [
+        {text: 'Keep Editing', style: 'cancel'},
         {
           text: 'Discard',
           style: 'destructive',
-          onPress: () =>
-            discardRef.current
-              ? discardRef.current()
-              : loadSettingsDraft(dispatch),
-        },
-        {
-          text: 'Keep Editing',
-          onPress: () => navigation.navigate(route as never),
+          onPress: async () => {
+            if (onDiscard) {
+              onDiscard();
+            } else {
+              try {
+                await loadSettingsDraft(dispatch);
+              } catch (e) {
+                Alert.alert(
+                  'Could not reload swap settings',
+                  (e as Error).message,
+                );
+                return;
+              }
+            }
+            navigation.dispatch(event.data.action);
+          },
         },
       ]);
     });
-  }, [navigation, dispatch, route]);
+  }, [dirty, navigation, dispatch, onDiscard]);
 };

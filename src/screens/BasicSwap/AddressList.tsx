@@ -4,15 +4,19 @@ import {StackScreenProps} from '@react-navigation/stack';
 import {useFocusEffect} from '@react-navigation/native';
 
 import {ScreenSizeContext} from '../../context/screenSize';
-import {isCompiled, savedAddresses, type SavedAddress} from '../../services/basicswap';
-import {COINS} from '../../components/BasicSwap/CoinSelector';
+import {
+  isCompiled,
+  savedAddresses,
+  type SavedAddress,
+} from '../../services/basicswap';
+import {PAY_IN_COINS} from '../../services/basicswap/coins';
 import {shortAddress} from '../../utils/basicswap/format';
 import {getMbsxStyles} from '../../theme/basicswap';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
 import {COIN_ICONS, swapCards} from '../../theme/basicswap/swapCards';
-import type {BasicSwapStackParamList} from '../../navigation/types';
+import type {NexusSwapStackParamList} from '../../navigation/types';
 
-type Props = StackScreenProps<BasicSwapStackParamList, 'AddressList'>;
+type Props = StackScreenProps<NexusSwapStackParamList, 'AddressList'>;
 
 const AddressList: React.FC<Props> = ({navigation}) => {
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
@@ -23,7 +27,7 @@ const AddressList: React.FC<Props> = ({navigation}) => {
   useFocusEffect(
     useCallback(() => {
       const next: Record<string, SavedAddress[]> = {};
-      for (const coin of COINS.filter(isCompiled)) {
+      for (const coin of PAY_IN_COINS.filter(isCompiled)) {
         try {
           next[coin] = savedAddresses(coin);
         } catch {
@@ -38,7 +42,7 @@ const AddressList: React.FC<Props> = ({navigation}) => {
     <View style={styles.container}>
       <ScrollView
         contentContainerStyle={[styles.scroll, {paddingBottom: bottom}]}>
-        {COINS.filter(isCompiled).map(coin => {
+        {PAY_IN_COINS.filter(isCompiled).map(coin => {
           const saved = byCoin[coin] ?? [];
           const latest = saved[0];
           const latestName = latest

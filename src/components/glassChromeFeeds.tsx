@@ -11,6 +11,7 @@ import type {SkPicture} from '@shopify/react-native-skia';
 import type {GlassTxRowModels} from './GlassTxRows';
 import type {ShopRowModels} from './GiftCardShop/GlassShopRows';
 import type {ShopLogoImages} from './GiftCardShop/shopLogoImages';
+import type {SwapFormRow} from './BasicSwap/SwapSkiaRows';
 
 // The glass tab bar and its canvas are app chrome above the navigator; the
 // wallet and shop screens publish what the chrome draws through these feeds,
@@ -66,8 +67,21 @@ export interface GlassSwapFeed {
   ownsHeader: boolean;
   transition: SharedValue<number>;
   headerHeight: DerivedValue<number>;
+  // Only the editable form extends behind the bar. Its native inputs stay
+  // interactive while the glass samples the same content at its scroll offset.
+  form: {
+    rows: SwapFormRow[];
+    setRows: (rows: SwapFormRow[]) => void;
+    scrollY: SharedValue<number>;
+    viewportHeight: SharedValue<number>;
+    contentTop: SharedValue<number>;
+  } | null;
   onSelectSection: (index: number) => void;
 }
+
+// Give the native scroller the very same offset as the canvas on its first
+// render, before the asynchronous chrome publisher has run.
+export const SwapFormContext = createContext<GlassSwapFeed['form']>(null);
 
 interface Feeds {
   wallet: GlassWalletFeed | null;

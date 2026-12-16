@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import {
   CommonActions,
+  type CompositeScreenProps,
   StackActions,
   useFocusEffect,
 } from '@react-navigation/native';
@@ -39,7 +40,10 @@ import BasicSwapStack, {
   type SwapRouteName,
 } from '../navigation/BasicSwapStack';
 import {selectMainTab} from '../navigation/mainTabs';
-import type {MainStackParamList} from '../navigation/types';
+import type {
+  MainStackParamList,
+  NewWalletStackParamList,
+} from '../navigation/types';
 import {useSwapSession} from '../components/BasicSwap/useSwapSession';
 import StartingScreen from '../components/BasicSwap/StartingScreen';
 import BridgeStatus from '../components/BasicSwap/BridgeStatus';
@@ -50,10 +54,12 @@ import SegmentedPills from '../components/ButtonsV2/SegmentedPills';
 import {useScreenHeaderLayout} from '../components/ScreenHeader';
 import {
   useGlassWalletFeed,
+  SwapFormContext,
   useGlassSwapFeedPublisher,
   type GlassSwapFeed,
 } from '../components/glassChromeFeeds';
 import {getTabBarBandHeight} from '../components/glassTabBarLayout';
+import type {SwapFormRow} from '../components/BasicSwap/SwapSkiaRows';
 import {
   SKIN_GRADIENT_COLORS,
   SKIN_GRADIENT_LOCATIONS,
@@ -82,36 +88,22 @@ const TITLES: Record<SwapRouteName, string> = {
   SwapDetail: 'Swap',
   RequestDetail: 'Request',
   PayInDetail: 'Pay-in',
-  AddressList: 'Saved addresses',
-  CoinAddresses: 'Addresses',
-  MbsxSettings: 'Swap settings',
-  ElectrumServers: 'Electrum servers',
-  ElectrumServer: 'Electrum server',
-  CoinRateServices: 'Coin rate services',
-  MbsxTerms: 'Terms and Conditions',
-  MbsxPrivacy: 'Privacy Policy',
-  MbsxDebug: 'Swap diagnostics',
 };
 
 const NexusSwap = ({
   navigation,
   route,
-}: StackScreenProps<MainStackParamList, 'NexusSwap'>) => {
+}: CompositeScreenProps<
+  StackScreenProps<MainStackParamList, 'NexusSwap'>,
+  StackScreenProps<NewWalletStackParamList>
+>) => {
   const {width, height} = useContext(ScreenSizeContext);
   const insets = useSafeAreaInsets();
   const wallet = useGlassWalletFeed();
   const {checkedConsent, retry} = useSwapSession();
-  const running = useAppSelector(state => state.mbsx.running);
   const error = useAppSelector(state => state.mbsx.error);
-  const firstStart = useAppSelector(state => state.mbsx.firstStart);
   const consentDue = useAppSelector(state => state.mbsx.consentDue);
-  const canNavigate =
-    checkedConsent && !consentDue && !firstStart && (running || !!error);
-  // Keep forms and navigation in place while the native engine reconnects.
-  const [contentMounted, setContentMounted] = useState(canNavigate);
-  useEffect(() => {
-    if (canNavigate) setContentMounted(true);
-  }, [canNavigate]);
+  const canNavigate = checkedConsent && !consentDue;
 
   const [screen, setScreen] = useState<SwapRouteName>(
     route.params?.screen ?? 'CreateSwap',
@@ -122,7 +114,16 @@ const NexusSwap = ({
   const {cardHeight} = useScreenHeaderLayout();
   const headerHeight =
     getShopHeaderHeight(width, height, insets.top) - getShopSearchBlock(height);
-  const bottomBandHeight = getTabBarBandHeight(height, insets.bottom);
+  const showForm = screen === 'CreateSwap' && canNavigate && !error;
+  const bottomInset = showForm ? 0 : getTabBarBandHeight(height, insets.bottom);
+  const [rows, setRows] = useState<SwapFormRow[]>([]);
+  const scrollY = useSharedValue(0);
+  const viewportHeight = useSharedValue(0);
+  const contentTop = useSharedValue(0);
+  const form = useMemo(
+    () => ({rows, setRows, scrollY, viewportHeight, contentTop}),
+    [rows, scrollY, viewportHeight, contentTop],
+  );
   const desiredHeight = sectionIndex === -1 ? cardHeight : headerHeight;
   const targetHeight = useSharedValue(desiredHeight);
   const finishClose = useCallback(() => {
@@ -208,6 +209,7 @@ const NexusSwap = ({
       canvasActive,
       transition,
       headerHeight: animatedHeaderHeight,
+      form: showForm ? form : null,
       onSelectSection,
     }),
     [
@@ -216,6 +218,8 @@ const NexusSwap = ({
       canvasActive,
       transition,
       animatedHeaderHeight,
+      form,
+      showForm,
       onSelectSection,
     ],
   );
@@ -236,7 +240,7 @@ const NexusSwap = ({
             [0, 1],
             Extrapolation.CLAMP,
           ),
-      bottom: bottomBandHeight + offset,
+      bottom: bottomInset + offset,
       transform: [{translateY: offset}],
     };
   });
@@ -290,6 +294,7 @@ const NexusSwap = ({
           />
         </Animated.View>
         <Animated.View
+          testID="nexus-swap-content"
           style={[
             styles.content,
             {
@@ -300,20 +305,16 @@ const NexusSwap = ({
             contentStyle,
           ]}
           onTouchMove={wallet?.onContentActivity}>
-          {contentMounted || canNavigate ? (
-            <View
-              style={styles.stack}
-              pointerEvents={canNavigate ? 'auto' : 'none'}
-              accessibilityElementsHidden={!canNavigate}
-              importantForAccessibility={
-                canNavigate ? 'auto' : 'no-hide-descendants'
-              }>
+          {canNavigate ? (
+            <View style={styles.stack}>
               <ScrollView style={styles.notices} alwaysBounceVertical={false}>
                 <BridgeStatus />
                 <AnchorDispute />
-                <ScanBanner />
+                {!showForm ? <ScanBanner /> : null}
               </ScrollView>
-              <BasicSwapStack onScreenChange={onScreenChange} />
+              <SwapFormContext.Provider value={form}>
+                <BasicSwapStack onScreenChange={onScreenChange} />
+              </SwapFormContext.Provider>
             </View>
           ) : null}
           {!checkedConsent ? (
@@ -349,9 +350,7 @@ const NexusSwap = ({
           title={canNavigate ? TITLES[screen] : 'Swaps'}
           onBack={onBack}
           onToggleDrawer={() =>
-            childNavigation.current?.dispatch(
-              CommonActions.navigate('MbsxSettings'),
-            )
+            navigation.navigate('NexusSwapStack', {screen: 'MbsxSettings'})
           }
           actionIcon={require('../assets/icons/settings-cog.png')}
           actionLabel="Swap settings"

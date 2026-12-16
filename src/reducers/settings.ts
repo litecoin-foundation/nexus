@@ -28,6 +28,7 @@ interface ISettings {
   deviceNotificationToken: string;
   notificationsEnabled: boolean;
   manualCoinSelectionEnabled: boolean;
+  swapMarketRate: boolean;
   torEnabled: boolean;
   litecoinBackend: 'neutrino' | 'electrum';
   openedNotification: OpenedNotificationType;
@@ -74,6 +75,7 @@ const initialState = {
   deviceNotificationToken: '',
   notificationsEnabled: false,
   manualCoinSelectionEnabled: false,
+  swapMarketRate: true,
   torEnabled: false,
   litecoinBackend: 'electrum',
   openedNotification: null,
@@ -291,6 +293,9 @@ export const settingsSlice = createSlice({
       ...state,
       manualCoinSelectionEnabled: action.payload,
     }),
+    setSwapMarketRate: (state, action: {payload: boolean}) => {
+      state.swapMarketRate = action.payload;
+    },
     enableTorAction: (state, action) => ({
       ...state,
       torEnabled: action.payload,
@@ -318,6 +323,8 @@ export const settingsSlice = createSlice({
     });
   },
 });
+
+export const {setSwapMarketRate} = settingsSlice.actions;
 
 // selectors
 export const litecoinToSubunitSelector = createSelector(

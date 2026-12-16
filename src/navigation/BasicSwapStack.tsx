@@ -8,14 +8,6 @@ import SwapDetail from '../screens/BasicSwap/SwapDetail';
 import RequestList from '../screens/BasicSwap/RequestList';
 import RequestDetail from '../screens/BasicSwap/RequestDetail';
 import PayInDetail from '../screens/BasicSwap/PayInDetail';
-import AddressList from '../screens/BasicSwap/AddressList';
-import CoinAddresses from '../screens/BasicSwap/CoinAddresses';
-import MbsxSettings from '../screens/BasicSwap/MbsxSettings';
-import ElectrumServers from '../screens/BasicSwap/ElectrumServers';
-import ElectrumServer from '../screens/BasicSwap/ElectrumServer';
-import CoinRateServices from '../screens/BasicSwap/CoinRateServices';
-import MbsxDebug from '../screens/BasicSwap/MbsxDebug';
-import {PrivacyPolicy, TermsOfService} from '../components/BasicSwap/LegalPage';
 import type {BasicSwapStackParamList} from './types';
 
 const Stack = createStackNavigator<BasicSwapStackParamList>();
@@ -69,15 +61,6 @@ const BasicSwapStack = ({onScreenChange}: Props) => {
       <Stack.Screen name="RequestList" component={RequestList} />
       <Stack.Screen name="RequestDetail" component={RequestDetail} />
       <Stack.Screen name="PayInDetail" component={PayInDetail} />
-      <Stack.Screen name="AddressList" component={AddressList} />
-      <Stack.Screen name="CoinAddresses" component={CoinAddresses} />
-      <Stack.Screen name="MbsxSettings" component={MbsxSettings} />
-      <Stack.Screen name="ElectrumServers" component={ElectrumServers} />
-      <Stack.Screen name="ElectrumServer" component={ElectrumServer} />
-      <Stack.Screen name="CoinRateServices" component={CoinRateServices} />
-      <Stack.Screen name="MbsxTerms" component={TermsOfService} />
-      <Stack.Screen name="MbsxPrivacy" component={PrivacyPolicy} />
-      <Stack.Screen name="MbsxDebug" component={MbsxDebug} />
     </Stack.Navigator>
   );
 };

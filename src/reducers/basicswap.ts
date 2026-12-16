@@ -13,8 +13,6 @@ interface IMbsx {
   messages: MbsxMessage[];
   error: string | null;
   startupStep: string | null;
-  // The first start's choice, asked on a datadir new to the seed
-  firstStart: {recovered: boolean} | null;
   consentDue: boolean;
   settingsDraft: MbsxConfig | null;
   settingsSavedJson: string | null;
@@ -30,7 +28,6 @@ const initialState: IMbsx = {
   messages: [],
   error: null,
   startupStep: null,
-  firstStart: null,
   consentDue: false,
   settingsDraft: null,
   settingsSavedJson: null,
@@ -56,12 +53,6 @@ export const mbsxSlice = createSlice({
     },
     setError: (state, action: PayloadAction<string | null>) => {
       state.error = action.payload;
-    },
-    setFirstStart: (
-      state,
-      action: PayloadAction<{recovered: boolean} | null>,
-    ) => {
-      state.firstStart = action.payload;
     },
     setConsentDue: (state, action: PayloadAction<boolean>) => {
       state.consentDue = action.payload;
@@ -127,7 +118,6 @@ export const {
   setConnected,
   setError,
   setStartupStep,
-  setFirstStart,
   setConsentDue,
   draftLoaded,
   draftChanged,

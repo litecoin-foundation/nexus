@@ -5,6 +5,7 @@ import {Provider} from 'react-redux';
 import {configureStore} from '@reduxjs/toolkit';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import settingsReducer from '../../reducers/settings';
 import mbsxReducer from '../../reducers/basicswap';
 import MbsxSettings from './MbsxSettings';
 import {
@@ -22,15 +23,18 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({top: 0, bottom: 0, left: 0, right: 0}),
 }));
 
-const listeners: Record<string, () => void> = {};
+type Removal = {preventDefault: () => void; data: {action: {type: string}}};
+const listeners: Record<string, (event?: Removal) => void> = {};
 const mockNavigate = jest.fn();
+const mockDispatch = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({
-    addListener: (event: string, listener: () => void) => {
+    addListener: (event: string, listener: (event?: Removal) => void) => {
       listeners[event] = listener;
       return () => {};
     },
     navigate: mockNavigate,
+    dispatch: mockDispatch,
   }),
 }));
 
@@ -42,7 +46,6 @@ jest.mock('../../services/basicswap/network', () => ({getNetwork: () => 'regtest
 jest.mock('react-native-nitro-bsx', () => ({readLog: jest.fn()}));
 
 jest.mock('../../services/basicswap', () => ({
-  PAY_IN_COINS: [],
   isCompiled: () => true,
   addCaCert: jest.fn(),
   applyConfig: jest.fn(config => Promise.resolve(config)),
@@ -58,7 +61,6 @@ jest.mock('../../services/basicswap', () => ({
   readConfig: jest.fn(),
   removeCaCert: jest.fn(),
   rescanDeposits: jest.fn(),
-  clearFailedBlocks: jest.fn(),
   requestSwapRecovery: jest.fn(),
   restoreBirthday: jest.fn(() => Promise.resolve('2026-11-18')),
   writeConfig: jest.fn(),
@@ -77,7 +79,7 @@ const makeStore = () =>
   configureStore({
     reducer: {
       mbsx: mbsxReducer,
-      settings: (state = {torEnabled: false}) => state,
+      settings: settingsReducer,
     },
   });
 
@@ -96,7 +98,7 @@ const stored = (electrumx: object[]) => ({
   debug: false,
   bridge_host: 'wss://glue:1',
   bridge_pubkey: `02${'ab'.repeat(32)}`,
-  coins: {part: {enabled: true, electrumx}},
+  coins: {btc: {enabled: true, electrumx}},
 });
 
 describe('MbsxSettings servers', () => {
@@ -107,10 +109,26 @@ describe('MbsxSettings servers', () => {
     );
   });
 
+  it('keeps market pricing in Advanced and remembers the selection', async () => {
+    const store = makeStore();
+    const view = renderSettings(store);
+    const advanced = await view.findByText('Advanced');
+    expect(view.queryByTestId('mbsx-fix-rate')).toBeNull();
+    fireEvent.press(advanced);
+    expect(view.getByText('Max slippage')).toBeTruthy();
+    fireEvent(view.getByTestId('mbsx-fix-rate'), 'valueChange', false);
+    expect(store.getState().settings.swapMarketRate).toBe(false);
+    view.unmount();
+    const reopened = renderSettings(store);
+    fireEvent.press(await reopened.findByText('Advanced'));
+    expect(reopened.getByTestId('mbsx-fix-rate').props.value).toBe(false);
+    expect(reopened.queryByText('Max slippage')).toBeNull();
+  });
+
   it('sums up the servers of each coin and opens its list', async () => {
     (getInfo as jest.Mock).mockReturnValue({
       coins: {
-        PART: {
+        BTC: {
           electrum_servers: [
             {url: 'tcp://a:1', state: 'active', live: true, error: ''},
             {url: 'tcp://b:2', state: 'cooldown', live: false, error: ''},
@@ -139,7 +157,7 @@ describe('MbsxSettings servers', () => {
     });
     const {getByTestId, getAllByText, queryByText} = renderSettings();
     await waitFor(() =>
-      expect(getByTestId('mbsx-servers-summary-part')).toHaveTextContent(
+      expect(getByTestId('mbsx-servers-summary-btc')).toHaveTextContent(
         '1 connected · 2 enabled · keeps 1',
       ),
     );
@@ -147,9 +165,9 @@ describe('MbsxSettings servers', () => {
     expect(getByTestId('mbsx-servers-ltc')).toBeTruthy();
     expect(queryByText('Always on')).toBeNull();
     expect(queryByText('Tor')).toBeNull();
-    fireEvent.press(getByTestId('mbsx-servers-part'));
+    fireEvent.press(getByTestId('mbsx-servers-btc'));
     expect(mockNavigate).toHaveBeenCalledWith('ElectrumServers', {
-      coin: 'part',
+      coin: 'btc',
     });
     (getInfo as jest.Mock).mockReturnValue(null);
   });
@@ -193,7 +211,7 @@ describe('MbsxSettings servers', () => {
     const alert = jest.spyOn(Alert, 'alert');
     const {getByTestId, getByText} = renderSettings();
     await waitFor(() =>
-      expect(getByTestId('mbsx-servers-summary-part')).toHaveTextContent(
+      expect(getByTestId('mbsx-servers-summary-btc')).toHaveTextContent(
         '0 connected · 1 enabled',
       ),
     );
@@ -203,7 +221,7 @@ describe('MbsxSettings servers', () => {
 
     await act(async () => listeners.focus());
     await waitFor(() =>
-      expect(getByTestId('mbsx-servers-summary-part')).toHaveTextContent(
+      expect(getByTestId('mbsx-servers-summary-btc')).toHaveTextContent(
         '0 connected · 0 enabled · no enabled server',
       ),
     );
@@ -236,6 +254,40 @@ describe('MbsxSettings servers', () => {
     expect(pinNow()).toBeUndefined();
     fireEvent.changeText(getByTestId('mbsx-bridge-host'), 'wss://glue:2');
     expect(pinNow()).toBe(pin);
+  });
+
+  it('keeps the full settings page open until unsaved edits are explicitly discarded', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const store = makeStore();
+    try {
+      const screen = renderSettings(store);
+      fireEvent.press(await waitFor(() => screen.getByText('Advanced')));
+      fireEvent.changeText(
+        screen.getByTestId('mbsx-max-electrum-servers'),
+        '3',
+      );
+      const event = {
+        preventDefault: jest.fn(),
+        data: {action: {type: 'GO_BACK'}},
+      };
+      act(() => listeners.beforeRemove(event));
+      expect(event.preventDefault).toHaveBeenCalled();
+      const choices = alert.mock.lastCall![2]!;
+      expect(
+        choices.find(choice => choice.text === 'Keep Editing')?.style,
+      ).toBe('cancel');
+      expect(mockDispatch).not.toHaveBeenCalled();
+      expect(store.getState().mbsx.settingsDraft?.max_electrum_servers).toBe(3);
+      await act(async () =>
+        choices.find(choice => choice.text === 'Discard')!.onPress!(),
+      );
+      expect(mockDispatch).toHaveBeenCalledWith(event.data.action);
+      expect(
+        store.getState().mbsx.settingsDraft?.max_electrum_servers,
+      ).toBeUndefined();
+    } finally {
+      alert.mockRestore();
+    }
   });
 
   it('keeps unsaved edits when the section is opened again', async () => {
@@ -291,21 +343,16 @@ describe('MbsxSettings servers', () => {
 describe('MbsxSettings pay-in rescans', () => {
   it("rescans Monero pay-ins from the seed's birthday", async () => {
     const adapter = jest.requireMock('../../services/basicswap');
-    adapter.PAY_IN_COINS.push('XMR');
     (readConfig as jest.Mock).mockImplementation(() =>
       Promise.resolve({
         ...stored([]),
         coins: {xmr: {enabled: true, monerod: [{url: 'http://m:1'}]}},
       }),
     );
-    try {
-      const {findByTestId} = renderSettings();
-      fireEvent.press(await findByTestId('mbsx-rescan-deposits-xmr'));
-      await findByTestId('mbsx-rescan-started-xmr');
-      expect(adapter.rescanDeposits).toHaveBeenCalledWith('XMR', '2026-11-18');
-    } finally {
-      adapter.PAY_IN_COINS.length = 0;
-    }
+    const {findByTestId} = renderSettings();
+    fireEvent.press(await findByTestId('mbsx-rescan-deposits-xmr'));
+    await findByTestId('mbsx-rescan-started-xmr');
+    expect(adapter.rescanDeposits).toHaveBeenCalledWith('XMR', '2026-11-18');
   });
 });
 
@@ -323,42 +370,6 @@ describe('MbsxSettings legal pages', () => {
     expect(mockNavigate).toHaveBeenCalledWith('MbsxTerms');
     fireEvent.press(await findByTestId('mbsx-settings-privacy'));
     expect(mockNavigate).toHaveBeenCalledWith('MbsxPrivacy');
-  });
-});
-
-describe('MbsxSettings refused blocks', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    (readConfig as jest.Mock).mockImplementation(() =>
-      Promise.resolve({
-        ...stored([]),
-        coins: {part: {enabled: true, electrumx: [{url: 'tcp://a:1'}]}},
-      }),
-    );
-  });
-
-  it('shows the refused count and clears it', async () => {
-    const adapter = jest.requireMock('../../services/basicswap');
-    (adapter.getInfo as jest.Mock).mockReturnValue({
-      connected: true,
-      coins: {
-        PART: {chain_height: 10, bridge_supported: true, failed_blocks: 2},
-      },
-    });
-    const {findByTestId, queryByTestId} = renderSettings();
-    expect((await findByTestId('mbsx-failed-blocks-part')).props.children).toBe(
-      '2 blocks refused',
-    );
-    (adapter.getInfo as jest.Mock).mockReturnValue({
-      connected: true,
-      coins: {PART: {chain_height: 10, bridge_supported: true}},
-    });
-    fireEvent.press(await findByTestId('mbsx-clear-failed-blocks-part'));
-    expect(adapter.clearFailedBlocks).toHaveBeenCalledWith('PART');
-    await waitFor(() =>
-      expect(queryByTestId('mbsx-failed-blocks-part')).toBeNull(),
-    );
-    (adapter.getInfo as jest.Mock).mockReturnValue(null);
   });
 });
 
@@ -402,45 +413,57 @@ describe('MbsxSettings coins in use', () => {
     );
   });
 
+  it('allows disabling a free coin once startup finishes with settings open', async () => {
+    (coinsInUse as jest.Mock).mockReturnValue(null);
+    const {findByTestId, getByTestId, queryByTestId} = renderSettings();
+    const toggle = await findByTestId('mbsx-coin-enabled-btc');
+    fireEvent(toggle, 'valueChange', false);
+    expect(getByTestId('mbsx-coin-error-btc')).toHaveTextContent(
+      'Cannot check for swaps and pay-ins in progress',
+    );
+    expect(toggle).toHaveProp('value', true);
+
+    (coinsInUse as jest.Mock).mockReturnValue(new Map());
+    fireEvent(getByTestId('mbsx-coin-enabled-btc'), 'valueChange', false);
+    expect(getByTestId('mbsx-coin-enabled-btc')).toHaveProp('value', false);
+    expect(queryByTestId('mbsx-coin-error-btc')).toBeNull();
+  });
+
   it('keeps a coin with a pay-in on through Restore Defaults', async () => {
-    (coinsInUse as jest.Mock).mockReturnValue(new Map([['PART', 'pay-in']]));
+    (coinsInUse as jest.Mock).mockReturnValue(new Map([['BTC', 'pay-in']]));
     (defaultConfig as jest.Mock).mockReturnValue({
       ...stored([{url: 'tcp://d:4'}]),
-      coins: {part: {enabled: false, electrumx: [{url: 'tcp://d:4'}]}},
+      coins: {btc: {enabled: false, electrumx: [{url: 'tcp://d:4'}]}},
     });
     const {getByTestId, getByText} = renderSettings();
     fireEvent.press(await waitFor(() => getByText('Restore Defaults')));
-    expect(getByTestId('mbsx-coin-enabled-part')).toHaveProp('value', true);
+    expect(getByTestId('mbsx-coin-enabled-btc')).toHaveProp('value', true);
 
     (coinsInUse as jest.Mock).mockReturnValue(new Map());
-    const free = renderSettings();
-    fireEvent.press(await waitFor(() => free.getByText('Restore Defaults')));
-    expect(free.getByTestId('mbsx-coin-enabled-part')).toHaveProp(
-      'value',
-      false,
-    );
+    fireEvent.press(getByText('Restore Defaults'));
+    expect(getByTestId('mbsx-coin-enabled-btc')).toHaveProp('value', false);
   });
 
   const refusedSave = async (inUseAtSave: Map<string, string> | null) => {
     (coinsInUse as jest.Mock).mockReturnValue(new Map());
     const view = renderSettings();
     fireEvent(
-      await waitFor(() => view.getByTestId('mbsx-coin-enabled-part')),
+      await waitFor(() => view.getByTestId('mbsx-coin-enabled-btc')),
       'valueChange',
       false,
     );
     (coinsInUse as jest.Mock).mockReturnValue(inUseAtSave);
     fireEvent.press(view.getByTestId('mbsx-settings-save'));
-    await waitFor(() => view.getByTestId('mbsx-coin-error-part'));
+    await waitFor(() => view.getByTestId('mbsx-coin-error-btc'));
     expect(applyConfig).not.toHaveBeenCalled();
-    const text = view.getByTestId('mbsx-coin-error-part').props.children;
+    const text = view.getByTestId('mbsx-coin-error-btc').props.children;
     view.unmount();
     return text;
   };
 
   it('refuses to save a coin turned off once a swap needs it', async () => {
-    expect(await refusedSave(new Map([['PART', 'swap']]))).toBe(
-      'PART has a swap in progress',
+    expect(await refusedSave(new Map([['BTC', 'swap']]))).toBe(
+      'BTC has a swap in progress',
     );
     expect(await refusedSave(null)).toBe(
       'Cannot check for swaps and pay-ins in progress',

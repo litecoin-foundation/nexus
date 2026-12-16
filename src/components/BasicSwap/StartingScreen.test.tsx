@@ -50,21 +50,6 @@ describe('StartingScreen', () => {
     expect(view.queryByTestId('mbsx-consent')).toBeNull();
   });
 
-  it('names the step the module is on', () => {
-    const {store, view} = renderScreen();
-    expect(view.getByText('Starting BasicSwap')).toBeTruthy();
-    expect(view.queryByTestId('mbsx-starting-step')).toBeNull();
-
-    act(() => {
-      store.dispatch(setStartupStep('key'));
-    });
-    expect(view.getByText('Deriving the swap key')).toBeTruthy();
-    act(() => {
-      store.dispatch(setStartupStep('servers'));
-    });
-    expect(view.getByText('Connecting to relay')).toBeTruthy();
-  });
-
   it('shows a failed start with a retry', () => {
     const {store, view, onRetry} = renderScreen();
     act(() => {
@@ -130,15 +115,12 @@ describe('StartingScreen', () => {
     alert.mockRestore();
   });
 
-  it('stays up while the swap server connects', () => {
+  it('leaves the form visible during initialisation and connection', () => {
     const {store, view} = renderScreen();
+    expect(view.queryByTestId('mbsx-starting')).toBeNull();
     act(() => {
       store.dispatch(setStartupStep('bridge'));
       store.dispatch(setRunning(true));
-    });
-    expect(view.getByText('Connecting to relay')).toBeTruthy();
-    act(() => {
-      store.dispatch(setStartupStep('ready'));
     });
     expect(view.queryByTestId('mbsx-starting')).toBeNull();
   });

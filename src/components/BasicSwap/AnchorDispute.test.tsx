@@ -32,23 +32,23 @@ const config = {
   debug: false,
   bridge_host: '',
   coins: {
-    part: {
+    btc: {
       enabled: true,
       electrumx: [{url: 'tcp://a:1'}, {url: 'tcp://b:2', haveverbosetx: false}],
     },
-    btc: {enabled: true, electrumx: [{url: 'tcp://b:2'}]},
+    ltc: {enabled: true, electrumx: [{url: 'tcp://b:2'}]},
   },
 };
 
 const disputed = {
   connected: true,
   coins: {
-    PART: {
+    BTC: {
       chain_height: 10,
       bridge_supported: true,
       anchor_dispute: {url: 'tcp://b:2', height: 5, source: 'glue'},
     },
-    BTC: {chain_height: 10, bridge_supported: true},
+    LTC: {chain_height: 10, bridge_supported: true},
   },
 };
 
@@ -73,25 +73,25 @@ describe('AnchorDispute', () => {
   it('shows a dispute once a message reports one', async () => {
     (getInfo as jest.Mock).mockReturnValue({
       connected: true,
-      coins: {PART: {chain_height: 10, bridge_supported: true}},
+      coins: {BTC: {chain_height: 10, bridge_supported: true}},
     });
     const {getByText, queryByTestId} = await renderBanner();
-    expect(queryByTestId('mbsx-anchor-dispute-disable-PART')).toBeNull();
+    expect(queryByTestId('mbsx-anchor-dispute-disable-BTC')).toBeNull();
 
     (getInfo as jest.Mock).mockReturnValue(disputed);
     const load = (onMessage as jest.Mock).mock.calls[0][0];
     act(() => load({type: 'error', data: ''}));
-    getByText('PART server tcp://b:2 disagrees with the swap server');
-    expect(queryByTestId('mbsx-anchor-dispute-disable-BTC')).toBeNull();
+    getByText('BTC server tcp://b:2 disagrees with the swap server');
+    expect(queryByTestId('mbsx-anchor-dispute-disable-LTC')).toBeNull();
   });
 
   it('disables only the disagreeing server of that coin', async () => {
     (getInfo as jest.Mock).mockReturnValue(disputed);
     const alert = jest.spyOn(Alert, 'alert');
     const {getByTestId, getByText, queryByTestId} = await renderBanner();
-    getByText('PART server tcp://b:2 disagrees with the swap server');
+    getByText('BTC server tcp://b:2 disagrees with the swap server');
 
-    fireEvent.press(getByTestId('mbsx-anchor-dispute-disable-PART'));
+    fireEvent.press(getByTestId('mbsx-anchor-dispute-disable-BTC'));
     await waitFor(() => expect(alert).toHaveBeenCalled());
     expect(applyConfig).not.toHaveBeenCalled();
     expect(alert.mock.calls[0][1]).toContain('Either may be wrong');
@@ -100,7 +100,7 @@ describe('AnchorDispute', () => {
       ...disputed,
       coins: {
         ...disputed.coins,
-        PART: {chain_height: 10, bridge_supported: true},
+        BTC: {chain_height: 10, bridge_supported: true},
       },
     });
     await act(async () => {
@@ -108,15 +108,15 @@ describe('AnchorDispute', () => {
     });
 
     await waitFor(() =>
-      expect(queryByTestId('mbsx-anchor-dispute-disable-PART')).toBeNull(),
+      expect(queryByTestId('mbsx-anchor-dispute-disable-BTC')).toBeNull(),
     );
     expect(applyConfig).toHaveBeenCalledTimes(1);
     const applied = (applyConfig as jest.Mock).mock.calls[0][0];
-    expect(applied.coins.part.electrumx).toEqual([
+    expect(applied.coins.btc.electrumx).toEqual([
       {url: 'tcp://a:1'},
       {url: 'tcp://b:2', haveverbosetx: false, disabled: true},
     ]);
-    expect(applied.coins.btc.electrumx).toEqual([{url: 'tcp://b:2'}]);
+    expect(applied.coins.ltc.electrumx).toEqual([{url: 'tcp://b:2'}]);
   });
 
   it('names the stored chain when that is what disagrees', async () => {
@@ -124,71 +124,71 @@ describe('AnchorDispute', () => {
       ...disputed,
       coins: {
         ...disputed.coins,
-        PART: {
-          ...disputed.coins.PART,
+        BTC: {
+          ...disputed.coins.BTC,
           anchor_dispute: {url: 'tcp://b:2', height: 5, source: 'database'},
         },
       },
     });
     const {getByText} = await renderBanner();
     getByText(
-      'PART server tcp://b:2 disagrees with the chain stored on this device',
+      'BTC server tcp://b:2 disagrees with the chain stored on this device',
     );
   });
 
   it('dismisses a dispute until another comes up', async () => {
     (getInfo as jest.Mock).mockReturnValue(disputed);
     const {getByTestId, queryByTestId} = await renderBanner();
-    fireEvent.press(getByTestId('mbsx-anchor-dispute-dismiss-PART'));
-    expect(queryByTestId('mbsx-anchor-dispute-disable-PART')).toBeNull();
-    expect(dismissDispute).toHaveBeenCalledWith('PART tcp://b:2 5 glue');
+    fireEvent.press(getByTestId('mbsx-anchor-dispute-dismiss-BTC'));
+    expect(queryByTestId('mbsx-anchor-dispute-disable-BTC')).toBeNull();
+    expect(dismissDispute).toHaveBeenCalledWith('BTC tcp://b:2 5 glue');
 
     (getInfo as jest.Mock).mockReturnValue({
       ...disputed,
       coins: {
         ...disputed.coins,
-        PART: {
-          ...disputed.coins.PART,
+        BTC: {
+          ...disputed.coins.BTC,
           anchor_dispute: {url: 'tcp://b:2', height: 6, source: 'glue'},
         },
       },
     });
     const load = (onMessage as jest.Mock).mock.calls[0][0];
     act(() => load({type: 'error', data: ''}));
-    getByTestId('mbsx-anchor-dispute-disable-PART');
+    getByTestId('mbsx-anchor-dispute-disable-BTC');
   });
 
   it('stays dismissed when the banner comes back', async () => {
     (getInfo as jest.Mock).mockReturnValue(disputed);
     (readDismissedDisputes as jest.Mock).mockResolvedValueOnce([
-      'PART tcp://b:2 5 glue',
+      'BTC tcp://b:2 5 glue',
     ]);
     const first = await renderBanner();
-    expect(first.queryByTestId('mbsx-anchor-dispute-disable-PART')).toBeNull();
+    expect(first.queryByTestId('mbsx-anchor-dispute-disable-BTC')).toBeNull();
     first.unmount();
 
     (getInfo as jest.Mock).mockReturnValue({
       ...disputed,
       coins: {
         ...disputed.coins,
-        PART: {
-          ...disputed.coins.PART,
+        BTC: {
+          ...disputed.coins.BTC,
           anchor_dispute: {url: 'tcp://b:2', height: 5, source: 'database'},
         },
       },
     });
     (readDismissedDisputes as jest.Mock).mockResolvedValueOnce([
-      'PART tcp://b:2 5 glue',
+      'BTC tcp://b:2 5 glue',
     ]);
     const second = await renderBanner();
-    second.getByTestId('mbsx-anchor-dispute-disable-PART');
+    second.getByTestId('mbsx-anchor-dispute-disable-BTC');
   });
 
   it('refuses to disable the only enabled server', async () => {
     (getInfo as jest.Mock).mockReturnValue({
       connected: true,
       coins: {
-        BTC: {
+        LTC: {
           chain_height: 10,
           bridge_supported: true,
           anchor_dispute: {url: 'tcp://b:2', height: 5, source: 'glue'},
@@ -197,21 +197,21 @@ describe('AnchorDispute', () => {
     });
     const alert = jest.spyOn(Alert, 'alert');
     const {getByTestId} = await renderBanner();
-    fireEvent.press(getByTestId('mbsx-anchor-dispute-disable-BTC'));
+    fireEvent.press(getByTestId('mbsx-anchor-dispute-disable-LTC'));
     await waitFor(() => expect(alert).toHaveBeenCalled());
-    expect(alert.mock.calls[0][1]).toContain('the only BTC server enabled');
+    expect(alert.mock.calls[0][1]).toContain('the only LTC server enabled');
     expect(alert.mock.calls[0][2]).toBeUndefined();
     expect(applyConfig).not.toHaveBeenCalled();
   });
 
   it('warns before changing servers during a swap', async () => {
     (getInfo as jest.Mock).mockReturnValue(disputed);
-    (coinsWithActiveSwaps as jest.Mock).mockReturnValueOnce(new Set(['PART']));
+    (coinsWithActiveSwaps as jest.Mock).mockReturnValueOnce(new Set(['BTC']));
     const alert = jest.spyOn(Alert, 'alert');
     const {getByTestId} = await renderBanner();
-    fireEvent.press(getByTestId('mbsx-anchor-dispute-disable-PART'));
+    fireEvent.press(getByTestId('mbsx-anchor-dispute-disable-BTC'));
     await waitFor(() => expect(alert).toHaveBeenCalled());
-    expect(alert.mock.calls[0][1]).toContain('A PART swap is in progress');
+    expect(alert.mock.calls[0][1]).toContain('A BTC swap is in progress');
   });
 
   it('drops a dispute whose server is no longer enabled', async () => {
@@ -220,7 +220,7 @@ describe('AnchorDispute', () => {
       ...config,
       coins: {
         ...config.coins,
-        part: {
+        btc: {
           enabled: true,
           electrumx: [{url: 'tcp://a:1'}, {url: 'tcp://b:2', disabled: true}],
         },
@@ -228,13 +228,11 @@ describe('AnchorDispute', () => {
     });
     const alert = jest.spyOn(Alert, 'alert');
     const {getByTestId, queryByTestId} = await renderBanner();
-    fireEvent.press(getByTestId('mbsx-anchor-dispute-disable-PART'));
+    fireEvent.press(getByTestId('mbsx-anchor-dispute-disable-BTC'));
     await waitFor(() => expect(alert).toHaveBeenCalled());
-    expect(alert.mock.calls[0][1]).toContain(
-      'no longer an enabled PART server',
-    );
-    expect(queryByTestId('mbsx-anchor-dispute-disable-PART')).toBeNull();
-    expect(dismissDispute).toHaveBeenCalledWith('PART tcp://b:2 5 glue');
+    expect(alert.mock.calls[0][1]).toContain('no longer an enabled BTC server');
+    expect(queryByTestId('mbsx-anchor-dispute-disable-BTC')).toBeNull();
+    expect(dismissDispute).toHaveBeenCalledWith('BTC tcp://b:2 5 glue');
     expect(applyConfig).not.toHaveBeenCalled();
   });
 });

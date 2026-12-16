@@ -60,7 +60,7 @@ const draft = (electrumx: object[]) => ({
   debug: false,
   bridge_host: 'wss://glue:1',
   bridge_pubkey: `02${'ab'.repeat(32)}`,
-  coins: {part: {enabled: true, electrumx}},
+  coins: {btc: {enabled: true, electrumx}},
 });
 
 const popTo = jest.fn();
@@ -77,7 +77,7 @@ const renderServer = (config: ReturnType<typeof draft>, index = 0) => {
       <ScreenSizeContext.Provider value={screenSize}>
         <ElectrumServer
           navigation={{popTo} as any}
-          route={{params: {coin: 'part', index}} as any}
+          route={{params: {coin: 'btc', index}} as any}
         />
       </ScreenSizeContext.Provider>
     </Provider>,
@@ -93,7 +93,7 @@ describe('ElectrumServer', () => {
   it('shows the status, version and last error', () => {
     (getInfo as jest.Mock).mockReturnValue({
       coins: {
-        PART: {
+        BTC: {
           electrum_servers: [
             {
               url: 'ssl://a:1',
@@ -131,7 +131,7 @@ describe('ElectrumServer', () => {
     fireEvent.press(view.getByTestId('mbsx-server-save'));
     await waitFor(() => expect(applyConfig).toHaveBeenCalledTimes(1));
     expect(
-      (applyConfig as jest.Mock).mock.calls[0][0].coins.part.electrumx,
+      (applyConfig as jest.Mock).mock.calls[0][0].coins.btc.electrumx,
     ).toEqual([
       {
         url: 'ssl://a:1',
@@ -151,7 +151,7 @@ describe('ElectrumServer', () => {
     fireEvent.press(view.getByTestId('mbsx-server-save'));
     await waitFor(() =>
       expect(view.getByTestId('mbsx-server-error')).toHaveTextContent(
-        'Server url tcp://b for part must be tcp://host:port or ssl://host:port',
+        'Server url tcp://b for btc must be tcp://host:port or ssl://host:port',
       ),
     );
     expect(applyConfig).not.toHaveBeenCalled();
@@ -226,7 +226,7 @@ describe('ElectrumServer', () => {
       draft([{url: 'ssl://a:1', cert_sha256: pin}]),
     );
     const pinNow = () =>
-      store.getState().mbsx.settingsDraft?.coins.part.electrumx[0].cert_sha256;
+      store.getState().mbsx.settingsDraft?.coins.btc.electrumx[0].cert_sha256;
     fireEvent.changeText(view.getByTestId('mbsx-server-url'), 'ssl://b:1');
     expect(pinNow()).toBeUndefined();
     fireEvent.changeText(view.getByTestId('mbsx-server-url'), 'ssl://a:1');
@@ -245,9 +245,9 @@ describe('ElectrumServer', () => {
       alert.mock.calls[0][2]!.find(button => button.text === 'Remove')!
         .onPress!();
     });
-    expect(store.getState().mbsx.settingsDraft?.coins.part.electrumx).toEqual([
+    expect(store.getState().mbsx.settingsDraft?.coins.btc.electrumx).toEqual([
       {url: 'tcp://a:1'},
     ]);
-    expect(popTo).toHaveBeenCalledWith('ElectrumServers', {coin: 'part'});
+    expect(popTo).toHaveBeenCalledWith('ElectrumServers', {coin: 'btc'});
   });
 });

@@ -5,7 +5,6 @@ export const colors = {
   success: '#20BB74',
   danger: '#ef3329',
   warning: '#FF9500',
-  grayLight: '#F2F8FD',
   grayMedium: '#979797',
   white: '#FFFFFF',
   text: '#2E2E2E',
@@ -94,10 +93,6 @@ export const getMbsxStyles = (screenHeight: number) => {
       paddingVertical: 10,
       paddingHorizontal: 14,
       marginBottom: spacing.md,
-    },
-    inputDisabled: {
-      color: colors.grayMedium,
-      borderColor: colors.grayLight,
     },
     inputLabel: {
       fontFamily,
@@ -197,33 +192,6 @@ export const getMbsxStyles = (screenHeight: number) => {
       textAlign: 'center',
       paddingVertical: spacing.sm,
       textDecorationLine: 'underline',
-    },
-    chipRow: {
-      flexDirection: 'row',
-      marginBottom: spacing.md,
-    },
-    chip: {
-      paddingVertical: spacing.sm,
-      paddingHorizontal: spacing.lg,
-      borderRadius: screenHeight * 0.012,
-      borderWidth: 1,
-      borderColor: 'rgba(216,210,210,0.75)',
-      backgroundColor: '#FEFEFE',
-      marginRight: spacing.sm,
-    },
-    chipSelected: {
-      backgroundColor: '#2C72FF',
-      borderWidth: 0,
-    },
-    chipText: {
-      fontFamily,
-      fontSize: font.md,
-      fontWeight: '700',
-      color: '#2E2E2E',
-    },
-    chipTextSelected: {
-      color: colors.white,
-      fontWeight: '700',
     },
   });
 };

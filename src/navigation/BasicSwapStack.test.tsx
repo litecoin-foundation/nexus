@@ -22,20 +22,6 @@ jest.mock('../screens/BasicSwap/RequestDetail', () =>
 jest.mock('../screens/BasicSwap/PayInDetail', () =>
   mockScreen('Pay-in details'),
 );
-jest.mock('../screens/BasicSwap/AddressList', () => mockScreen('Addresses'));
-jest.mock('../screens/BasicSwap/CoinAddresses', () =>
-  mockScreen('Coin addresses'),
-);
-jest.mock('../screens/BasicSwap/MbsxSettings', () => mockScreen('Settings'));
-jest.mock('../screens/BasicSwap/ElectrumServers', () => mockScreen('Servers'));
-jest.mock('../screens/BasicSwap/ElectrumServer', () => mockScreen('Server'));
-jest.mock('../screens/BasicSwap/CoinRateServices', () => mockScreen('Rates'));
-jest.mock('../screens/BasicSwap/MbsxDebug', () => mockScreen('Debug'));
-jest.mock('../components/BasicSwap/LegalPage', () => ({
-  TermsOfService: mockScreen('Terms'),
-  PrivacyPolicy: mockScreen('Privacy'),
-}));
-
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,

@@ -6,6 +6,7 @@ import MainStack from './MainStack';
 import Scan, {ScanNavigationOptions} from '../screens/Scan';
 import SettingsStack from './SettingsStack';
 import NexusShopStack from './NexusShopStack';
+import NexusSwapStack from './NexusSwapStack';
 import WebPage, {WebPageNavigationOptions} from '../screens/WebPage';
 import ConfirmSend from '../screens/Wallet/ConfirmSend';
 import SuccessSend, {
@@ -41,6 +42,11 @@ function NewWalletStack(): React.JSX.Element {
       <Stack.Screen
         name="NexusShopStack"
         component={NexusShopStack}
+        options={{headerShown: false}}
+      />
+      <Stack.Screen
+        name="NexusSwapStack"
+        component={NexusSwapStack}
         options={{headerShown: false}}
       />
       <Stack.Screen

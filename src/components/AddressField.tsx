@@ -9,7 +9,6 @@ import {
   LayoutChangeEvent,
 } from 'react-native';
 import Animated, {
-  interpolateColor,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
@@ -18,6 +17,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import {useTranslation} from 'react-i18next';
 
+import AddressActions from './AddressActions';
 import {ScreenSizeContext} from '../context/screenSize';
 
 interface Props {
@@ -77,12 +77,6 @@ const AddressField: React.FC<Props> = props => {
   };
 
   // animation
-  const pasteScaler = useSharedValue(1);
-  const scanScaler = useSharedValue(1);
-  const pasteBg = useSharedValue(1);
-  const scanBg = useSharedValue(1);
-  const pasteX = useSharedValue(0);
-  const scanX = useSharedValue(0);
   const closeX = useSharedValue(70);
   const activeOpacity = useSharedValue(1);
   const animatedHeight = useSharedValue(MULTILINE_HEIGHT);
@@ -93,67 +87,14 @@ const AddressField: React.FC<Props> = props => {
     };
   });
 
-  const pasteContainerMotionStyle = useAnimatedStyle(() => {
-    return {
-      transform: [
-        {scale: pasteScaler.value},
-        {translateX: withSpring(pasteX.value, {stiffness: 200})},
-      ],
-      backgroundColor: interpolateColor(
-        pasteBg.value,
-        [0, 1],
-        ['#C5C5C5', '#f7f7f7'],
-      ),
-      opacity: activeOpacity.value,
-    };
-  });
-
-  const scanContainerMotionStyle = useAnimatedStyle(() => {
-    return {
-      transform: [
-        {scale: scanScaler.value},
-        {translateX: withSpring(scanX.value, {stiffness: 200})},
-      ],
-      backgroundColor: interpolateColor(
-        scanBg.value,
-        [0, 1],
-        ['#C5C5C5', '#f7f7f7'],
-      ),
-      opacity: activeOpacity.value,
-    };
-  });
-
+  const actionsMotion = useAnimatedStyle(() => ({
+    opacity: activeOpacity.value,
+  }));
   const closeContainerMotionStyle = useAnimatedStyle(() => {
     return {
       transform: [{translateX: withSpring(closeX.value, {stiffness: 200})}],
     };
   });
-
-  const onPressIn = (button: string) => {
-    switch (button) {
-      case 'paste':
-        pasteScaler.value = withSpring(0.9, {mass: 1});
-        pasteBg.value = withTiming(0);
-        break;
-      case 'scan':
-        scanScaler.value = withSpring(0.9, {mass: 1});
-        scanBg.value = withTiming(0);
-        break;
-    }
-  };
-
-  const onPressOut = (button: string) => {
-    switch (button) {
-      case 'paste':
-        pasteScaler.value = withSpring(1, {mass: 0.7});
-        pasteBg.value = withTiming(1);
-        break;
-      case 'scan':
-        scanScaler.value = withSpring(1, {mass: 0.7});
-        scanBg.value = withTiming(1);
-        break;
-    }
-  };
 
   const updateHeightFromMeasurement = useCallback(
     (measuredHeight: number) => {
@@ -187,16 +128,12 @@ const AddressField: React.FC<Props> = props => {
   useEffect(() => {
     if (address !== '') {
       // AddressField is active
-      pasteX.value = 92;
-      scanX.value = 50;
       closeX.value = 0;
-      activeOpacity.value = withTiming(0, {duration: 230}, () => {
-        runOnJS(setActive)(true);
+      activeOpacity.value = withTiming(0, {duration: 230}, finished => {
+        if (finished) runOnJS(setActive)(true);
       });
     } else {
       // AddressField is inactive (empty)
-      pasteX.value = 0;
-      scanX.value = 0;
       closeX.value = 80;
       activeOpacity.value = withTiming(1, {duration: 500});
       runOnJS(setActive)(false);
@@ -206,7 +143,7 @@ const AddressField: React.FC<Props> = props => {
         duration: 200,
       });
     }
-  }, [address]);
+  }, [address, MULTILINE_HEIGHT, activeOpacity, animatedHeight, closeX]);
 
   return (
     <Animated.View style={[styles.container, animatedContainerStyle]}>
@@ -243,36 +180,13 @@ const AddressField: React.FC<Props> = props => {
       />
 
       {isActive ? null : (
-        <>
-          <Pressable
-            style={[styles.pasteContainer]}
-            onPressIn={() => onPressIn('paste')}
-            onPressOut={() => onPressOut('paste')}
-            onPress={onPastePress}
-            disabled={isActive}>
-            <Animated.View
-              style={[styles.pasteSubContainer, pasteContainerMotionStyle]}>
-              <Animated.Image
-                style={styles.icon}
-                source={require('../assets/images/paste.png')}
-              />
-            </Animated.View>
-          </Pressable>
-
-          <Pressable
-            style={[styles.closeContainer]}
-            onPressIn={() => onPressIn('scan')}
-            onPressOut={() => onPressOut('scan')}
-            onPress={onScanPress}
-            disabled={isActive}>
-            <Animated.View
-              style={[styles.scanSubContainer, scanContainerMotionStyle]}>
-              <Animated.Image
-                source={require('../assets/images/qrcode-btn.png')}
-              />
-            </Animated.View>
-          </Pressable>
-        </>
+        <Animated.View style={[styles.actions, actionsMotion]}>
+          <AddressActions
+            hidden={!!address}
+            onPastePress={onPastePress}
+            onScanPress={onScanPress}
+          />
+        </Animated.View>
       )}
 
       {!isActive ? null : (
@@ -324,18 +238,10 @@ const getStyles = (
       color: '#20BB74',
       lineHeight: screenHeight * 0.025,
     },
-    pasteContainer: {
-      right: 54,
+    actions: {
       position: 'absolute',
-      height: 36,
-      width: 36,
-    },
-    pasteSubContainer: {
-      borderRadius: screenHeight * 0.007,
-      height: '100%',
-      width: 36,
-      justifyContent: 'center',
-      alignItems: 'center',
+      flexDirection: 'row',
+      right: 12,
     },
     closeContainer: {
       right: 0,
@@ -358,13 +264,6 @@ const getStyles = (
       width: 8,
       height: 8,
     },
-    scanSubContainer: {
-      height: '100%',
-      width: 36,
-      justifyContent: 'center',
-      alignItems: 'center',
-      borderRadius: screenHeight * 0.007,
-    },
     hiddenContainer: {
       width: screenWidth * 0.7 + screenHeight * 0.02,
       maxWidth: screenWidth * 0.7 + screenHeight * 0.02,
@@ -385,10 +284,6 @@ const getStyles = (
       opacity: 0,
       paddingTop: paddingError / 2,
       paddingBottom: paddingError / 2,
-    },
-    icon: {
-      width: 20,
-      height: 18,
     },
   });
 

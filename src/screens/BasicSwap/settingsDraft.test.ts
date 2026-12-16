@@ -151,7 +151,7 @@ describe('a certificate pin', () => {
           saved,
           'btc',
           0,
-          {url: saved.coins.part.electrumx[0].url},
+          {url: saved.coins.ltc.electrumx[0].url},
           saved,
         ),
       ),

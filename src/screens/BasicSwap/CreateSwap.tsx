@@ -1,300 +1,89 @@
-import React, {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import {
-  Image,
-  Keyboard,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import {useKeyboardHeight} from '../../components/BasicSwap/useKeyboardHeight';
-import Clipboard from '@react-native-clipboard/clipboard';
-import {AddressType, newAddress} from 'react-native-nitro-lndltc';
-import {StackScreenProps} from '@react-navigation/stack';
-import {useFocusEffect} from '@react-navigation/native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
-
+import React, {useContext, useEffect, useRef, useState} from 'react';
+import {Keyboard, StyleSheet, View} from 'react-native';
+import type {CompositeScreenProps} from '@react-navigation/native';
+import type {StackScreenProps} from '@react-navigation/stack';
+import SwapAddressField from '../../components/BasicSwap/SwapAddressField';
+import SwapAmountCard from '../../components/BasicSwap/SwapAmountCard';
+import SwapFormScrollView from '../../components/BasicSwap/SwapFormScrollView';
 import Glass from '../../components/Wrappers/Glass';
-import GlassSwitch from '../../components/Buttons/GlassSwitch';
-import BlueButtonV2 from '../../components/ButtonsV2/BlueButtonV2';
-import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
-import {ScreenSizeContext} from '../../context/screenSize';
-import {triggerLightFeedback} from '../../utils/haptic';
-import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {
-  isHwWalletSelectedSelector,
-  selectedAccountNamesSelector,
-} from '../../reducers/wallets';
+  SwapView,
+  SwapImage,
+  SwapText,
+  SwapTouch,
+  SwapAction,
+} from '../../components/BasicSwap/SwapLayout';
+import {ScreenSizeContext} from '../../context/screenSize';
+import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {setLastCoin} from '../../reducers/basicswapAddresses';
 import {useSavedAddresses} from '../../components/BasicSwap/useSavedAddresses';
-import {useSwapAuthorization} from '../../components/BasicSwap/useSwapAuthorization';
-import {stringifyRpc} from '../../utils/basicswap/json';
-import {COINS} from '../../components/BasicSwap/CoinSelector';
-import {COIN_ICONS, coinPlate} from '../../theme/basicswap/swapCards';
 import {
-  PAY_IN_COINS,
-  createDeposit,
-  getCoinPrices,
-  getInfo,
   getSwapFundingOutputs,
-  isCompiled,
-  isRunning,
-  parseAmount,
-  confirmedSpend,
-  fundingFeeRate,
-  recordLeases,
-  recordSigning,
-  removeRequest,
-  releasePrevouts,
-  requestSwap,
-  selectAndLeasePrevouts,
-  serialisePrevout,
-  swapBalances,
   addressErrorText,
-  validateAddress,
-  rememberAddress,
-  type SavedAddress,
 } from '../../services/basicswap';
-import {withDeadline} from '../../services/basicswap/deadline';
-import {notifySwapProblem} from '../../services/basicswap/notify';
-import {independentReference} from '../../services/basicswap/rates';
 import {colors, getMbsxStyles} from '../../theme/basicswap';
-import {IOS_SWAP_MONITORING_NOTICE} from '../../utils/basicswap/walletText';
-import type {BasicSwapStackParamList} from '../../navigation/types';
-import type {MbsxCoinPrices, MbsxInfo} from '../../services/basicswap/types';
+import type {
+  BasicSwapStackParamList,
+  NewWalletStackParamList,
+} from '../../navigation/types';
 import {
-  RATE_TOLERANCE,
   coinString,
-  slippageFor,
   useSwapAmounts,
   type AmountSide,
   type AmountUnit,
 } from '../../components/BasicSwap/useSwapAmounts';
 import {
-  NO_OFFERS_WARNING,
-  offersAvailable,
-  offersEstimateText,
-  useOffersEstimate,
-} from '../../components/BasicSwap/useOffersEstimate';
-import {
-  plainAddress,
-  raisedFeeNote,
-  shortAddress,
-  shortId,
-  typedAmount,
-} from '../../utils/basicswap/format';
+  CHAIN_FEE_RESERVE,
+  swapFeeSats,
+  useSwapMarket,
+  useSwapQuote,
+} from '../../components/BasicSwap/useSwapQuote';
+import {HOST_COIN, PAY_IN_COINS} from '../../services/basicswap/coins';
+import {plainAddress, typedAmount} from '../../utils/basicswap/format';
 
-type Props = StackScreenProps<BasicSwapStackParamList, 'CreateSwap'>;
-
-// The coin lnd holds: a swap sends it from there, a pay-in receives it there.
-const HOST_COIN = 'LTC';
-
-const CHAIN_FEE_RESERVE = 10000n;
-
-type SwapFunding = ReturnType<typeof getSwapFundingOutputs>;
-
-const positiveAmount = (coin: string, amount: string): bigint | null => {
-  if (!coin || !amount) {
-    return null;
-  }
-  try {
-    const units = parseAmount(coin, amount);
-    return units > 0n ? units : null;
-  } catch {
-    return null;
-  }
-};
-
-// getSwapFundingOutputs lists the lock output first, then one output per fee
-const swapFeeSats = (outputs: {value: number | bigint}[] | undefined): bigint =>
-  (outputs ?? [])
-    .slice(1)
-    .reduce((sum, output) => sum + BigInt(output.value), 0n);
-const feeCapNote = (funding: SwapFunding) => {
-  if (
-    funding.error ||
-    funding.total_fee_bps === undefined ||
-    funding.max_fee_bps === undefined
-  ) {
-    return '';
-  }
-  const totalFee = Number(funding.total_fee_bps);
-  const maxFee = Number(funding.max_fee_bps);
-  return totalFee > maxFee
-    ? `The swap server charges ${totalFee / 100}%, above your limit of ${maxFee / 100}%`
-    : '';
-};
-const receiveMinimumNote = (
-  funding: SwapFunding,
-  receiveUnits: bigint | null,
-  receiveCoin: string,
-) => {
-  if (receiveUnits === null || funding.min_amount_receive === undefined) {
-    return '';
-  }
-  const minimum = positiveAmount(receiveCoin, funding.min_amount_receive);
-  return minimum !== null && receiveUnits < minimum
-    ? `Too small for the swap server's fees: receive at least ${funding.min_amount_receive} ${receiveCoin}`
-    : '';
-};
-const fiatFieldWidth = (value: string) =>
-  Math.max(18, (value || '0').length * 10);
-
-// 36 fits eight characters beside the coin pill on a 320dp screen
-const amountFontSize = (value: string) =>
-  Math.max(18, Math.min(36, Math.floor(288 / Math.max(value.length, 1))));
-
-const CoinMark = ({ticker}: {ticker?: string}) => (
-  <View
-    style={[
-      look.coinCircle,
-      {
-        backgroundColor: coinPlate(ticker),
-        borderWidth: ticker ? 0 : 1,
-        borderColor: '#D5DBE4',
-      },
-    ]}>
-    {ticker && COIN_ICONS[ticker] ? (
-      <Image source={COIN_ICONS[ticker]} style={look.coinLogo} />
-    ) : null}
-  </View>
-);
-
+type Props = CompositeScreenProps<
+  StackScreenProps<BasicSwapStackParamList, 'CreateSwap'>,
+  StackScreenProps<NewWalletStackParamList>
+>;
 const CreateSwap: React.FC<Props> = ({navigation, route}) => {
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
-  const insets = useSafeAreaInsets();
   const styles = getMbsxStyles(SCREEN_HEIGHT);
 
   const lastCoin = useAppSelector(state => state.mbsxAddresses.lastCoin);
-  const connected = useAppSelector(state => state.mbsx.connected);
-  const running = useAppSelector(state => state.mbsx.running);
-  const walletBalance = useAppSelector(state => state.balance);
-  const isHwWallet = useAppSelector(isHwWalletSelectedSelector);
-  const {ltcAccount} = useAppSelector(selectedAccountNamesSelector);
-  const [coinTo, setCoinTo] = useState(lastCoin);
+  const fixedRate = useAppSelector(
+    state => state.settings.swapMarketRate !== false,
+  );
+  const [coinTo, setCoinTo] = useState('');
   const [payIn, setPayIn] = useState(false);
   const [buyCoin, setBuyCoin] = useState(HOST_COIN);
-  const [buyOpen, setBuyOpen] = useState(false);
   const [buyAddress, setBuyAddress] = useState('');
   const [addressTo, setAddressTo] = useState('');
-  const [requestId, setRequestId] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [prices, setPrices] = useState<MbsxCoinPrices | null>(null);
-  const [info, setInfo] = useState<MbsxInfo | null>(null);
-  const slippage = slippageFor(info?.max_margin_bps);
-  const slippageLabel = `${+(slippage * 100).toFixed(2)}%`;
   const [receiveFeeBps, setReceiveFeeBps] = useState(0);
-  const [balances, setBalances] = useState<{
-    spendable: bigint;
-    unconfirmed: bigint;
-  } | null>(null);
-  const [balanceReads, setBalanceReads] = useState(0);
-  const [advanced, setAdvanced] = useState(false);
-  const [coinOpen, setCoinOpen] = useState(false);
-  const [receiversOpen, setReceiversOpen] = useState(false);
-  const [buyReceiversOpen, setBuyReceiversOpen] = useState(false);
-  const keyboardHeight = useKeyboardHeight();
-  const bottomPadding = keyboardHeight > 0 ? 24 : Math.max(insets.bottom, 24);
-  const scrollRef = useRef<ScrollView>(null);
-  const amountY = useRef({from: 0, to: 0});
-  const showAmount = (which: 'from' | 'to') => {
-    setTimeout(() => {
-      scrollRef.current?.scrollTo({
-        y: Math.max(0, amountY.current[which] - 8),
-        animated: true,
-      });
-    }, 80);
-  };
-  // `running` goes true when initialise() returns, before the handshake that
-  // carries the prices.
-  useFocusEffect(
-    useCallback(() => {
-      const read = () => {
-        setPrices(getCoinPrices());
-        setInfo(getInfo());
-      };
-      read();
-      setBalanceReads(reads => reads + 1);
-      const timer = setInterval(read, 2000);
-      return () => clearInterval(timer);
-    }, []),
-  );
-
-  // getInfo reports the coins the module loaded, so one disabled in settings is
-  // absent here.
-  const loadedCoins = info ? Object.keys(info.coins) : null;
-  const offeredCoins = loadedCoins
-    ? COINS.filter(coin => loadedCoins.includes(coin))
-    : COINS.filter(isCompiled);
-
   const sendCoin = payIn ? coinTo : HOST_COIN;
   const receiveCoin = payIn ? buyCoin : coinTo;
   const buysToHost = !payIn || buyCoin === HOST_COIN;
-  const buyCoins = [HOST_COIN, ...offeredCoins].filter(coin => coin !== coinTo);
-
-  // The handshake says which coins the server bridges; no request before it
-  const bridgeProblem = (snapshot: MbsxInfo) => {
-    const unbridgedCoin = [sendCoin, receiveCoin].find(
-      coin => coin !== '' && snapshot.coins[coin]?.bridge_supported !== true,
-    );
-    if (unbridgedCoin) {
-      return `The swap server has no bridge for ${unbridgedCoin}`;
-    }
-    if (payIn && snapshot.coins[sendCoin]?.deposit_scan) {
-      return `Wait for the ${sendCoin} pay-in scan to finish`;
-    }
-    return '';
-  };
-
-  const rates = useAppSelector(state => state.mbsx.rates ?? {});
-  const pricesFor = (send: string, receive: string) => {
-    const independent = independentReference(
-      rates,
-      send,
-      receive,
-      Date.now() / 1000,
-    );
-    const glue = (coin: string) => Number(prices?.prices?.[coin] ?? 0);
-    return {
-      reference: independent,
-      from: independent ? independent.send : glue(send),
-      to: independent ? independent.receive : glue(receive),
-    };
-  };
+  const market = useSwapMarket(sendCoin, receiveCoin);
   const {
-    reference,
-    from: priceFrom,
-    to: priceTo,
-  } = pricesFor(sendCoin, receiveCoin);
-  const glueFrom = Number(prices?.prices?.[sendCoin] ?? 0);
-  const glueTo = Number(prices?.prices?.[receiveCoin] ?? 0);
-  const referenceName = reference
-    ? `the ${reference.label}`
-    : "the server's rate";
-  const currency = reference ? 'USD' : (prices?.currency ?? 'USD');
-  const serverDeviation =
-    reference && glueFrom > 0 && glueTo > 0
-      ? glueFrom / glueTo / (reference.send / reference.receive) - 1
-      : null;
-
+    offeredCoins,
+    balances,
+    priceFrom,
+    priceTo,
+    prices,
+    pricesFor,
+    currency,
+    slippage,
+    slippageLabel,
+  } = market;
+  const sendCoins = [HOST_COIN, ...offeredCoins];
+  const receiveCoins = payIn
+    ? [HOST_COIN, ...offeredCoins].filter(coin => coin !== sendCoin)
+    : offeredCoins;
+  const fromId = payIn ? 'mbsx-coin' : 'mbsx-send';
+  const toId = payIn ? 'mbsx-buy' : 'mbsx-coin';
   const {
     amounts,
     setAmount,
-    fixedRate,
-    setFixedRate,
-    valueDeviation,
     recalculate,
     reset: resetAmounts,
   } = useSwapAmounts(
@@ -302,6 +91,7 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
     priceTo > 0 ? String(priceTo) : undefined,
     1 - (1 - slippage) * (1 - receiveFeeBps / 10000),
     currency,
+    fixedRate,
   );
   const typeAmount =
     (side: AmountSide, unit: AmountUnit) => (value: string) => {
@@ -310,132 +100,50 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
         setAmount(side, unit, amount);
       }
     };
-  const [rateAcknowledged, setRateAcknowledged] = useState(false);
-  const offReference =
-    valueDeviation !== null && Math.abs(valueDeviation) > RATE_TOLERANCE;
   const coinChosen = coinTo !== '';
-  const addressInvalid =
-    addressTo !== '' && coinChosen && !validateAddress(coinTo, addressTo);
-  const buyAddressInvalid =
-    !buysToHost && buyAddress !== '' && !validateAddress(buyCoin, buyAddress);
   const amountFrom = amounts.fromCoin;
   const amountTo = amounts.toCoin;
-  const sendUnits = running ? positiveAmount(sendCoin, amountFrom) : null;
-  const receiveUnits = running ? positiveAmount(receiveCoin, amountTo) : null;
-
-  const funding = useMemo(
-    () =>
-      running && info && sendUnits !== null && receiveCoin
-        ? getSwapFundingOutputs(sendCoin, receiveCoin, amountFrom)
-        : null,
-    [running, info, sendUnits, receiveCoin, sendCoin, amountFrom],
-  );
-  const quote = useMemo(() => {
-    if (
-      !funding ||
-      funding.error ||
-      funding.total_fee_bps === undefined ||
-      funding.max_fee_bps === undefined
-    ) {
-      return null;
-    }
-    return {
-      feeBps: Number(funding.fee_bps ?? funding.total_fee_bps),
-      feeSats: swapFeeSats(funding.outputs),
-      unit: positiveAmount(sendCoin, '1') ?? 0n,
-      raisedFrom:
-        funding.fees_raised && funding.nominal_fee_bps !== undefined
-          ? funding.nominal_fee_bps
-          : null,
-    };
-  }, [funding, sendCoin]);
-
-  useEffect(() => {
-    if (balanceReads === 0) {
-      return;
-    }
-    let live = true;
-    swapBalances(ltcAccount)
-      .then(rv => live && setBalances(rv))
-      .catch(() => live && setBalances(null));
-    return () => {
-      live = false;
-    };
-  }, [balanceReads, ltcAccount, running, walletBalance]);
+  const order = {
+    sendCoin,
+    receiveCoin,
+    amountFrom,
+    amountTo,
+    receiveAddress: payIn ? buyAddress : addressTo,
+    refundAddress: payIn ? addressTo : '',
+  };
+  const {
+    canGetOffers,
+    recheckFunding,
+    sendUnits,
+    receiveUnits,
+    refundInvalid,
+    receiverInvalid,
+    blockNote,
+    spendNote,
+    receiveFeeBps: currentFee,
+  } = useSwapQuote(order, market);
+  const addressInvalid = payIn ? refundInvalid : receiverInvalid;
   useEffect(() => {
     setReceiveFeeBps(0);
   }, [sendCoin, receiveCoin]);
   useEffect(() => {
-    if (funding && !funding.error) {
-      setReceiveFeeBps(Number(funding.receive_fee_bps ?? 0));
-    }
-  }, [funding]);
-
-  const fundingProblem = (current: SwapFunding) => {
-    if (current.min_amount !== undefined) {
-      return current.error || `Send at least ${current.min_amount} ${sendCoin}`;
-    }
-    // Monero's funding preview cannot build a placeholder lock address. Its
-    // pay-in uses a deposit address instead.
-    const lockAddressUnavailable =
-      payIn && current.error === 'Could not encode a lock address';
-    if (current.error && !lockAddressUnavailable) {
-      return current.error;
-    }
-    if (!payIn && !current.outputs) {
-      return 'Could not size the swap';
-    }
-    return (
-      feeCapNote(current) ||
-      receiveMinimumNote(current, receiveUnits, receiveCoin)
-    );
-  };
-  const spendLimit = (current: SwapFunding) => {
-    if (
-      !payIn &&
-      balances &&
-      sendUnits !== null &&
-      sendUnits + swapFeeSats(current.outputs) + CHAIN_FEE_RESERVE >
-        balances.spendable
-    ) {
-      return 'That is more than you can spend. The network fee and the swap fee come out of this Litecoin.';
-    }
-    return '';
-  };
-
-  const blockNote =
-    (info ? bridgeProblem(info) : '') ||
-    (funding ? fundingProblem(funding) : '');
-  const spendNote = funding ? spendLimit(funding) : '';
-  const canGetOffers =
-    running &&
-    connected &&
-    info?.connected === true &&
-    offeredCoins.includes(coinTo) &&
-    (!payIn || PAY_IN_COINS.includes(coinTo)) &&
-    addressTo !== '' &&
-    !addressInvalid &&
-    (buysToHost ||
-      (offeredCoins.includes(buyCoin) &&
-        buyAddress !== '' &&
-        !buyAddressInvalid)) &&
-    sendUnits !== null &&
-    receiveUnits !== null &&
-    (payIn || (!isHwWallet && balances !== null)) &&
-    funding !== null &&
-    blockNote === '' &&
-    spendNote === '' &&
-    (!offReference || rateAcknowledged);
-
+    // A partial amount can temporarily have no quote. Keep the last known
+    // receive fee for this pair until another funding preview arrives.
+    if (currentFee !== null) setReceiveFeeBps(currentFee);
+  }, [currentFee, sendCoin, receiveCoin]);
   const dispatch = useAppDispatch();
-  const [savedAddresses, reloadSaved] = useSavedAddresses(coinTo ?? '');
-  const [savedBuyAddresses, reloadSavedBuy] = useSavedAddresses(buyCoin);
-  // The swap is under way either way; a book that can't record it isn't a failure
-  const keepAddress = (coin: string, address: string) => {
-    try {
-      rememberAddress(coin, address);
-    } catch {}
-  };
+  const [savedAddresses] = useSavedAddresses(coinTo);
+  const [savedBuyAddresses] = useSavedAddresses(buyCoin);
+
+  // Returning from review preserves edits. Only a successful request or
+  // deposit consumes this form.
+  useEffect(() => {
+    if (!route.params?.submitted) return;
+    resetAmounts();
+    setAddressTo('');
+    setBuyAddress('');
+    navigation.setParams({submitted: undefined});
+  }, [route.params?.submitted, navigation, resetAmounts]);
 
   // Scan pops back onto this screen with the result in params.
   const scanned = route.params?.scanData;
@@ -465,261 +173,111 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
     setAddressTo(last);
   }, [coinTo, payIn, savedAddresses]);
 
-  // Rehydration can land after the first render, so the initial state above is
-  // not enough on its own.
+  // A saved selection can belong to a previous version or a disabled coin.
   useEffect(() => {
-    if (
-      !coinTo &&
-      lastCoin &&
-      isCompiled(lastCoin) &&
-      (!payIn || PAY_IN_COINS.includes(lastCoin))
-    ) {
+    if (lastCoin && !PAY_IN_COINS.includes(lastCoin)) {
+      dispatch(setLastCoin(''));
+    } else if (!payIn && !coinTo && offeredCoins.includes(lastCoin)) {
       setCoinTo(lastCoin);
     }
-  }, [coinTo, lastCoin, payIn]);
+    if (!market.info) return;
+    if (coinTo && !offeredCoins.includes(coinTo)) {
+      setCoinTo('');
+      setAddressTo('');
+      addressFilledFor.current = '';
+      resetAmounts();
+    }
+    if (buyCoin !== HOST_COIN && !offeredCoins.includes(buyCoin)) {
+      setBuyCoin(HOST_COIN);
+      setBuyAddress('');
+      resetAmounts();
+    }
+  }, [
+    coinTo,
+    buyCoin,
+    lastCoin,
+    payIn,
+    market.info,
+    offeredCoins,
+    resetAmounts,
+    dispatch,
+  ]);
 
-  useEffect(() => {
-    setRateAcknowledged(false);
-  }, [amounts.fromCoin, amounts.toCoin]);
-
-  const recalculateFor = (
-    send: string,
-    receive: string,
-    receiveChanged: boolean,
-  ) => {
+  const recalculateFor = (send: string, receive: string) => {
     const next = pricesFor(send, receive);
+    // An amount typed before the first selection belongs to that coin.
+    const replacingCoin = receiveCoin !== '' && receive !== receiveCoin;
     recalculate(
       next.from > 0 ? String(next.from) : undefined,
       next.to > 0 ? String(next.to) : undefined,
-      receiveChanged,
+      replacingCoin,
       next.reference ? 'USD' : (prices?.currency ?? 'USD'),
     );
   };
 
-  const selectCoin = (coin: string) => {
-    if (coin !== coinTo) {
+  // The primary address is a destination for LTC sends, but a refund
+  // address for external pay-ins. Never carry it across that boundary.
+  const changePair = (send: string, receive: string, reverse = false) => {
+    if (send === sendCoin && receive === receiveCoin) return;
+    const external = send !== HOST_COIN;
+    const nextCoin = external ? send : receive;
+    if (external !== payIn || nextCoin !== coinTo) {
       setAddressTo('');
       addressFilledFor.current = '';
     }
-    setCoinTo(coin);
-    setCoinOpen(false);
-    dispatch(setLastCoin(coin));
-    const buy = payIn && coin === buyCoin ? HOST_COIN : buyCoin;
-    if (payIn && coin === buyCoin) {
-      setBuyCoin(HOST_COIN);
-      setBuyAddress('');
-    }
-    if (payIn) {
-      recalculateFor(coin, buy, buy !== buyCoin);
+    if (external !== payIn || receive !== receiveCoin) setBuyAddress('');
+    setPayIn(external);
+    setCoinTo(nextCoin);
+    setBuyCoin(external ? receive : HOST_COIN);
+    setError('');
+    if (nextCoin && nextCoin !== lastCoin) dispatch(setLastCoin(nextCoin));
+    if (reverse || external !== payIn) resetAmounts();
+    else recalculateFor(send, receive);
+  };
+
+  const selectCoin = (side: AmountSide, coin: string) => {
+    if (side === 'to') {
+      changePair(sendCoin, coin);
+    } else if (coin === HOST_COIN) {
+      changePair(coin, receiveCoin === HOST_COIN ? sendCoin : receiveCoin);
     } else {
-      recalculateFor(HOST_COIN, coin, true);
+      changePair(
+        coin,
+        receiveCoin && coin !== receiveCoin ? receiveCoin : HOST_COIN,
+      );
     }
   };
-
-  const selectBuyCoin = (coin: string) => {
-    setBuyCoin(coin);
-    setBuyOpen(false);
-    setBuyAddress('');
-    recalculateFor(coinTo, coin, true);
-  };
-
   const flip = () => {
-    const next = !payIn;
-    setPayIn(next);
-    setCoinOpen(false);
-    setReceiversOpen(false);
-    setBuyReceiversOpen(false);
-    setBuyCoin(HOST_COIN);
-    setBuyOpen(false);
-    setBuyAddress('');
-    setError('');
-    resetAmounts();
-    setAddressTo('');
-    addressFilledFor.current = '';
-    if (next && !PAY_IN_COINS.includes(coinTo)) {
-      setCoinTo('');
-    }
+    Keyboard.dismiss();
+    const nextSend = sendCoins.includes(receiveCoin) ? receiveCoin : '';
+    changePair(
+      nextSend,
+      sendCoin || (nextSend === HOST_COIN ? '' : HOST_COIN),
+      true,
+    );
+  };
+  const scanAddress = (target: 'to' | 'buy') => {
+    scanFor.current = target;
+    navigation.navigate('Scan', {
+      returnRoute: 'NexusSwap',
+      returnScreen: 'CreateSwap',
+    });
   };
 
-  const {authorize, prompt} = useSwapAuthorization(
-    stringifyRpc([
-      confirming,
-      canGetOffers,
-      isHwWallet,
-      ltcAccount,
-      sendCoin,
-      receiveCoin,
-      amountFrom,
-      amountTo,
-      payIn,
-      addressTo,
-      buyAddress,
-      quote,
-      receiveFeeBps,
-      blockNote,
-      offReference,
-      rateAcknowledged,
-    ]),
-  );
+  const manageAddresses = (coin: string) =>
+    navigation.navigate('NexusSwapStack', {
+      screen: 'CoinAddresses',
+      params: {coin},
+    });
 
-  // The bridge and fee schedule may change while the user reviews the request.
-  const recheckFunding = () => {
-    if (!isRunning()) {
-      throw new Error('Swaps are not running');
-    }
-    const snapshot = getInfo();
-    if (!snapshot?.connected) {
-      throw new Error('Not connected to the swap server');
-    }
-    const bridge = bridgeProblem(snapshot);
-    if (bridge) {
-      throw new Error(bridge);
-    }
-    const current = getSwapFundingOutputs(sendCoin, receiveCoin, amountFrom);
-    const problem = fundingProblem(current) || spendLimit(current);
-    if (problem) {
-      throw new Error(problem);
-    }
-    return current;
+  const fillHalf = () => {
+    if (balances)
+      setAmount(
+        'from',
+        'coin',
+        coinString(Number(balances.spendable / 2n) / 1e8),
+      );
   };
-
-  const submit = async () => {
-    if (!canSubmit || busy) {
-      return;
-    }
-    if (!payIn && !(await authorize())) {
-      return;
-    }
-    triggerLightFeedback();
-    setRequestId('');
-    setError('');
-    setBusy(true);
-    try {
-      const currentFunding = recheckFunding();
-      if (payIn) {
-        let receiveAddress = buyAddress;
-        if (buysToHost) {
-          const receive = await withDeadline(
-            newAddress({
-              type: AddressType.WITNESS_PUBKEY_HASH,
-              account: ltcAccount,
-            }),
-            'NewAddress',
-          );
-          if (!receive?.address) {
-            throw new Error('Could not get a receive address');
-          }
-          receiveAddress = receive.address;
-        }
-        const deposit = createDeposit({
-          coin_from: coinTo,
-          amount_from: amountFrom,
-          coin_to: buyCoin,
-          min_amount_to: amountTo,
-          refund_address: addressTo,
-          address_to: receiveAddress,
-        });
-        keepAddress(coinTo, addressTo);
-        if (!buysToHost) {
-          keepAddress(buyCoin, buyAddress);
-        }
-        reloadSaved();
-        reloadSavedBuy();
-        resetAmounts();
-        setAddressTo('');
-        setBuyAddress('');
-        setRateAcknowledged(false);
-        navigation.navigate('PayInDetail', {depositId: deposit.deposit_id});
-        return;
-      }
-      // Change and, if the swap fails, the whole refund come back here rather
-      // than to a module key, so it is one of ours.
-      const change = await withDeadline(
-        newAddress({
-          type: AddressType.WITNESS_PUBKEY_HASH,
-          account: ltcAccount,
-        }),
-        'NewAddress',
-      );
-      if (!change?.address) {
-        throw new Error('Could not get a change address');
-      }
-
-      if (!currentFunding.outputs) {
-        throw new Error('Could not size the swap');
-      }
-      const spendSat = confirmedSpend(
-        currentFunding.outputs,
-        amountFrom,
-        quote && quote.feeBps > 0 ? quote.feeSats : 0n,
-      );
-      const feeRate = await fundingFeeRate(currentFunding.outputs);
-      const prevouts = await selectAndLeasePrevouts(
-        currentFunding.outputs,
-        isHwWallet,
-        ltcAccount,
-      );
-
-      let rv;
-      try {
-        rv = await requestSwap({
-          coin_from: HOST_COIN,
-          coin_to: coinTo,
-          amount_from: amountFrom,
-          amount_to: amountTo,
-          address_to: addressTo,
-          change_address: change.address,
-          outputs: prevouts.map(serialisePrevout),
-        });
-      } catch (e) {
-        // The coins are locked and nothing is tracking them yet.
-        await releasePrevouts(prevouts);
-        throw e;
-      }
-      if (rv.error) {
-        await releasePrevouts(prevouts);
-        throw new Error(rv.error);
-      }
-      try {
-        recordLeases(rv.request_id, prevouts);
-        await recordSigning(
-          rv.request_id,
-          prevouts,
-          change.address,
-          spendSat,
-          feeRate,
-        );
-      } catch (e) {
-        try {
-          await removeRequest(rv.request_id, prevouts);
-        } catch (cleanupError) {
-          const message =
-            `Could not finish setting up request ${shortId(rv.request_id)} (${(e as Error).message}). ` +
-            `Cleanup failed (${(cleanupError as Error).message}). Your coins may still be reserved. Check Requests before trying again.`;
-          setRequestId(rv.request_id);
-          setError(message);
-          await notifySwapProblem(message).catch(() => undefined);
-          throw new Error(message);
-        }
-        throw e;
-      }
-      keepAddress(coinTo, addressTo);
-      reloadSaved();
-      setRequestId(rv.request_id);
-      setBalanceReads(reads => reads + 1);
-      // coinTo is deliberately kept: it is lastCoin.
-      resetAmounts();
-      setAddressTo('');
-      setRateAcknowledged(false);
-      navigation.navigate('RequestDetail', {requestId: rv.request_id});
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setConfirming(false);
-      setBusy(false);
-    }
-  };
-
   const fillMax = () => {
     if (!balances) {
       return;
@@ -734,1011 +292,180 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
     const room = balances.spendable - feeSats - CHAIN_FEE_RESERVE;
     setAmount('from', 'coin', coinString(Number(room > 0n ? room : 0n) / 1e8));
   };
-  const spendableLabel =
-    coinString(Number(balances?.spendable ?? 0n) / 1e8) || '0';
+  const spendableLabel = balances
+    ? coinString(Number(balances.spendable) / 1e8) || '0'
+    : undefined;
 
-  const from = Number(amountFrom);
-  const to = Number(amountTo);
-  const rateLine =
-    coinChosen && from > 0 && to > 0
-      ? `1 ${sendCoin} ≈ ${coinString(to / from)} ${receiveCoin}`
-      : '';
-  const marketRate =
-    coinChosen && priceFrom > 0 && priceTo > 0
-      ? `1 ${sendCoin} ≈ ${coinString(priceFrom / priceTo)} ${receiveCoin}`
-      : '';
-  const marketLabel = reference
-    ? reference.label
-    : marketRate
-      ? "Server's rate, not checked"
-      : '';
-  const quoteBps = quote ? quote.feeBps + receiveFeeBps : 0;
-  const receiveFee =
-    receiveFeeBps > 0 && receiveFeeBps < 10000
-      ? coinString((Number(amountTo) * receiveFeeBps) / (10000 - receiveFeeBps))
-      : '';
-  const feeParts = [
-    quote && quote.feeSats > 0n && quote.unit > 0n
-      ? `${coinString(Number(quote.feeSats) / Number(quote.unit))} ${sendCoin}`
-      : '',
-    receiveFee ? `${receiveFee} ${receiveCoin}` : '',
-  ].filter(Boolean);
-  const feeLine =
-    quoteBps > 0
-      ? `Swap fee ${quoteBps / 100}%${
-          feeParts.length > 0 ? ` (${feeParts.join(' + ')})` : ''
-        }`
-      : '';
-  const raisedNote =
-    feeLine !== '' && quote?.raisedFrom != null
-      ? raisedFeeNote(quote.raisedFrom)
-      : '';
-
-  useEffect(() => {
-    setConfirming(false);
-  }, [amountFrom, amountTo, addressTo, coinTo, payIn, buyCoin, buyAddress]);
-
-  const estimate = useOffersEstimate(
-    confirming && payIn && coinTo
-      ? {
-          coin_from: coinTo,
-          amount_from: amountFrom,
-          coin_to: buyCoin,
-          min_amount_to: amountTo,
-        }
-      : null,
-  );
-  const [noOffersAcknowledged, setNoOffersAcknowledged] = useState(false);
-  useEffect(() => {
-    setNoOffersAcknowledged(false);
-  }, [confirming]);
-  const noOffers =
-    payIn && estimate?.state === 'answered' && !offersAvailable(estimate);
-  const canSubmit = canGetOffers && (!noOffers || noOffersAcknowledged);
-
-  const confirmSwap = () => {
-    if (!canGetOffers || busy) {
-      return;
-    }
-    setRequestId('');
+  const review = () => {
+    if (!canGetOffers) return;
     try {
       recheckFunding();
       Keyboard.dismiss();
       setError('');
-      setConfirming(true);
+      navigation.navigate('NexusSwapStack', {
+        screen: 'ReviewSwap',
+        params: {
+          order,
+          form: {source: route.key, target: navigation.getState().key},
+          account: market.ltcAccount,
+          slippage: fixedRate ? slippageLabel : null,
+        },
+      });
     } catch (e) {
       setError((e as Error).message);
     }
   };
-
-  const menuCoins = payIn
-    ? offeredCoins.filter(coin => PAY_IN_COINS.includes(coin))
-    : offeredCoins;
-  const hostPill = (
-    <View style={look.coinPill}>
-      <CoinMark ticker={HOST_COIN} />
-      <Text style={look.coinPillText}>{HOST_COIN}</Text>
-    </View>
-  );
-  const coinPill = (
-    <TouchableOpacity
-      testID="mbsx-coin-pill"
-      style={look.coinPill}
-      onPress={() => setCoinOpen(open => !open)}>
-      <CoinMark ticker={coinTo || undefined} />
-      <Text style={look.coinPillText}>{coinTo || 'Coin'}</Text>
-      <Image
-        source={require('../../assets/images/forward.png')}
-        style={look.chevron}
-      />
-    </TouchableOpacity>
-  );
-  const buyPill = (
-    <TouchableOpacity
-      testID="mbsx-buy-pill"
-      style={look.coinPill}
-      onPress={() => setBuyOpen(open => !open)}>
-      <CoinMark ticker={buyCoin} />
-      <Text style={look.coinPillText}>{buyCoin}</Text>
-      <Image
-        source={require('../../assets/images/forward.png')}
-        style={look.chevron}
-      />
-    </TouchableOpacity>
-  );
-  const buyMenu = buyOpen ? (
-    <View style={look.coinMenu}>
-      {buyCoins.map(coin => (
-        <TouchableOpacity
-          key={coin}
-          testID={`mbsx-buy-${coin}`}
-          accessibilityState={{selected: buyCoin === coin}}
-          style={look.coinOption}
-          onPress={() => selectBuyCoin(coin)}>
-          <CoinMark ticker={coin} />
-          <Text style={look.coinPillText}>{coin}</Text>
-        </TouchableOpacity>
-      ))}
-    </View>
-  ) : null;
-  const coinMenu = coinOpen ? (
-    <View style={look.coinMenu}>
-      {menuCoins.map(coin => (
-        <TouchableOpacity
-          key={coin}
-          testID={`mbsx-coin-${coin}`}
-          accessibilityState={{selected: coinTo === coin}}
-          style={look.coinOption}
-          onPress={() => selectCoin(coin)}>
-          <CoinMark ticker={coin} />
-          <Text style={look.coinPillText}>{coin}</Text>
-        </TouchableOpacity>
-      ))}
-    </View>
-  ) : null;
-  const addressTools = ({
-    coin,
-    address,
-    setAddress,
-    saved,
-    open,
-    setOpen,
-    enabled,
-    ids,
-    pickLabel,
-    scanTarget,
-  }: {
-    coin: string;
-    address: string;
-    setAddress: (value: string) => void;
-    saved: SavedAddress[];
-    open: boolean;
-    setOpen: React.Dispatch<React.SetStateAction<boolean>>;
-    enabled: boolean;
-    ids: string;
-    pickLabel: string;
-    scanTarget: 'to' | 'buy';
-  }) => {
-    const selectedSaved = saved.find(entry => entry.address === address);
-    const noSaved = enabled && saved.length === 0;
-    return (
-      <>
-        <View style={look.receiverRow}>
-          <TouchableOpacity
-            testID={`${ids}addresses`}
-            disabled={!enabled}
-            style={[
-              look.receiverPick,
-              look.receiverPickFlex,
-              enabled ? null : look.iconBtnOff,
-            ]}
-            onPress={() =>
-              noSaved
-                ? navigation.navigate('CoinAddresses', {coin})
-                : setOpen(wasOpen => !wasOpen)
-            }>
-            <Text style={look.receiverPickText} numberOfLines={1}>
-              {selectedSaved?.label ||
-                (address
-                  ? shortAddress(address)
-                  : noSaved
-                    ? `Add a ${coin} Address`
-                    : pickLabel)}
-            </Text>
-            <Image
-              source={require('../../assets/images/forward.png')}
-              style={look.chevron}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity
-            testID={`${ids}paste`}
-            disabled={!enabled}
-            style={[look.iconBtn, enabled ? null : look.iconBtnOff]}
-            onPress={async () => {
-              const text = plainAddress(await Clipboard.getString());
-              if (text) {
-                setAddress(text);
-              }
-            }}>
-            <Image
-              source={require('../../assets/images/paste.png')}
-              style={look.toolIcon}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity
-            testID={`${ids}scan`}
-            disabled={!enabled}
-            style={[look.iconBtn, enabled ? null : look.iconBtnOff]}
-            onPress={() => {
-              scanFor.current = scanTarget;
-              navigation.getParent()?.navigate('Scan', {
-                returnRoute: 'NexusSwap',
-                returnScreen: 'CreateSwap',
-              });
-            }}>
-            <Image
-              source={require('../../assets/images/qrcode-btn.png')}
-              style={look.toolIcon}
-            />
-          </TouchableOpacity>
-        </View>
-        {open ? (
-          <View testID={`${ids}saved-addresses`} style={look.coinMenu}>
-            {saved.length === 0 ? (
-              <Text style={look.emptyReceivers}>No saved addresses</Text>
-            ) : (
-              saved.map(entry => (
-                <TouchableOpacity
-                  key={entry.address}
-                  testID={`${ids}saved-${entry.address}`}
-                  style={look.coinOption}
-                  onPress={() => {
-                    setAddress(entry.address);
-                    setOpen(false);
-                  }}>
-                  {entry.label ? (
-                    <Text style={look.coinPillText}>{entry.label}</Text>
-                  ) : null}
-                  <Text style={look.receiverAddr} numberOfLines={1}>
-                    {shortAddress(entry.address)}
-                  </Text>
-                </TouchableOpacity>
-              ))
-            )}
-            <TouchableOpacity
-              testID={`${ids}manage-addresses`}
-              style={look.manage}
-              onPress={() => navigation.navigate('CoinAddresses', {coin})}>
-              <Text style={look.saved}>Manage Addresses</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
-      </>
-    );
+  const reviewLabel = () => {
+    if (!market.running) return 'Starting swaps…';
+    if (!market.connected || !market.info?.connected) return 'Connecting…';
+    if (!amountFrom && !amountTo) return 'Enter an amount';
+    if (!coinChosen) return 'Select a coin';
+    if (!sendUnits || !receiveUnits) return 'Enter an amount';
+    if (spendNote) return 'Insufficient balance';
+    if (!addressTo && payIn) return 'Enter a refund address';
+    if (!addressTo || (!buysToHost && !buyAddress))
+      return 'Enter a receive address';
+    return 'Review swap';
   };
-
-  const addressBlock = (
-    <>
-      {coinChosen ? null : (
-        <Text testID="mbsx-select-coin-note" style={styles.rowMessage}>
-          {payIn
-            ? 'Select the coin to pay first'
-            : 'Select the coin to receive'}
-        </Text>
-      )}
-      <TextInput
-        key={coinChosen ? 'address-on' : 'address-off'}
-        testID="mbsx-address-to"
-        style={[look.receiver, coinChosen ? null : styles.inputDisabled]}
-        placeholder={payIn ? 'Refund Address' : 'Receive Address'}
-        placeholderTextColor="#9AA0AE"
-        value={addressTo}
-        onChangeText={setAddressTo}
-        editable={coinChosen}
-        autoCapitalize="none"
-      />
-      {addressInvalid ? (
-        <Text testID="mbsx-address-error" style={styles.error}>
-          {addressErrorText(coinTo, addressTo)}
-        </Text>
-      ) : null}
-      {addressTools({
-        coin: coinTo,
-        address: addressTo,
-        setAddress: setAddressTo,
-        saved: savedAddresses,
-        open: receiversOpen,
-        setOpen: setReceiversOpen,
-        enabled: coinChosen,
-        ids: 'mbsx-',
-        pickLabel: payIn ? 'Select Address' : 'Select Receiver',
-        scanTarget: 'to',
-      })}
-    </>
-  );
-
   return (
-    <View style={[styles.container, {paddingBottom: keyboardHeight}]}>
-      <ScrollView
-        ref={scrollRef}
-        style={look.scroller}
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={[styles.scroll, {paddingBottom: bottomPadding}]}
-        keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => {
-          if (confirming) scrollRef.current?.scrollToEnd({animated: true});
-        }}>
-        <Text style={look.section}>Send</Text>
-        <View
-          style={look.card}
-          onLayout={event => {
-            amountY.current.from = event.nativeEvent.layout.y;
-          }}>
-          <View style={look.amountRow}>
-            <TextInput
-              testID="mbsx-amount-from"
-              style={[
-                look.amount,
-                {fontSize: amountFontSize(amounts.fromCoin)},
-              ]}
-              placeholder="0"
-              placeholderTextColor="#C5C5CE"
-              value={amounts.fromCoin}
-              onChangeText={typeAmount('from', 'coin')}
-              keyboardType="decimal-pad"
-              autoCorrect={false}
-              underlineColorAndroid="transparent"
-              onFocus={() => showAmount('from')}
-            />
-            {payIn ? coinPill : hostPill}
-          </View>
-          {payIn ? coinMenu : null}
-          <View style={look.metaRow}>
-            <View style={look.fiatLine}>
-              <TextInput
-                testID="mbsx-usd-from"
-                style={[
-                  look.fiatInput,
-                  {width: fiatFieldWidth(amounts.fromUsd)},
-                ]}
-                placeholder="0"
-                placeholderTextColor="#747E87"
-                value={amounts.fromUsd}
-                onChangeText={typeAmount('from', 'usd')}
-                keyboardType="decimal-pad"
-                onFocus={() => showAmount('from')}
-              />
-              <Text style={look.fiat}>{currency}</Text>
-            </View>
-            {payIn ? null : (
-              <TouchableOpacity
-                testID="mbsx-max"
-                disabled={!balances}
-                onPress={fillMax}>
-                <Text
-                  style={
-                    look.max
-                  }>{`Max. ${spendableLabel} ${HOST_COIN}`}</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-          {!payIn && balances && balances.unconfirmed > 0n ? (
-            <Text style={look.unconfirmed}>
-              {`${coinString(Number(balances.unconfirmed) / 1e8)} ${HOST_COIN} unconfirmed`}
-            </Text>
-          ) : null}
-          {payIn ? addressBlock : null}
-          {spendNote !== '' ? (
-            <Text testID="mbsx-spend-note" style={styles.error}>
-              {spendNote}
-            </Text>
-          ) : null}
-        </View>
-
-        <View style={look.flipWrap}>
-          <View style={look.flipLine} />
-          <TouchableOpacity
+    <View style={styles.container}>
+      <SwapFormScrollView>
+        <SwapView>
+          <SwapAmountCard
+            side="from"
+            id={fromId}
+            coin={sendCoin}
+            amount={amountFrom}
+            fiat={amounts.fromUsd}
+            currency={currency}
+            balance={!payIn ? spendableLabel : undefined}
+            onHalf={!payIn ? fillHalf : undefined}
+            onMax={!payIn ? fillMax : undefined}
+            coins={sendCoins}
+            onPick={coin => selectCoin('from', coin)}
+            onAmount={typeAmount('from', 'coin')}
+            onFiat={typeAmount('from', 'usd')}
+          />
+          <SwapTouch
+            flip
             testID="mbsx-flip"
             accessibilityRole="button"
             accessibilityLabel="Reverse swap direction"
+            style={look.flipWrap}
             onPress={flip}>
-            <Glass radius={21} intensity={22} scheme="light" style={look.flip}>
-              <Image
+            <Glass radius={23} intensity={22} scheme="light" style={look.flip}>
+              <SwapImage
                 source={require('../../assets/icons/switch-arrow.png')}
                 style={look.flipIcon}
               />
             </Glass>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={look.section}>Receive</Text>
-        <View
-          style={look.card}
-          onLayout={event => {
-            amountY.current.to = event.nativeEvent.layout.y;
-          }}>
-          <View style={look.amountRow}>
-            <TextInput
-              testID="mbsx-amount-to"
-              style={[look.amount, {fontSize: amountFontSize(amounts.toCoin)}]}
-              placeholder="0"
-              placeholderTextColor="#C5C5CE"
-              value={amounts.toCoin}
-              onChangeText={typeAmount('to', 'coin')}
-              keyboardType="decimal-pad"
-              autoCorrect={false}
-              underlineColorAndroid="transparent"
-              onFocus={() => showAmount('to')}
-            />
-            {payIn ? buyPill : coinPill}
-          </View>
-          {payIn ? buyMenu : coinMenu}
-          <View style={[look.fiatLine, look.fiatLineBelow]}>
-            <TextInput
-              testID="mbsx-usd-to"
-              style={[look.fiatInput, {width: fiatFieldWidth(amounts.toUsd)}]}
-              placeholder="0"
-              placeholderTextColor="#747E87"
-              value={amounts.toUsd}
-              onChangeText={typeAmount('to', 'usd')}
-              keyboardType="decimal-pad"
-              onFocus={() => showAmount('to')}
-            />
-            <Text style={look.fiat}>{currency}</Text>
-          </View>
-          {!payIn ? (
-            addressBlock
-          ) : !buysToHost ? (
-            <>
-              <TextInput
-                testID="mbsx-buy-address"
-                style={look.receiver}
-                placeholder="Receive Address"
-                placeholderTextColor="#9AA0AE"
-                value={buyAddress}
-                onChangeText={setBuyAddress}
-                autoCapitalize="none"
-              />
-              {buyAddressInvalid ? (
-                <Text testID="mbsx-buy-address-error" style={styles.error}>
-                  {addressErrorText(buyCoin, buyAddress)}
-                </Text>
-              ) : null}
-              {addressTools({
-                coin: buyCoin,
-                address: buyAddress,
-                setAddress: setBuyAddress,
-                saved: savedBuyAddresses,
-                open: buyReceiversOpen,
-                setOpen: setBuyReceiversOpen,
-                enabled: true,
-                ids: 'mbsx-buy-',
-                pickLabel: 'Select Receiver',
-                scanTarget: 'buy',
-              })}
-            </>
-          ) : null}
-        </View>
-
-        {!confirming ? (
-          <View style={look.offerAction}>
-            <BlueButtonV2
-              testID="mbsx-submit"
-              textValue="Get Offers"
-              loading={busy}
-              onPress={confirmSwap}
-              disabled={!canGetOffers}
-            />
-          </View>
-        ) : null}
-
-        {rateLine !== '' || feeLine !== '' || marketRate !== '' ? (
-          <View testID="mbsx-quote" style={look.quote}>
-            {rateLine !== '' ? (
-              <View style={look.quoteRow}>
-                <Text style={look.quoteLabel}>Your minimum rate</Text>
-                <Text style={look.quoteValue}>{rateLine}</Text>
-              </View>
-            ) : null}
-            {marketRate !== '' ? (
-              <View
-                style={[
-                  look.quoteRow,
-                  rateLine !== '' ? look.quoteRowLine : null,
-                ]}>
-                <Text style={look.quoteLabel}>{marketLabel}</Text>
-                <Text testID="mbsx-reference" style={look.quoteValue}>
-                  {marketRate}
-                </Text>
-              </View>
-            ) : null}
-            {feeLine !== '' ? (
-              <Text
-                style={[
-                  look.quoteFee,
-                  rateLine !== '' || marketRate !== ''
-                    ? look.quoteRowLine
-                    : null,
-                ]}>
-                {feeLine}
-              </Text>
-            ) : null}
-            {raisedNote !== '' ? (
-              <Text testID="mbsx-fee-raised" style={styles.rowMessage}>
-                {raisedNote}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-
-        <TouchableOpacity
-          style={look.advancedToggle}
-          onPress={() => setAdvanced(open => !open)}>
-          <Text style={look.advancedLabel}>Advanced</Text>
-          <Image
-            source={require('../../assets/images/forward.png')}
-            style={[look.chevron, advanced ? look.chevronOpen : null]}
+          </SwapTouch>
+          <SwapAmountCard
+            side="to"
+            id={toId}
+            coin={receiveCoin}
+            amount={amountTo}
+            fiat={amounts.toUsd}
+            currency={currency}
+            balance={payIn && buysToHost ? spendableLabel : undefined}
+            coins={receiveCoins}
+            onPick={coin => selectCoin('to', coin)}
+            onAmount={typeAmount('to', 'coin')}
+            onFiat={typeAmount('to', 'usd')}
           />
-        </TouchableOpacity>
-        {advanced ? (
-          <View style={look.card}>
-            <View style={look.settingRow}>
-              <Text style={look.settingLabel}>Fill In at Market Rate</Text>
-              <GlassSwitch
-                testID="mbsx-fix-rate"
-                accessibilityLabel="Fill in at market rate"
-                initialValue={fixedRate}
-                onPress={setFixedRate}
-                scheme="light"
-              />
-            </View>
-            {fixedRate ? (
-              <View style={[look.settingRow, look.settingRowLine]}>
-                <Text style={look.settingLabel}>Max Slippage</Text>
-                <Text style={look.settingValue}>{slippageLabel}</Text>
-              </View>
-            ) : null}
-          </View>
+        </SwapView>
+        {!payIn && balances && balances.unconfirmed > 0n ? (
+          <SwapText style={look.note}>
+            {`${coinString(Number(balances.unconfirmed) / 1e8)} ${HOST_COIN} unconfirmed`}
+          </SwapText>
+        ) : null}
+        {spendNote ? (
+          <SwapText testID="mbsx-spend-note" style={styles.error}>
+            {spendNote}
+          </SwapText>
         ) : null}
 
-        {offReference ? (
-          <TouchableOpacity
-            testID="mbsx-rate-warning"
-            onPress={() => setRateAcknowledged(true)}>
-            <Text style={styles.error}>
-              {`You would receive ${Math.abs(
-                Math.round((valueDeviation as number) * 100),
-              )}% ${
-                (valueDeviation as number) < 0 ? 'less' : 'more'
-              } than ${referenceName}.${
-                rateAcknowledged ? '' : ' Tap this warning to continue anyway.'
-              }`}
-            </Text>
-          </TouchableOpacity>
+        <SwapAddressField
+          coin={coinTo}
+          refund={payIn}
+          address={addressTo}
+          saved={savedAddresses}
+          onChange={value => {
+            addressFilledFor.current = coinTo;
+            setAddressTo(value);
+          }}
+          error={
+            addressInvalid ? addressErrorText(coinTo, addressTo) : undefined
+          }
+          onManage={() => manageAddresses(coinTo)}
+          onScan={() => scanAddress('to')}
+        />
+        {!buysToHost ? (
+          <SwapAddressField
+            buy
+            coin={buyCoin}
+            address={buyAddress}
+            saved={savedBuyAddresses}
+            onChange={setBuyAddress}
+            error={
+              receiverInvalid
+                ? addressErrorText(buyCoin, buyAddress)
+                : undefined
+            }
+            onManage={() => manageAddresses(buyCoin)}
+            onScan={() => scanAddress('buy')}
+          />
         ) : null}
-        {serverDeviation !== null &&
-        Math.abs(serverDeviation) > RATE_TOLERANCE ? (
-          <Text testID="mbsx-server-price-note" style={styles.error}>
-            {`The server's prices differ from ${referenceName} by ${Math.round(
-              Math.abs(serverDeviation) * 100,
-            )}%.`}
-          </Text>
-        ) : null}
+
+        <SwapAction
+          testID="mbsx-submit"
+          textValue={reviewLabel()}
+          onPress={review}
+          disabled={!canGetOffers}
+        />
+
         {blockNote !== '' ? (
-          <Text testID="mbsx-bridge-note" style={styles.rowMessage}>
+          <SwapText testID="mbsx-bridge-note" style={styles.rowMessage}>
             {blockNote}
-          </Text>
+          </SwapText>
         ) : null}
         {error !== '' ? (
-          <Text testID="mbsx-error" style={styles.error}>
+          <SwapText testID="mbsx-error" style={styles.error}>
             {error}
-          </Text>
+          </SwapText>
         ) : null}
-        {requestId !== '' ? (
-          <TouchableOpacity
-            testID="mbsx-request"
-            onPress={() => navigation.navigate('RequestDetail', {requestId})}>
-            <Text
-              style={styles.link}>{`Request sent: ${shortId(requestId)}`}</Text>
-          </TouchableOpacity>
-        ) : null}
-        {confirming ? (
-          <>
-            <View testID="mbsx-confirm" style={look.confirmCard}>
-              <Text style={look.confirmTitle}>Confirm Request</Text>
-              {Platform.OS === 'ios' ? (
-                <Text style={look.confirmNote}>
-                  {IOS_SWAP_MONITORING_NOTICE}
-                </Text>
-              ) : null}
-              <Text style={look.confirmLine}>
-                {`${payIn ? 'Pay' : 'Send'} ${amountFrom} ${sendCoin}`}
-              </Text>
-              <Text style={look.confirmLine}>
-                {`Receive ${amountTo} ${receiveCoin}`}
-              </Text>
-              <Text style={look.confirmLine} numberOfLines={2}>
-                {payIn ? `Refund to ${addressTo}` : `To ${addressTo}`}
-              </Text>
-              {buysToHost ? null : (
-                <Text style={look.confirmLine} numberOfLines={2}>
-                  {`To ${buyAddress}`}
-                </Text>
-              )}
-              {rateLine ? (
-                <Text style={look.confirmLine}>{rateLine}</Text>
-              ) : null}
-              {feeLine ? <Text style={look.confirmLine}>{feeLine}</Text> : null}
-              {raisedNote ? (
-                <Text style={look.confirmNote}>{raisedNote}</Text>
-              ) : null}
-              {payIn ? (
-                <>
-                  <Text testID="mbsx-offers-estimate" style={look.confirmLine}>
-                    {`Offers Now: ${offersEstimateText(estimate)}`}
-                  </Text>
-                  <Text style={look.confirmNote}>
-                    An estimate: offers can be withdrawn before your payment
-                    confirms.
-                  </Text>
-                </>
-              ) : null}
-              {noOffers ? (
-                <TouchableOpacity
-                  testID="mbsx-no-offers-warning"
-                  onPress={() => setNoOffersAcknowledged(true)}>
-                  <Text style={styles.error}>
-                    {`${NO_OFFERS_WARNING}${
-                      noOffersAcknowledged
-                        ? ''
-                        : ' Tap this warning to continue anyway.'
-                    }`}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-            <View style={look.confirmActions}>
-              <View style={look.confirmAction}>
-                <WhiteButtonV2
-                  testID="mbsx-confirm-cancel"
-                  textValue="Cancel"
-                  onPress={() => setConfirming(false)}
-                  disabled={busy}
-                />
-              </View>
-              <View style={look.confirmAction}>
-                <BlueButtonV2
-                  testID="mbsx-submit"
-                  textValue="Get Offers"
-                  loading={busy}
-                  onPress={submit}
-                  disabled={!canSubmit}
-                />
-              </View>
-            </View>
-          </>
-        ) : null}
-      </ScrollView>
-      {prompt}
+      </SwapFormScrollView>
     </View>
   );
 };
 
 const look = StyleSheet.create({
-  section: {
-    fontFamily: 'Satoshi Variable',
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#747E87',
-    marginBottom: 8,
-    marginTop: 4,
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 22,
-    borderCurve: 'continuous',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    marginBottom: 8,
-  },
-  amountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  amount: {
-    flex: 1,
-    minHeight: 48,
-    fontSize: 36,
-    color: colors.text,
-    paddingVertical: 4,
-    textAlignVertical: 'center',
-  },
-  coinPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: 6,
-  },
-  coinCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 22,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    marginRight: 8,
-  },
-  coinLogo: {
-    width: 32,
-    height: 32,
-  },
-  coinPillText: {
-    fontFamily: 'Satoshi Variable',
-    fontWeight: '700',
-    color: colors.text,
-    fontSize: 14,
-  },
-  chevron: {
-    width: 10,
-    height: 10,
-    marginLeft: 6,
-    tintColor: '#747E87',
-    transform: [{rotate: '90deg'}],
-  },
-  coinMenu: {
-    marginTop: 8,
-    borderRadius: 12,
-    backgroundColor: '#F4F7FB',
-    overflow: 'hidden',
-  },
-  coinOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  fiatLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 1,
-  },
-  fiatLineBelow: {
-    marginTop: 6,
-  },
-  fiatInput: {
-    minWidth: 12,
-    color: '#747E87',
-    fontSize: 14,
-    padding: 0,
-  },
-  fiat: {
-    fontFamily: 'Satoshi Variable',
-    color: '#747E87',
-    fontSize: 14,
-    marginLeft: 4,
-  },
-  max: {
-    fontFamily: 'Satoshi Variable',
-    color: '#2C72FF',
-    fontWeight: '700',
-    fontSize: 14,
-  },
   flipWrap: {
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-    marginBottom: 0,
+    alignSelf: 'center',
     zIndex: 2,
-  },
-  flipLine: {
-    position: 'absolute',
-    left: 28,
-    right: 28,
-    height: 1,
-    backgroundColor: '#E4E8EE',
+    marginVertical: -18,
   },
   flip: {
-    width: 42,
-    height: 42,
+    width: 46,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    boxShadow: [
+      {offsetX: 0, offsetY: 3, blurRadius: 12, color: 'rgba(26, 56, 98, 0.16)'},
+    ],
   },
   flipIcon: {
-    width: 18,
-    height: 18,
-    tintColor: '#8B93A7',
-    transform: [{rotate: '90deg'}],
+    width: 21,
+    height: 21,
+    tintColor: colors.primary,
+    resizeMode: 'contain',
   },
-  receiverRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  receiverPickFlex: {
-    flex: 1,
-    marginTop: 0,
-  },
-  receiver: {
-    flex: 1,
-    marginTop: 16,
-    borderRadius: 22,
-    backgroundColor: '#F4F7FB',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontFamily: 'Satoshi Variable',
-    fontWeight: '700',
-    color: colors.text,
-    fontSize: 14,
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#F4F7FB',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 8,
-  },
-  iconBtnOff: {
-    opacity: 0.4,
-  },
-  toolIcon: {
-    width: 18,
-    height: 18,
-    tintColor: '#484859',
-  },
-  receiverPick: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 10,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: '#2C72FF',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  receiverPickText: {
-    flex: 1,
-    fontFamily: 'Satoshi Variable',
-    fontWeight: '700',
-    color: '#2C72FF',
-    fontSize: 14,
-    marginRight: 8,
-  },
-  receiverAddr: {
-    flex: 1,
-    fontFamily: 'Satoshi Variable',
-    color: '#747E87',
-    fontSize: 13,
-    marginLeft: 8,
-  },
-  emptyReceivers: {
-    fontFamily: 'Satoshi Variable',
-    color: '#747E87',
-    fontSize: 14,
-    padding: 14,
-  },
-  manage: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  saved: {
-    fontFamily: 'Satoshi Variable',
-    fontWeight: '700',
-    color: '#2C72FF',
-    fontSize: 14,
-  },
-  unconfirmed: {
-    fontFamily: 'Satoshi Variable',
-    color: '#747E87',
-    fontSize: 13,
-    marginTop: 6,
-  },
-  quote: {
-    backgroundColor: '#fff',
-    borderRadius: 22,
-    borderCurve: 'continuous',
-    paddingHorizontal: 16,
-    marginTop: 8,
-    marginBottom: 8,
-  },
-  quoteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-  },
-  quoteRowLine: {
-    borderTopWidth: 1,
-    borderTopColor: '#EEF1F5',
-  },
-  quoteLabel: {
-    flexShrink: 1,
-    marginRight: 12,
-    fontFamily: 'Satoshi Variable',
-    fontWeight: '700',
-    color: '#747E87',
-    fontSize: 14,
-  },
-  quoteValue: {
-    fontFamily: 'Satoshi Variable',
-    fontWeight: '700',
-    color: colors.text,
-    fontSize: 14,
-    textAlign: 'right',
-  },
-  quoteFee: {
-    fontFamily: 'Satoshi Variable',
-    color: '#747E87',
-    fontSize: 13,
-    paddingVertical: 12,
-  },
-  advancedToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-  },
-  advancedLabel: {
-    fontFamily: 'Satoshi Variable',
-    fontWeight: '700',
-    color: '#747E87',
-    fontSize: 13,
-  },
-  chevronOpen: {
-    transform: [{rotate: '270deg'}],
-  },
-  settingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 44,
-  },
-  settingRowLine: {
-    borderTopWidth: 1,
-    borderTopColor: '#E8E8E8',
-  },
-  settingLabel: {
-    fontFamily: 'Satoshi Variable',
-    fontWeight: '700',
-    color: colors.text,
-    fontSize: 14,
-  },
-  settingValue: {
-    fontFamily: 'Satoshi Variable',
-    fontWeight: '700',
-    color: '#747E87',
-    fontSize: 14,
-  },
-  scroller: {
-    flex: 1,
-  },
-  offerAction: {
-    marginVertical: 8,
-  },
-  confirmCard: {
-    backgroundColor: '#fff',
-    borderRadius: 22,
-    borderCurve: 'continuous',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    marginBottom: 8,
-  },
-  confirmTitle: {
-    fontFamily: 'Satoshi Variable',
-    fontWeight: '700',
-    fontSize: 16,
-    color: colors.text,
-    marginBottom: 8,
-  },
-  confirmLine: {
+  note: {
     fontFamily: 'Satoshi Variable',
     fontSize: 14,
-    color: colors.text,
-    marginTop: 4,
-  },
-  confirmNote: {
-    fontFamily: 'Satoshi Variable',
-    fontSize: 12,
-    color: '#747E87',
-    marginTop: 4,
-  },
-  confirmActions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  confirmAction: {
-    flex: 1,
-    marginVertical: 0,
+    color: colors.textSecondary,
+    lineHeight: 20,
   },
 });
 

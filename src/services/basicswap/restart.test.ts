@@ -11,9 +11,7 @@ import {
   saveWalletSeed,
   coinsInUse,
   confirmLegacyOwner,
-  firstStartDue,
   resumeIfNeeded,
-  saveFirstStart,
   swapDataOwnershipIssue,
   start,
 } from './index';
@@ -373,7 +371,7 @@ describe('saveWalletSeed', () => {
     finishStart(0);
     await starting;
     await clearing;
-    // The start's own unlink is of its first-start choice, done with it
+    // Initialisation successfully consumed the pending recovery plan.
     expect(order).toEqual([
       `unlink ${MBSX_ROOT_DIR}/first_start`,
       'stop',
@@ -483,7 +481,6 @@ describe('saveWalletSeed', () => {
     expect(paths.has(keyIdPath)).toBe(false);
     expect(RNFS.unlink).not.toHaveBeenCalled();
 
-    await expect(firstStartDue()).resolves.toBeNull();
     await expect(start()).rejects.toThrow('no ownership record');
     expect(nitro.setMainExtkey).not.toHaveBeenCalled();
     expect(nitro.initialise).not.toHaveBeenCalled();
@@ -533,7 +530,11 @@ describe('saveWalletSeed', () => {
       'utf8',
     );
     expect(RNFS.moveFile).toHaveBeenCalledWith(keyIdPath + '.tmp', keyIdPath);
-    expect(order.slice(0, 2)).toEqual([`write ${keyIdPath}.tmp`, 'initialise']);
+    expect(order.slice(0, 3)).toEqual([
+      `write ${MBSX_ROOT_DIR}/first_start`,
+      `write ${keyIdPath}.tmp`,
+      'initialise',
+    ]);
   });
 
   it('forgets the pins a config migration listed once the module starts', async () => {
@@ -606,7 +607,7 @@ describe('the first start', () => {
   const nitro = NitroBSX as unknown as Record<string, jest.Mock>;
   const files: Record<string, string> = {};
   const keyIdPath = `${MBSX_ROOT_DIR}/key_id`;
-  const choicePath = `${MBSX_ROOT_DIR}/first_start`;
+  const planPath = `${MBSX_ROOT_DIR}/first_start`;
   const recoveredPath = `${MBSX_ROOT_DIR}/seed_recovered`;
   let running = false;
 
@@ -656,6 +657,10 @@ describe('the first start', () => {
     });
   });
 
+  afterEach(() => {
+    for (const path of Object.keys(files)) delete files[path];
+  });
+
   const recovery = async () => {
     await start();
     return {
@@ -664,19 +669,19 @@ describe('the first start', () => {
     };
   };
 
-  it('recovers or skips as the choice says, then drops the choice', async () => {
-    files[choicePath] = JSON.stringify({recover: true});
+  it('finishes an interrupted recovery plan and then clears it', async () => {
+    files[planPath] = JSON.stringify({recover: true});
     expect(await recovery()).toEqual({birthday: [['2026-11-18']], skipped: 0});
-    expect(choicePath in files).toBe(false);
+    expect(planPath in files).toBe(false);
 
     running = false;
     delete files[keyIdPath];
     nitro.setRestoreBirthday.mockClear();
-    files[choicePath] = JSON.stringify({recover: false});
+    files[planPath] = JSON.stringify({recover: false});
     expect(await recovery()).toEqual({birthday: [], skipped: 1});
   });
 
-  it("without a choice, recovers only a recovered seed's new datadir", async () => {
+  it('only restores swaps for a recovered seed in a new data directory', async () => {
     files[recoveredPath] = 'c'.repeat(40);
     expect(await recovery()).toEqual({birthday: [['2026-11-18']], skipped: 0});
 
@@ -692,18 +697,14 @@ describe('the first start', () => {
     expect(await recovery()).toEqual({birthday: [], skipped: 0});
   });
 
-  it("is due on a datadir new to the seed, defaulting to the seed's recovery", async () => {
-    expect(await firstStartDue()).toEqual({recovered: false});
+  it('keeps the automatic recovery plan when the first start is interrupted', async () => {
     files[recoveredPath] = 'c'.repeat(40);
-    expect(await firstStartDue()).toEqual({recovered: true});
-    files[recoveredPath] = 'd'.repeat(40);
-    expect(await firstStartDue()).toEqual({recovered: false});
-
-    files[choicePath] = JSON.stringify({recover: false});
-    expect(await firstStartDue()).toBeNull();
-    delete files[choicePath];
-    files[keyIdPath] = 'c'.repeat(40);
-    expect(await firstStartDue()).toBeNull();
+    nitro.initialise.mockResolvedValueOnce(-1);
+    await expect(start()).rejects.toThrow('failed to initialise');
+    expect(files[keyIdPath]).toBe('c'.repeat(40));
+    nitro.setRestoreBirthday.mockClear();
+    expect(await recovery()).toEqual({birthday: [['2026-11-18']], skipped: 0});
+    expect(planPath in files).toBe(false);
   });
 
   it('recognizes an empty placeholder but preserves possible SQLite recovery files', async () => {
@@ -711,11 +712,9 @@ describe('the first start', () => {
     files[db] = '';
     (RNFS.stat as jest.Mock).mockResolvedValue({size: 0, isFile: () => true});
     try {
-      await expect(firstStartDue()).resolves.toEqual({recovered: false});
       await expect(swapDataOwnershipIssue()).resolves.toBeNull();
       for (const suffix of ['-wal', '-shm', '-journal']) {
         files[db + suffix] = '';
-        await expect(firstStartDue()).resolves.toBeNull();
         await expect(swapDataOwnershipIssue()).resolves.toBe('unverified');
         delete files[db + suffix];
       }
@@ -725,28 +724,6 @@ describe('the first start', () => {
         isFile: () => true,
       });
     }
-  });
-
-  it('saves the coins chosen, never turning off the host coin, and the choice', async () => {
-    await saveFirstStart({ltc: false, btc: false, xmr: true}, true);
-    const change = (updateConfig as jest.Mock).mock.lastCall[0];
-    expect(
-      change({
-        chain: 'regtest',
-        coins: {
-          ltc: {enabled: true, wallet: {type: 'host'}},
-          btc: {enabled: true},
-          xmr: {enabled: false},
-          part: {enabled: true},
-        },
-      }).coins,
-    ).toEqual({
-      ltc: {enabled: true, wallet: {type: 'host'}},
-      btc: {enabled: false},
-      xmr: {enabled: true},
-      part: {enabled: true},
-    });
-    expect(JSON.parse(files[choicePath])).toEqual({recover: true});
   });
 });
 
@@ -763,14 +740,14 @@ describe('coinsInUse', () => {
     nitro.listSwaps.mockReturnValue({
       swaps: [
         {state: 'SCRIPT_COIN_LOCKED', coin_from: 'LTC', coin_to: 'XMR'},
-        {state: 'COMPLETED', coin_from: 'LTC', coin_to: 'FIRO'},
+        {state: 'COMPLETED', coin_from: 'LTC', coin_to: 'RETIRED'},
       ],
     });
     nitro.listDeposits.mockReturnValue({
       deposits: [
         {state: 'RECOVERED', coin: 'BTC'},
         {state: 'WAITING', coin: 'XMR'},
-        {state: 'SWEPT', coin: 'PART'},
+        {state: 'SWEPT', coin: 'RETIRED'},
       ],
     });
     await start();

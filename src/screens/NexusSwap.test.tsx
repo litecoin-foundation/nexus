@@ -1,7 +1,7 @@
 import React from 'react';
 import {StyleSheet, Text} from 'react-native';
 import Animated from 'react-native-reanimated';
-import {act, render} from '@testing-library/react-native';
+import {act, fireEvent, render} from '@testing-library/react-native';
 import {configureStore} from '@reduxjs/toolkit';
 import {Provider} from 'react-redux';
 import {GestureDetector} from 'react-native-gesture-handler';
@@ -11,6 +11,7 @@ import BasicSwapStack from '../navigation/BasicSwapStack';
 import TabScreenHeader from '../components/TabScreenHeader';
 import mbsx, {setRunning, setConsentDue} from '../reducers/basicswap';
 import {useSwapSession} from '../components/BasicSwap/useSwapSession';
+import {useGlassSwapFeedPublisher} from '../components/glassChromeFeeds';
 
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: React.EffectCallback) =>
@@ -31,15 +32,11 @@ jest.mock('../navigation/BasicSwapStack', () =>
     ),
   ),
 );
-jest.mock(
-  '../components/BasicSwap/StartingScreen',
-  () => () =>
-    require('react').createElement(
-      require('react-native').Text,
-      {},
-      'Swap startup',
-    ),
-);
+jest.mock('../services/basicswap', () => ({}));
+jest.mock('../services/basicswap/consent', () => ({
+  acceptTerms: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('../services/basicswap/rates', () => ({refreshRates: jest.fn()}));
 jest.mock('../components/BasicSwap/BridgeStatus', () => () => null);
 jest.mock('../components/BasicSwap/AnchorDispute', () => () => null);
 jest.mock('../components/BasicSwap/ScanBanner', () => () => null);
@@ -56,6 +53,7 @@ jest.mock('../components/ScreenHeader', () => ({
   useScreenHeaderLayout: () => ({cardHeight: 100}),
 }));
 jest.mock('../components/glassChromeFeeds', () => ({
+  SwapFormContext: require('react').createContext(null),
   useGlassWalletFeed: () => null,
   useGlassSwapFeedPublisher: jest.fn(),
 }));
@@ -75,8 +73,13 @@ jest.mock('../animations/useNewMainAnims', () => ({
   getFoldedTopHalfHeight: () => 400,
   getNewMainSheetPoints: () => ({}),
 }));
+jest.mock('../animations/tabScreenTransitions', () => ({
+  ...jest.requireActual('../animations/tabScreenTransitions'),
+  tabGradientHeight: (_progress: number, _from: number, target: number) =>
+    target,
+}));
 
-const navigation = {popTo: jest.fn(), dispatch: jest.fn()};
+const navigation = {popTo: jest.fn(), dispatch: jest.fn(), navigate: jest.fn()};
 const mount = (accepted: boolean) => {
   const store = configureStore({reducer: {mbsx}});
   store.dispatch(setRunning(true));
@@ -115,6 +118,29 @@ it('keeps swap content unmounted while the persisted agreement is being checked'
   const {view} = mount(true);
   expect(view.getByLabelText('Loading swaps')).toBeTruthy();
   expect(BasicSwapStack).not.toHaveBeenCalled();
+});
+
+it('opens the swap form as soon as consent is accepted, before the bridge connects', async () => {
+  const {view, store} = mount(false);
+  act(() => {
+    store.dispatch(setRunning(false));
+  });
+  fireEvent.press(view.getByTestId('mbsx-consent-accept'));
+  expect(await view.findByText('Swap form')).toBeTruthy();
+  expect(store.getState().mbsx.running).toBe(false);
+  expect(view.queryByTestId('mbsx-consent')).toBeNull();
+  expect(view.queryByTestId('mbsx-starting')).toBeNull();
+  expect(
+    jest.mocked(useGlassSwapFeedPublisher).mock.lastCall![0].form,
+  ).not.toBeNull();
+});
+
+it('opens the standalone settings stack from the Swaps header', () => {
+  mount(true);
+  act(() => jest.mocked(TabScreenHeader).mock.lastCall![0].onToggleDrawer());
+  expect(navigation.navigate).toHaveBeenCalledWith('NexusSwapStack', {
+    screen: 'MbsxSettings',
+  });
 });
 
 it.each([
@@ -157,6 +183,24 @@ it.each([
     );
   },
 );
+
+it('extends only the swap form behind the glass bar', () => {
+  const {view} = mount(true);
+  const currentFeed = () =>
+    jest.mocked(useGlassSwapFeedPublisher).mock.lastCall![0];
+  const bottom = () =>
+    StyleSheet.flatten(view.getByTestId('nexus-swap-content').props.style)
+      .bottom;
+  expect(currentFeed().form).not.toBeNull();
+  expect(bottom()).toBe(0);
+  const {onScreenChange} = jest.mocked(BasicSwapStack).mock.lastCall![0];
+  act(() => onScreenChange('SwapList', {} as any));
+  expect(currentFeed().form).toBeNull();
+  expect(bottom()).toBeGreaterThan(0);
+  act(() => onScreenChange('CreateSwap', {} as any));
+  expect(currentFeed().form).not.toBeNull();
+  expect(bottom()).toBe(0);
+});
 
 it('keeps the current form mounted through a native engine reconnect', () => {
   const unmount = jest.fn();

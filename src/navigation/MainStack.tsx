@@ -12,6 +12,7 @@ import NexusSwap from '../screens/NexusSwap';
 import SearchTransaction from '../screens/Wallet/SearchTransaction';
 import ShopAccountDrawerContent from '../components/Drawers/ShopAccountDrawerContent';
 import GlassChrome from '../components/GlassChrome';
+import {DropdownHost} from '../components/DropdownLayer';
 import ShopHeader from '../components/ShopHeader';
 import {GlassChromeProvider} from '../components/glassChromeFeeds';
 import {CardUnderlayProvider} from '../components/cardUnderlay';
@@ -94,8 +95,10 @@ const MainLayout = ({state, navigation, children}: MainLayoutProps) => {
     <MainTabHeaderOriginContext.Provider
       value={typeof origin === 'number' ? origin : null}>
       <View style={styles.host}>
-        {children}
-        <GlassChrome navigation={navigation} routeName={route.name} />
+        <DropdownHost>
+          {children}
+          <GlassChrome navigation={navigation} routeName={route.name} />
+        </DropdownHost>
       </View>
     </MainTabHeaderOriginContext.Provider>
   );

@@ -1,5 +1,6 @@
 import {NavigatorScreenParams} from '@react-navigation/native';
 import type {SupportArticle} from '../services/support';
+import type {SwapOrder} from '../components/BasicSwap/useSwapQuote';
 
 export type RootStackParamList = {
   Loading: undefined;
@@ -19,15 +20,25 @@ export type AlertsStackParamList = {
   Dial: {identifier: string};
 };
 
+// Only these routes share the Swaps tab and its glass navigation.
 export type BasicSwapStackParamList = {
-  CreateSwap: {scanData?: string} | undefined;
-  AddressList: undefined;
-  CoinAddresses: {coin: string; scanData?: string};
+  CreateSwap: {scanData?: string; submitted?: boolean} | undefined;
   SwapList: undefined;
   SwapDetail: {swapId: string};
   RequestList: undefined;
   RequestDetail: {requestId: string};
   PayInDetail: {depositId: string};
+};
+
+export type NexusSwapStackParamList = {
+  ReviewSwap: {
+    order: SwapOrder;
+    form: {source: string; target: string};
+    account: string;
+    slippage: string | null;
+  };
+  AddressList: undefined;
+  CoinAddresses: {coin: string; scanData?: string};
   MbsxSettings: undefined;
   ElectrumServers: {coin: string};
   ElectrumServer: {coin: string; index: number};
@@ -70,6 +81,7 @@ export type NewWalletStackParamList = {
   Main: NavigatorScreenParams<MainStackParamList>;
   SettingsStack: undefined;
   NexusShopStack: undefined;
+  NexusSwapStack: NavigatorScreenParams<NexusSwapStackParamList>;
   AlertsStack: undefined;
   Scan: {
     returnRoute: string;

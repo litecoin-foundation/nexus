@@ -2,7 +2,6 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {
-  firstStartDue,
   getInfo,
   onBridgeState,
   onMessage,
@@ -19,7 +18,6 @@ import {
   setConnected,
   setConsentDue,
   setError,
-  setFirstStart,
   setRunning,
   setStartupStep,
   setTorApplied,
@@ -47,30 +45,17 @@ export const useSwapSession = () => {
     const unmountSection = mountSection();
 
     const begin = async () => {
-      setCheckedConsent(false);
       const tor = torRef.current;
       dispatch(setError(null));
       dispatch(setStartupStep(null));
       dispatch(setTorApplied(null));
-      dispatch(setFirstStart(null));
       const needsConsent = await consentDue().catch(() => true);
       if (left) {
         return;
       }
       dispatch(setConsentDue(needsConsent));
-      if (needsConsent) {
-        setCheckedConsent(true);
-        return;
-      }
-      const due = await firstStartDue();
-      if (left) {
-        return;
-      }
       setCheckedConsent(true);
-      if (due) {
-        dispatch(setFirstStart(due));
-        return;
-      }
+      if (needsConsent) return;
       await start(tor);
       if (!left) {
         dispatch(setTorApplied(tor));

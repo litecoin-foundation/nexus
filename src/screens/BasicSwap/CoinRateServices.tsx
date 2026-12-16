@@ -26,10 +26,10 @@ import type {RateServices, RateSource, SourceResult} from '../../services/basics
 import {useUnsavedDraftGuard} from './settingsDraft';
 import {swapCards} from '../../theme/basicswap/swapCards';
 import {getMbsxStyles} from '../../theme/basicswap';
-import type {BasicSwapStackParamList} from '../../navigation/types';
+import type {NexusSwapStackParamList} from '../../navigation/types';
 import {useShowUtcTimes} from '../../utils/basicswap/stateText';
 
-type Props = StackScreenProps<BasicSwapStackParamList, 'CoinRateServices'>;
+type Props = StackScreenProps<NexusSwapStackParamList, 'CoinRateServices'>;
 
 const PLANS: RateServices['coingecko']['plan'][] = ['demo', 'pro'];
 const PLAN_LABELS: Record<(typeof PLANS)[number], string> = {
@@ -101,7 +101,7 @@ const CoinRateServices: React.FC<Props> = () => {
     draft !== null &&
     JSON.stringify(draft) !== JSON.stringify(saved);
 
-  useUnsavedDraftGuard(dirty, 'CoinRateServices', () => {
+  useUnsavedDraftGuard(dirty, () => {
     unsaved = null;
     setDraftState(saved);
   });

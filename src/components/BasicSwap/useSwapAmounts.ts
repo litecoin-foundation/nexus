@@ -118,6 +118,9 @@ export const coinString = (n: number | null): string => {
 const usdString = (n: number | null): string =>
   n === null || !Number.isFinite(n) || n <= 0 ? '' : n.toFixed(2);
 
+const coinFromFiat = (amount: number | null, price: number | null) =>
+  coinString(amount !== null && price ? amount / price : null);
+
 const deriveAmounts = (
   prev: SwapAmounts,
   side: AmountSide,
@@ -136,10 +139,7 @@ const deriveAmounts = (
   // Kept unrounded.
   const sideUsdValue =
     unit === 'usd' ? typed : typed !== null && price ? typed * price : null;
-  const sideCoin =
-    unit === 'coin'
-      ? raw
-      : coinString(typed !== null && price ? typed / price : null);
+  const sideCoin = unit === 'coin' ? raw : coinFromFiat(typed, price);
   const sideUsd = unit === 'usd' ? raw : usdString(sideUsdValue);
 
   const next = {...EMPTY};
@@ -177,25 +177,19 @@ const deriveAmounts = (
 /**
  * The four values behind two amount fields, each with a fiat twin.
  *
- * Every edit rewrites all four from the one the user typed, so no field is ever
- * derived from a derived value and there is no feedback loop. The typed field is
- * authoritative and travels to the module verbatim.
+ * With market pricing on, the last edit determines both sides. In manual
+ * mode each side is independent. Always preserve the typed field verbatim.
  */
 export const useSwapAmounts = (
   priceFrom: string | undefined,
   priceTo: string | undefined,
   slippage: number = DEFAULT_SLIPPAGE,
   currency?: string,
+  fixedRate = true,
 ) => {
   const [amounts, setAmounts] = useState<SwapAmounts>(EMPTY);
-  // basicswap's rate_lock, "Fix rate", and on by default for the same reason:
-  // holding the rate and deriving the other amount is what a user wants almost
-  // always. Off, both amounts stand as typed and the rate is whatever they imply.
-  const [fixedRate, setFixedRate] = useState(true);
-
   const pFrom = priceFrom ? num(priceFrom) : null;
   const pTo = priceTo ? num(priceTo) : null;
-  const canConvert = pFrom !== null && pTo !== null;
 
   const typed = useRef<AmountInput | null>(null);
   const pricedIn = useRef(currency);
@@ -219,14 +213,29 @@ export const useSwapAmounts = (
     }));
   }, [amounts, currency, pFrom, pTo]);
 
-  const derivedAt = useRef(slippage);
+  // In manual mode either fiat input can be waiting for its own quote.
+  // Fill only missing conversions so later polls leave the amounts alone.
+  useEffect(() => {
+    if (fixedRate) return;
+    setAmounts(prev => {
+      const fromCoin = prev.fromCoin || coinFromFiat(num(prev.fromUsd), pFrom);
+      const toCoin = prev.toCoin || coinFromFiat(num(prev.toUsd), pTo);
+      if (fromCoin === prev.fromCoin && toCoin === prev.toCoin) return prev;
+      return {...prev, fromCoin, toCoin};
+    });
+  }, [fixedRate, pFrom, pTo]);
+
+  // The form opens while the bridge is connecting. Fill the other side
+  // when the first price arrives, then keep it stable across price polls.
+  const activeRate = fixedRate && pFrom && pTo ? slippage : null;
+  const derivedAt = useRef(activeRate);
   useEffect(() => {
     const last = typed.current;
-    if (derivedAt.current === slippage) {
+    if (derivedAt.current === activeRate) {
       return;
     }
-    derivedAt.current = slippage;
-    if (last !== null) {
+    derivedAt.current = activeRate;
+    if (activeRate !== null && last !== null) {
       setAmounts(prev =>
         deriveAmounts(
           prev,
@@ -240,7 +249,7 @@ export const useSwapAmounts = (
         ),
       );
     }
-  }, [fixedRate, pFrom, pTo, slippage]);
+  }, [activeRate, fixedRate, pFrom, pTo, slippage]);
 
   const setAmount = useCallback(
     (side: AmountSide, unit: AmountUnit, raw: string) => {
@@ -290,23 +299,5 @@ export const useSwapAmounts = (
     setAmounts(EMPTY);
   }, []);
 
-  // How far the receive side sits from the send side in value. Negative means
-  // receiving less than sending, which is the direction that costs the user.
-  const fromUsd = num(amounts.fromUsd);
-  const toUsd = num(amounts.toUsd);
-  const valueDeviation =
-    canConvert && fromUsd !== null && toUsd !== null
-      ? (toUsd - fromUsd) / fromUsd
-      : null;
-
-  return {
-    fixedRate,
-    setFixedRate,
-    amounts,
-    setAmount,
-    recalculate,
-    reset,
-    canConvert,
-    valueDeviation,
-  };
+  return {amounts, setAmount, recalculate, reset};
 };

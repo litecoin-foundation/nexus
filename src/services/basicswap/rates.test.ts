@@ -78,13 +78,13 @@ describe('fetchRates', () => {
       url.includes('coinbase')
         ? reply(coinbase(url.includes('LTC') ? 80 : 100000))
         : url.includes('coingecko')
-          ? reply(gecko({particl: 0.2}))
+          ? reply({})
           : url.includes('coinpaprika')
             ? reply({}, 404)
             : reply(kraken(350)),
     );
     const {rates, results} = await fetchRates(
-      ['LTC', 'BTC', 'PART', 'XMR'],
+      ['LTC', 'BTC', 'XMR'],
       DEFAULT_RATE_SERVICES,
       false,
       {},
@@ -93,14 +93,13 @@ describe('fetchRates', () => {
     expect(rates).toEqual({
       LTC: {usd: 80, source: 'coinbase', at: NOW},
       BTC: {usd: 100000, source: 'coinbase', at: NOW},
-      PART: {usd: 0.2, source: 'coingecko', at: NOW},
       XMR: {usd: 350, source: 'kraken', at: NOW},
     });
     const urls = fetchMock.mock.calls.map(call => call[0]);
     expect(urls).toEqual([
       'https://api.exchange.coinbase.com/products/LTC-USD/ticker',
       'https://api.exchange.coinbase.com/products/BTC-USD/ticker',
-      'https://api.coingecko.com/api/v3/simple/price?ids=particl,monero&vs_currencies=usd&include_last_updated_at=true',
+      'https://api.coingecko.com/api/v3/simple/price?ids=monero&vs_currencies=usd&include_last_updated_at=true',
       'https://api.coinpaprika.com/v1/tickers/xmr-monero?quotes=USD',
       'https://api.kraken.com/0/public/Ticker?pair=XXMRZUSD',
     ]);
@@ -203,7 +202,7 @@ describe('fetchRates', () => {
       url.includes('coingecko') ? reply({}) : reply(paprika(80)),
     );
     await fetchRates(
-      ['PART'],
+      ['XMR'],
       withKeys({
         coingecko: {key: 'gk', plan: 'demo'},
         coinpaprika: {key: 'pk'},
@@ -225,7 +224,7 @@ describe('fetchRates', () => {
 
     fetchMock.mockClear();
     await fetchRates(
-      ['PART'],
+      ['XMR'],
       withKeys({coingecko: {key: 'gk', plan: 'pro'}}),
       false,
       {},
@@ -322,11 +321,11 @@ describe('startRateFetcher', () => {
       coins: {
         ltc: {enabled: true},
         btc: {enabled: false},
-        part: {enabled: true},
+        xmr: {enabled: true},
       },
     });
     fetchMock.mockImplementation(() =>
-      reply(gecko({litecoin: 80, particl: 0.2})),
+      reply(gecko({litecoin: 80, monero: 350})),
     );
   });
 
@@ -362,7 +361,7 @@ describe('startRateFetcher', () => {
     await settle();
     expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
       'https://api.exchange.coinbase.com/products/LTC-USD/ticker',
-      expect.stringContaining('ids=litecoin,particl&'),
+      expect.stringContaining('ids=litecoin,monero&'),
     ]);
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({type: 'mbsx/ratesFetched'}),

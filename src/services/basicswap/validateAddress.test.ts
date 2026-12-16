@@ -42,9 +42,9 @@ describe('validateAddress', () => {
 
   it('is false for a coin native has no interface for', () => {
     nativeValidate.mockImplementationOnce(() => {
-      throw new Error("Unable to get coin interface for 'FIRO'");
+      throw new Error("Unable to get coin interface for 'XMR'");
     });
-    expect(validateAddress('FIRO', 'a-firo-address')).toBe(false);
+    expect(validateAddress('XMR', 'an-xmr-address')).toBe(false);
   });
 });
 
@@ -64,8 +64,8 @@ describe('addressErrorText', () => {
     nativeError.mockReturnValueOnce('invalid');
     expect(addressErrorText('LTC', 'junk')).toBe('Not a LTC address');
     nativeError.mockImplementationOnce(() => {
-      throw new Error("Unable to get coin interface for 'FIRO'");
+      throw new Error("Unable to get coin interface for 'XMR'");
     });
-    expect(addressErrorText('FIRO', 'junk')).toBe('Not a FIRO address');
+    expect(addressErrorText('XMR', 'junk')).toBe('Not a XMR address');
   });
 });

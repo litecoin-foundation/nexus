@@ -377,8 +377,16 @@ describe('PayInDetail', () => {
       coins: {BTC: {}, LTC: {}, XMR: {}},
     });
     try {
+      jest
+        .requireActual('react-native/jest/MockNativeMethods')
+        .default.measureInWindow.mockImplementation(
+          (measure: (...rect: number[]) => void) => measure(245, 432, 105, 46),
+        );
       const shown = renderScreen(recovered());
-      expect(await shown.findByTestId('mbsx-payin-coin-to-LTC')).toBeTruthy();
+      const picker = await shown.findByTestId('mbsx-payin-coin-to-pill');
+      expect(shown.queryByTestId('mbsx-payin-coin-to-LTC')).toBeNull();
+      fireEvent.press(picker);
+      expect(shown.getByTestId('mbsx-payin-coin-to-LTC')).toBeTruthy();
       expect(shown.queryByTestId('mbsx-payin-coin-to-BTC')).toBeNull();
       expect(shown.getByTestId('mbsx-payin-requote')).toHaveTextContent(
         'Request Swap',
@@ -406,6 +414,7 @@ describe('PayInDetail', () => {
         account: 'main',
       });
 
+      fireEvent.press(picker);
       fireEvent.press(shown.getByTestId('mbsx-payin-coin-to-XMR'));
       expect(shown.getByTestId('mbsx-payin-requote')).toBeDisabled();
       fireEvent.changeText(

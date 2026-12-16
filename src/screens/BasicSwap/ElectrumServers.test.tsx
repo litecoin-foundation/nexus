@@ -47,7 +47,7 @@ const draft = (electrumx: object[]) => ({
   debug: false,
   bridge_host: 'wss://glue:1',
   bridge_pubkey: `02${'ab'.repeat(32)}`,
-  coins: {part: {enabled: true, electrumx}},
+  coins: {btc: {enabled: true, electrumx}},
 });
 
 const navigate = jest.fn();
@@ -64,7 +64,7 @@ const renderList = (config: ReturnType<typeof draft>) => {
       <ScreenSizeContext.Provider value={screenSize}>
         <ElectrumServers
           navigation={{navigate} as any}
-          route={{params: {coin: 'part'}} as any}
+          route={{params: {coin: 'btc'}} as any}
         />
       </ScreenSizeContext.Provider>
     </Provider>,
@@ -80,7 +80,7 @@ describe('ElectrumServers', () => {
   it('labels each server by what the module made of it', () => {
     (getInfo as jest.Mock).mockReturnValue({
       coins: {
-        PART: {
+        BTC: {
           electrum_servers: [
             {url: 'tcp://a:1', state: 'active', live: true, error: ''},
             {
@@ -120,7 +120,7 @@ describe('ElectrumServers', () => {
     fireEvent.press(view.getByTestId('mbsx-servers-save'));
     await waitFor(() =>
       expect(view.getByTestId('mbsx-servers-error')).toHaveTextContent(
-        'Servers kept connected for part must be a whole number, at least 1',
+        'Servers kept connected for btc must be a whole number, at least 1',
       ),
     );
     expect(applyConfig).not.toHaveBeenCalled();
@@ -128,7 +128,7 @@ describe('ElectrumServers', () => {
     fireEvent.changeText(view.getByTestId('mbsx-servers-cap'), '1');
     fireEvent.press(view.getByTestId('mbsx-servers-save'));
     await waitFor(() => expect(applyConfig).toHaveBeenCalledTimes(1));
-    const saved = (applyConfig as jest.Mock).mock.calls[0][0].coins.part;
+    const saved = (applyConfig as jest.Mock).mock.calls[0][0].coins.btc;
     expect(saved.max_electrum_servers).toBe(1);
     expect(saved.electrumx).toEqual([
       {url: 'tcp://a:1'},
@@ -142,7 +142,7 @@ describe('ElectrumServers', () => {
     fireEvent(view.getByTestId('mbsx-server-enabled-0'), 'valueChange', false);
     fireEvent.press(view.getByTestId('mbsx-servers-save'));
     await waitFor(() => expect(alert).toHaveBeenCalled());
-    expect(alert.mock.calls[0][1]).toContain('part has no enabled server');
+    expect(alert.mock.calls[0][1]).toContain('btc has no enabled server');
     expect(applyConfig).not.toHaveBeenCalled();
     await act(async () => {
       alert.mock.calls[0][2]!.find(button => button.text === 'Save')!
@@ -154,12 +154,12 @@ describe('ElectrumServers', () => {
   it('adds a server and opens it', () => {
     const {store, view} = renderList(draft([{url: 'tcp://a:1'}]));
     fireEvent.press(view.getByTestId('mbsx-add-server'));
-    expect(store.getState().mbsx.settingsDraft?.coins.part.electrumx).toEqual([
+    expect(store.getState().mbsx.settingsDraft?.coins.btc.electrumx).toEqual([
       {url: 'tcp://a:1'},
       {url: ''},
     ]);
     expect(navigate).toHaveBeenCalledWith('ElectrumServer', {
-      coin: 'part',
+      coin: 'btc',
       index: 1,
     });
   });

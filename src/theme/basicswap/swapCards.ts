@@ -3,9 +3,7 @@ import {StyleSheet} from 'react-native';
 export const COIN_ICONS: Record<string, number> = {
   LTC: require('../../assets/images/coins/ltc.png'),
   BTC: require('../../assets/images/coins/btc.png'),
-  PART: require('../../assets/images/coins/part.png'),
   XMR: require('../../assets/images/coins/xmr.png'),
-  FIRO: require('../../assets/images/coins/firo.png'),
   BCH: require('../../assets/images/coins/bch.png'),
   DASH: require('../../assets/images/coins/dash.png'),
   DCR: require('../../assets/images/coins/dcr.png'),
@@ -19,7 +17,7 @@ export const coinPlate = (ticker?: string) => {
     return '#F4F7FB';
   }
   // These files already include their own badge, so a plate shows around them.
-  if (ticker === 'PART' || (COIN_ICONS[ticker] && !COIN_COLORS[ticker])) {
+  if (COIN_ICONS[ticker] && !COIN_COLORS[ticker]) {
     return 'transparent';
   }
   return COIN_COLORS[ticker] ?? '#C5C5CE';
@@ -28,9 +26,7 @@ export const coinPlate = (ticker?: string) => {
 const COIN_COLORS: Record<string, string> = {
   LTC: '#345D9D',
   BTC: '#F7931A',
-  PART: '#43B35D',
   XMR: '#FF6600',
-  FIRO: '#9B1C2E',
 };
 
 export const swapCards = StyleSheet.create({

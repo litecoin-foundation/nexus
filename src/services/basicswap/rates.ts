@@ -1,6 +1,7 @@
 import type {AppDispatch} from '../../store';
 import {getItem, setItem} from '../../utils/keychain';
 import {getTor, isTorReady} from '../../utils/tor';
+import {isSwapCoin} from './coins';
 import {readConfig} from './config';
 import {consentDue} from './consent';
 import {ratesCleared, ratesFetched} from '../../reducers/basicswap';
@@ -38,22 +39,16 @@ const RATE_IDS: Record<RateSource, Record<string, string>> = {
   coingecko: {
     LTC: 'litecoin',
     BTC: 'bitcoin',
-    PART: 'particl',
-    FIRO: 'zcoin',
     XMR: 'monero',
   },
   coinpaprika: {
     LTC: 'ltc-litecoin',
     BTC: 'btc-bitcoin',
-    PART: 'part-particl',
-    FIRO: 'firo-firo',
     XMR: 'xmr-monero',
   },
   mexc: {
     LTC: 'LTCUSDT',
     BTC: 'BTCUSDT',
-    PART: 'PARTUSDT',
-    FIRO: 'FIROUSDT',
   },
   kraken: {
     XMR: 'XXMRZUSD',
@@ -373,7 +368,7 @@ export const independentReference = (
 const fetchedCoins = async (): Promise<string[]> => {
   const config = await readConfig();
   const enabled = Object.entries(config?.coins ?? {})
-    .filter(([, coin]) => coin.enabled === true)
+    .filter(([ticker, coin]) => isSwapCoin(ticker) && coin.enabled === true)
     .map(([ticker]) => ticker.toUpperCase());
   return [...new Set(['LTC', ...enabled])];
 };
