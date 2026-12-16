@@ -25,6 +25,7 @@ import {
 import {estimateMWEBTransaction} from '../../utils/estimateFee';
 import {buildTransactionSpec} from '../../utils/estimateFeeConstructor';
 import {getAddressInfo} from '../../utils/validate';
+import {listExposedAddresses} from '../../services/walletAddresses';
 
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
@@ -43,6 +44,7 @@ type CoinData = {
   checked: boolean;
   check: (select: boolean) => void;
   utxo: any;
+  used?: boolean;
 };
 
 type PublicCoin = CoinData;
@@ -80,6 +82,9 @@ export default function SelectCoinsModalContent(props: Props) {
 
   const [utxos, setUtxos] = useState<Utxo[]>([]);
   const [selectedCoins, setSelectedCoins] = useState<Set<string>>(new Set());
+  const [exposedAddresses, setExposedAddresses] = useState<Set<string>>(
+    new Set(),
+  );
 
   useEffect(() => {
     const fetchUtxos = async () => {
@@ -98,6 +103,17 @@ export default function SelectCoinsModalContent(props: Props) {
 
     fetchUtxos();
   }, []);
+
+  // Loaded apart from the coins so a slow or failed history read
+  // never holds up coin selection; MWEB coins are never flagged
+  const hasPublicCoins = utxos.some(utxo => utxo.addressType !== 6);
+  useEffect(() => {
+    if (hasPublicCoins) {
+      listExposedAddresses().then(setExposedAddresses, error =>
+        console.error('Error fetching used addresses:', error),
+      );
+    }
+  }, [hasPublicCoins]);
 
   const toggleCoinSelection = (coinId: string, select: boolean) => {
     setSelectedCoins(prev => {
@@ -129,9 +145,10 @@ export default function SelectCoinsModalContent(props: Props) {
           checked: selectedCoins.has(coinId),
           check: (select: boolean) => toggleCoinSelection(coinId, select),
           utxo,
+          used: exposedAddresses.has(utxo.address),
         };
       });
-  }, [utxos, selectedCoins]);
+  }, [utxos, selectedCoins, exposedAddresses]);
 
   const privateCoins: PrivateCoin[] = useMemo(() => {
     return utxos
@@ -323,6 +340,8 @@ const SelectCoinsLayout: React.FC<SelectCoinsLayoutProps> = props => {
         key={`${coinId}-${item.checked}`}
         title={item.title}
         value={item.balance}
+        warningTextKey={item.used ? 'wallet_address_used' : undefined}
+        warningTextDomain="settingsTab"
         callback={item.check}
         initialState={item.checked}
         noBorder

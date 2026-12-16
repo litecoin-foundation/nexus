@@ -2,9 +2,12 @@ import React from 'react';
 import type {ViewProps} from 'react-native';
 import {fireEvent, render, screen, within} from '@testing-library/react-native';
 import {
+  getTransactions,
+  OutputScriptType,
   WalletKitAddressType,
   walletKitListAddresses,
   type ListAddressesResponse,
+  type TransactionDetails,
 } from 'react-native-nitro-lndltc';
 
 import {listWalletAddresses} from '../../services/walletAddresses';
@@ -37,12 +40,19 @@ jest.mock('../../store/hooks', () => ({
     }),
 }));
 jest.mock('react-native-nitro-lndltc', () => ({
-  WalletKitAddressType: {WITNESS_PUBKEY_HASH: 1, MWEB: 5},
+  OutputScriptType: {
+    SCRIPT_TYPE_WITNESS_V0_PUBKEY_HASH: 2,
+    SCRIPT_TYPE_WITNESS_V1_TAPROOT: 9,
+    SCRIPT_TYPE_MWEB: 12,
+  },
+  WalletKitAddressType: {WITNESS_PUBKEY_HASH: 1, TAPROOT_PUBKEY: 4, MWEB: 5},
+  getTransactions: jest.fn(),
   walletKitListAddresses: jest.fn(),
 }));
 
 const mockWallets = [{id: 'main', type: 'main', label: 'Main Wallet'}];
 const listAddresses = jest.mocked(walletKitListAddresses);
+const listTransactions = jest.mocked(getTransactions);
 
 type Account = ListAddressesResponse['accountWithAddresses'][number];
 type Address = Account['addresses'][number];
@@ -71,8 +81,29 @@ const response = (...accounts: Account[]): ListAddressesResponse => ({
   accountWithAddresses: accounts,
 });
 
+type Transaction = TransactionDetails['transactions'][number];
+type Output = Transaction['outputDetails'][number];
+
+const output = (
+  value: string,
+  outputIndex: bigint,
+  outputType = OutputScriptType.SCRIPT_TYPE_WITNESS_V0_PUBKEY_HASH,
+) => ({address: value, outputIndex, outputType}) as Output;
+
+const tx = (txHash: string, outputs: Output[], spends: string[] = []) =>
+  ({
+    txHash,
+    outputDetails: outputs,
+    previousOutpoints: spends.map(outpoint => ({outpoint})),
+  }) as unknown as Transaction;
+
+const history = (...transactions: Transaction[]) =>
+  ({transactions}) as TransactionDetails;
+
 beforeEach(() => {
   listAddresses.mockReset();
+  listTransactions.mockReset();
+  listTransactions.mockResolvedValue(history());
 });
 
 it('combines the header filters without reloading addresses', async () => {
@@ -144,6 +175,68 @@ it('combines the header filters without reloading addresses', async () => {
   expect(screen.getByText('ltc1qreceive')).toBeOnTheScreen();
   expect(listAddresses).toHaveBeenCalledTimes(1);
   expect(listAddresses).toHaveBeenCalledWith({accountName: 'default'});
+  expect(screen.queryByText('(used)')).toBeNull();
+});
+
+it('marks addresses whose public key is on-chain as used', async () => {
+  listAddresses.mockResolvedValue(
+    response(
+      account('default', WalletKitAddressType.WITNESS_PUBKEY_HASH, [
+        address('ltc1qspent'),
+        address('ltc1qreused', 5n),
+        address('ltc1qfresh', 7n),
+      ]),
+      account('default', WalletKitAddressType.TAPROOT_PUBKEY, [
+        address('ltc1pfunded', 3n, true),
+        address('ltc1punfunded', 0n, true),
+      ]),
+      account('default', WalletKitAddressType.MWEB, [address('ltcmweb1spent')]),
+    ),
+  );
+  listTransactions.mockResolvedValue(
+    history(
+      tx('aa', [
+        output('ltc1qspent', 0n),
+        output('ltc1qreused', 1n),
+        output('ltc1qfresh', 2n),
+        // shares index 0 with ltc1qspent
+        output('ltcmweb1spent', 0n, OutputScriptType.SCRIPT_TYPE_MWEB),
+      ]),
+      tx(
+        'bb',
+        [
+          output(
+            'ltc1pfunded',
+            0n,
+            OutputScriptType.SCRIPT_TYPE_WITNESS_V1_TAPROOT,
+          ),
+        ],
+        ['aa:0', 'aa:1', 'unknown:0'],
+      ),
+      tx('cc', [output('ltc1qreused', 0n)]),
+    ),
+  );
+
+  const addresses = await listWalletAddresses({
+    ltcAccount: 'default',
+    mwebAccount: 'default',
+  });
+
+  expect(addresses.map(({address: value, used}) => [value, used])).toEqual([
+    ['ltc1qfresh', false],
+    ['ltc1qreused', true],
+    ['ltc1qspent', true],
+    ['ltc1pfunded', true],
+    ['ltc1punfunded', false],
+    ['ltcmweb1spent', false],
+  ]);
+  expect(listTransactions).toHaveBeenCalledWith({account: 'default'});
+
+  render(<WalletAddresses />);
+
+  expect(await screen.findByText('Change (used)')).toBeOnTheScreen();
+  expect(screen.getAllByText('Receive (used)')).toHaveLength(2);
+  expect(screen.getAllByText('(used)')[0]).toHaveStyle({color: '#bb2038'});
 });
 
 it('keeps the gradient as a background and shows a type-specific empty list', async () => {
@@ -206,4 +299,5 @@ it('queries both accounts of a hardware wallet and keeps only their addresses', 
     [{accountName: 'hw-ltc'}],
     [{accountName: 'hw-mweb'}],
   ]);
+  expect(listTransactions.mock.calls).toEqual([[{account: 'hw-ltc'}]]);
 });

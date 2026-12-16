@@ -17,6 +17,8 @@ interface Props {
   bgColor?: string;
   titleNumberOfLines?: number;
   titleFontSize?: number;
+  warningTextKey?: string;
+  warningTextDomain?: string;
 }
 
 const TableCheckbox: React.FC<Props> = props => {
@@ -32,6 +34,8 @@ const TableCheckbox: React.FC<Props> = props => {
     bgColor,
     titleNumberOfLines = 1,
     titleFontSize,
+    warningTextKey,
+    warningTextDomain,
   } = props;
 
   const {width, height} = useContext(ScreenSizeContext);
@@ -75,12 +79,23 @@ const TableCheckbox: React.FC<Props> = props => {
         )}
       </View>
 
-      <TranslateText
-        textValue={value}
-        maxSizeInPixels={height * 0.02}
-        textStyle={rightTitleStyle}
-        numberOfLines={1}
-      />
+      <View style={styles.right}>
+        <TranslateText
+          textValue={value}
+          maxSizeInPixels={height * 0.02}
+          textStyle={rightTitleStyle}
+          numberOfLines={1}
+        />
+        {warningTextKey ? (
+          <TranslateText
+            textKey={warningTextKey}
+            domain={warningTextDomain}
+            maxSizeInPixels={height * 0.014}
+            textStyle={styles.warning}
+            numberOfLines={1}
+          />
+        ) : null}
+      </View>
     </Pressable>
   );
 };
@@ -96,10 +111,10 @@ const getStyles = (
   StyleSheet.create({
     container: {
       width: '100%',
-      height: titleNumberOfLines > 1 
+      height: titleNumberOfLines > 1
         ? (thick ? screenHeight * 0.08 : screenHeight * 0.07)
         : (thick ? screenHeight * 0.065 : screenHeight * 0.055),
-      minHeight: titleNumberOfLines > 1 
+      minHeight: titleNumberOfLines > 1
         ? (thick ? screenHeight * 0.08 : screenHeight * 0.07)
         : (thick ? screenHeight * 0.065 : screenHeight * 0.055),
       borderTopWidth: noBorder ? 0 : 1,
@@ -122,12 +137,22 @@ const getStyles = (
       fontWeight: '700',
       fontStyle: 'normal',
     },
+    right: {
+      alignItems: 'flex-end',
+    },
     rightTitle: {
       color: '#747e87',
       fontFamily: 'Satoshi Variable',
       fontSize: screenHeight * 0.018,
       fontWeight: '700',
       fontStyle: 'normal',
+      textAlign: 'right',
+    },
+    warning: {
+      color: '#bb2038',
+      fontFamily: 'Satoshi Variable',
+      fontSize: screenHeight * 0.014,
+      fontWeight: '700',
       textAlign: 'right',
     },
   });

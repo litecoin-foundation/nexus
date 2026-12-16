@@ -217,6 +217,7 @@
     "wallet_addresses_mweb_heading": "MWEB Litecoin",
     "wallet_address_receive": "Receive",
     "wallet_address_change": "Change",
+    "wallet_address_used": "(used)",
     "wallet_addresses_loading": "Loading wallet addresses",
     "wallet_addresses_empty": "No wallet addresses yet.",
     "wallet_addresses_type_empty": "No {{type}} addresses.",

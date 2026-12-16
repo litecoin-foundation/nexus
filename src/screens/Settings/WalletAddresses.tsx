@@ -219,6 +219,11 @@ const WalletAddresses = () => {
                     ? 'wallet_address_change'
                     : 'wallet_address_receive',
                 )}
+                {item.used && (
+                  <Text style={styles.usedLabel}>
+                    {` ${t('wallet_address_used')}`}
+                  </Text>
+                )}
               </Text>
               <Text
                 style={[
@@ -323,6 +328,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: SECONDARY_TEXT,
   },
+  usedLabel: {fontWeight: '700', color: '#bb2038'},
   balance: {
     color: PRIMARY_TEXT,
     fontFamily: 'Satoshi Variable',
