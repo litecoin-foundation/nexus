@@ -12,8 +12,7 @@ import type {StackScreenProps} from '@react-navigation/stack';
 import {useIsFocused} from '@react-navigation/native';
 import BlueButtonV2 from '../../components/ButtonsV2/BlueButtonV2';
 import {HOST_COIN} from '../../services/basicswap/coins';
-import {GAP_RATIO} from '../../components/ButtonsV2/fixedBottomStyle';
-import CustomSafeAreaView from '../../components/CustomSafeAreaView';
+import SwapFooter from '../../components/BasicSwap/SwapFooter';
 import {ScreenSizeContext} from '../../context/screenSize';
 import CopyButton from '../../components/BasicSwap/CopyButton';
 import {
@@ -163,8 +162,6 @@ const Warning = ({
 
 const ReviewSwap = (props: Props) => {
   const {route} = props;
-  const {width, height} = useContext(ScreenSizeContext);
-  const gutter = width * GAP_RATIO;
   const {order, account, slippage} = route.params;
   const {
     sendCoin,
@@ -382,43 +379,34 @@ const ReviewSwap = (props: Props) => {
         ) : null}
       </ScrollView>
 
-      <View
-        style={{
-          paddingHorizontal: gutter,
-          paddingTop: height * 0.01,
-          paddingBottom: gutter,
-        }}>
-        <CustomSafeAreaView
-          styles={styles.footer}
-          edges={Platform.OS === 'android' ? ['bottom'] : []}>
-          {problem ? (
-            <ScrollView style={styles.problemArea} alwaysBounceVertical={false}>
-              <Text
-                testID="mbsx-error"
-                accessibilityLiveRegion="polite"
-                style={styles.problem}>
-                {problem}
-              </Text>
-            </ScrollView>
-          ) : null}
-          {viewRequest ? (
-            <BlueButtonV2
-              testID="mbsx-request"
-              textValue="View request"
-              disabled={busy}
-              onPress={viewRequest}
-            />
-          ) : (
-            <BlueButtonV2
-              testID="mbsx-submit"
-              textValue={payIn ? 'Get pay-in address' : 'Get offers'}
-              loading={busy}
-              onPress={submit}
-              disabled={!canSubmit}
-            />
-          )}
-        </CustomSafeAreaView>
-      </View>
+      <SwapFooter
+        notice={
+          problem ? (
+            <Text
+              testID="mbsx-error"
+              accessibilityLiveRegion="polite"
+              style={styles.problem}>
+              {problem}
+            </Text>
+          ) : null
+        }>
+        {viewRequest ? (
+          <BlueButtonV2
+            testID="mbsx-request"
+            textValue="View request"
+            disabled={busy}
+            onPress={viewRequest}
+          />
+        ) : (
+          <BlueButtonV2
+            testID="mbsx-submit"
+            textValue={payIn ? 'Get pay-in address' : 'Get offers'}
+            loading={busy}
+            onPress={submit}
+            disabled={!canSubmit}
+          />
+        )}
+      </SwapFooter>
       {prompt}
     </View>
   );
@@ -564,8 +552,6 @@ const styles = StyleSheet.create({
   checked: {borderColor: colors.primary, backgroundColor: colors.primary},
   tick: {width: 14, height: 14, tintColor: colors.white},
   acceptLabel: {...bold, flex: 1, fontSize: 14},
-  footer: {gap: 10},
-  problemArea: {flexGrow: 0, maxHeight: 100},
   problem: {...font, color: '#A73724', fontSize: 14, lineHeight: 19},
 });
 export default ReviewSwap;

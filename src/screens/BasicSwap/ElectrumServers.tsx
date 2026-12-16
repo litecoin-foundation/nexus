@@ -1,6 +1,5 @@
 import React, {useCallback, useContext, useEffect, useState} from 'react';
 import {
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -13,9 +12,15 @@ import {useFocusEffect} from '@react-navigation/native';
 import type {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
-import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
+import SwapFields from '../../components/BasicSwap/SwapFields';
+import SwapFooter from '../../components/BasicSwap/SwapFooter';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
-import {coinServers, getInfo, isRunning, serverList} from '../../services/basicswap';
+import {
+  coinServers,
+  getInfo,
+  isRunning,
+  serverList,
+} from '../../services/basicswap';
 import {setRunning} from '../../reducers/basicswap';
 import {
   addServer,
@@ -41,7 +46,6 @@ const ElectrumServers: React.FC<Props> = ({navigation, route}) => {
   const {coin} = route.params;
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = getMbsxStyles(SCREEN_HEIGHT);
-  const bottom = useBottomInset();
   const keyboardHeight = useKeyboardHeight();
   const dispatch = useAppDispatch();
   const storedJson = useAppSelector(state => state.mbsx.settingsStoredJson);
@@ -112,9 +116,8 @@ const ElectrumServers: React.FC<Props> = ({navigation, route}) => {
   const servers = coinServers(settings);
 
   return (
-    <View style={[styles.container, {paddingBottom: keyboardHeight}]}>
-      <ScrollView
-        contentContainerStyle={[styles.scroll, {paddingBottom: bottom}]}>
+    <View style={styles.container}>
+      <SwapFields>
         {electrum ? (
           <View style={swapCards.card}>
             <Text style={styles.inputLabel}>Kept Connected</Text>
@@ -189,16 +192,20 @@ const ElectrumServers: React.FC<Props> = ({navigation, route}) => {
           }}>
           <Text style={styles.buttonSecondaryText}>Add Server</Text>
         </TouchableOpacity>
-        {error ? (
-          <Text testID="mbsx-servers-error" style={styles.error}>
-            {error}
-          </Text>
-        ) : null}
-        {status ? (
-          <Text testID="mbsx-servers-status" style={styles.status}>
-            {status}
-          </Text>
-        ) : null}
+      </SwapFields>
+      <SwapFooter
+        keyboardHeight={keyboardHeight}
+        notice={
+          error ? (
+            <Text testID="mbsx-servers-error" style={styles.error}>
+              {error}
+            </Text>
+          ) : status ? (
+            <Text testID="mbsx-servers-status" style={styles.status}>
+              {status}
+            </Text>
+          ) : null
+        }>
         {dirty ? (
           <TouchableOpacity
             testID="mbsx-servers-save"
@@ -210,7 +217,7 @@ const ElectrumServers: React.FC<Props> = ({navigation, route}) => {
             </Text>
           </TouchableOpacity>
         ) : null}
-      </ScrollView>
+      </SwapFooter>
     </View>
   );
 };

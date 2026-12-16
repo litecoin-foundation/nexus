@@ -20,7 +20,6 @@ import {
 } from 'react-native';
 import {shallowEqual} from 'react-redux';
 
-import BlueButtonV2 from '../ButtonsV2/BlueButtonV2';
 import type {SwapPart, SwapFormRow, SwapShape} from './SwapSkiaRows';
 
 // The controls remain the hit targets, text editors and accessibility tree.
@@ -279,19 +278,4 @@ export const SwapImage = (props: React.ComponentProps<typeof Image>) => {
     angle: parseFloat(rotation ?? '0'),
   });
   return <Image {...props} onLayout={onLayout} />;
-};
-
-export const SwapAction = (
-  props: React.ComponentProps<typeof BlueButtonV2>,
-) => {
-  const {onLayout} = useNode({
-    kind: 'action',
-    disabled: props.disabled,
-    text: props.textValue ?? '',
-  });
-  return (
-    <View onLayout={onLayout}>
-      <BlueButtonV2 {...props} />
-    </View>
-  );
 };

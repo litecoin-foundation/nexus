@@ -128,6 +128,9 @@ describe('RequestDetail', () => {
         fees_total: '0.01',
       },
     ]);
+    expect(view.getByTestId('mbsx-footer')).toContainElement(
+      view.getByTestId('mbsx-accept-fees'),
+    );
     expect(view.getByTestId('mbsx-accept-fees')).toBeDisabled();
     expect(view.getByTestId('mbsx-offer-warning-fees')).toHaveTextContent(
       /5% less than the CoinGecko rate/,
@@ -396,6 +399,21 @@ describe('RequestDetail', () => {
 
     fireEvent.press(view.getByTestId('mbsx-offer-warning-brief'));
     expect(view.getByTestId('mbsx-accept-brief')).toBeEnabled();
+  });
+
+  it('pins only the selected offer and clears its confirmation on cancel', () => {
+    const view = renderRequest(freshRates());
+    expect(view.queryByTestId('mbsx-footer')).toBeNull();
+    fireEvent.press(view.getByTestId('mbsx-accept-fair'));
+    const footer = view.getByTestId('mbsx-footer');
+    expect(footer).toHaveTextContent(/Send 1 LTC for 0\.00079 BTC/);
+    expect(footer).toContainElement(
+      view.getByTestId('mbsx-accept-confirm-button'),
+    );
+    expect(view.getByTestId('mbsx-offer-fair')).not.toContainElement(footer);
+    fireEvent.press(view.getByTestId('mbsx-accept-cancel'));
+    expect(view.queryByTestId('mbsx-footer')).toBeNull();
+    expect(view.getByTestId('mbsx-accept-low')).toBeDisabled();
   });
 
   it('stops at an offer withdrawn since it was picked', async () => {

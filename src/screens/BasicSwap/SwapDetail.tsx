@@ -37,6 +37,7 @@ import RemoveButton from '../../components/BasicSwap/RemoveButton';
 import CoinPair from '../../components/BasicSwap/CoinPair';
 import SwapProgress from '../../components/BasicSwap/SwapProgress';
 import {TimeLine} from '../../components/BasicSwap/Clock';
+import SwapFooter from '../../components/BasicSwap/SwapFooter';
 import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
 import {useAppSelector} from '../../store/hooks';
 import {COIN_ICONS, swapCards} from '../../theme/basicswap/swapCards';
@@ -47,7 +48,11 @@ import {
   useShowUtcTimes,
 } from '../../utils/basicswap/stateText';
 import {coinString} from '../../components/BasicSwap/useSwapAmounts';
-import {isSwapComplete, swapSides, walletTitle} from '../../utils/basicswap/walletText';
+import {
+  isSwapComplete,
+  swapSides,
+  walletTitle,
+} from '../../utils/basicswap/walletText';
 import type {BasicSwapStackParamList} from '../../navigation/types';
 import type {
   SwapDetails,
@@ -309,7 +314,6 @@ const SwapDetail: React.FC<Props> = ({route, navigation}) => {
   const showDebug = useShowDebug();
   const utc = useShowUtcTimes();
 
-
   const [swap, setSwap] = useState<SwapDetails | null>(null);
   const [openEvent, setOpenEvent] = useState<number | null>(null);
   const [advanced, setAdvanced] = useState(false);
@@ -452,8 +456,7 @@ const SwapDetail: React.FC<Props> = ({route, navigation}) => {
     const refund = refundTxid(swap.events);
     return (
       <View style={styles.container}>
-        <ScrollView
-          contentContainerStyle={[styles.scroll, {paddingBottom: bottom}]}>
+        <ScrollView contentContainerStyle={styles.scroll}>
           <View style={swapCards.card}>
             <View style={swapCards.historyRow}>
               <CoinPair
@@ -530,12 +533,6 @@ const SwapDetail: React.FC<Props> = ({route, navigation}) => {
             labelStyle={look.idLabel}
             valueStyle={look.idValue}
           />
-          <TouchableOpacity
-            testID="mbsx-receipt-done"
-            style={styles.button}
-            onPress={() => navigation.goBack()}>
-            <Text style={styles.buttonText}>Done</Text>
-          </TouchableOpacity>
           <RemoveButton
             testID="mbsx-remove-swap"
             label="Delete Swap"
@@ -547,6 +544,14 @@ const SwapDetail: React.FC<Props> = ({route, navigation}) => {
             }}
           />
         </ScrollView>
+        <SwapFooter aboveTabs>
+          <TouchableOpacity
+            testID="mbsx-receipt-done"
+            style={styles.button}
+            onPress={() => navigation.goBack()}>
+            <Text style={styles.buttonText}>Done</Text>
+          </TouchableOpacity>
+        </SwapFooter>
       </View>
     );
   }

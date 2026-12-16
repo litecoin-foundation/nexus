@@ -114,6 +114,27 @@ const renderScreen = (shown: Deposit, rates = {}) => {
 };
 
 describe('PayInDetail', () => {
+  it('switches the pinned action between re-quoting and confirming cancellation', () => {
+    const view = renderScreen(
+      deposit({
+        state: 'NO_OFFER',
+        received: '0.01',
+        payable: false,
+        expire_at: BigInt(Math.floor(Date.now() / 1000) + 3600),
+      }),
+    );
+    const footer = view.getByTestId('mbsx-footer');
+    expect(view.getByTestId('mbsx-fields')).not.toContainElement(footer);
+    expect(footer).toContainElement(view.getByTestId('mbsx-payin-requote'));
+    fireEvent.press(view.getByTestId('mbsx-payin-cancel'));
+    expect(view.queryByTestId('mbsx-payin-requote')).toBeNull();
+    expect(footer).toContainElement(
+      view.getByTestId('mbsx-payin-cancel-confirm-button'),
+    );
+    fireEvent.press(view.getByTestId('mbsx-payin-cancel-keep'));
+    expect(footer).toContainElement(view.getByTestId('mbsx-payin-requote'));
+  });
+
   it('returns a funded deposit only after approval of its current refund terms', async () => {
     const adapter = jest.requireMock('../../services/basicswap');
     adapter.cancelDeposit.mockClear();

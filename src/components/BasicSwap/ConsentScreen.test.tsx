@@ -77,6 +77,9 @@ describe('ConsentScreen', () => {
     const consent = jest.requireMock('../../services/basicswap/consent');
     const onAccepted = jest.fn();
     const screen = renderScreen(onAccepted);
+    const button = screen.getByTestId('mbsx-consent-accept');
+    expect(screen.getByTestId('mbsx-footer')).toContainElement(button);
+    expect(screen.getByTestId('mbsx-consent')).not.toContainElement(button);
     consent.acceptTerms.mockImplementationOnce(() =>
       Promise.reject(new Error('disk full')),
     );

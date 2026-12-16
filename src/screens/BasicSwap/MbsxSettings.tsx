@@ -8,7 +8,6 @@ import React, {
 import {
   Alert,
   Image,
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -20,7 +19,8 @@ import {useKeyboardHeight} from '../../components/BasicSwap/useKeyboardHeight';
 import {useNavigation} from '@react-navigation/native';
 import type {StackNavigationProp} from '@react-navigation/stack';
 import notifee from '@notifee/react-native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import SwapFields from '../../components/BasicSwap/SwapFields';
+import SwapFooter from '../../components/BasicSwap/SwapFooter';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
@@ -81,7 +81,6 @@ const DEFAULT_MAX_ELECTRUM_SERVERS = 2;
 const MbsxSettings: React.FC = () => {
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = getMbsxStyles(SCREEN_HEIGHT);
-  const insets = useSafeAreaInsets();
   const fixedRate = useAppSelector(
     state => state.settings.swapMarketRate !== false,
   );
@@ -390,59 +389,9 @@ const MbsxSettings: React.FC = () => {
     coin => coin !== HOST_COIN.toLowerCase(),
   );
 
-  const saveActions = (
-    <>
-      <TouchableOpacity
-        testID="mbsx-settings-save"
-        style={[styles.button, saving ? styles.buttonDisabled : null]}
-        disabled={saving}
-        onPress={save}>
-        <Text style={styles.buttonText}>
-          {saving ? 'Restarting…' : dirty ? 'Save and Restart' : 'Save'}
-        </Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.buttonSecondary} onPress={load}>
-        <Text style={styles.buttonSecondaryText}>Revert</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={styles.buttonSecondary}
-        onPress={() =>
-          setConfig(current =>
-            current
-              ? {
-                  ...withCoinsInUseKept(defaultConfig(), current, coinsInUse()),
-                  show_raw_states: current.show_raw_states,
-                  notify_swaps: current.notify_swaps,
-                  show_debug: current.show_debug,
-                  show_utc_times: current.show_utc_times,
-                }
-              : defaultConfig(),
-          )
-        }>
-        <Text style={styles.buttonSecondaryText}>Restore Defaults</Text>
-      </TouchableOpacity>
-      {error !== '' && errorCoin === '' ? (
-        <Text testID="mbsx-settings-error" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
-      {status !== '' ? (
-        <Text testID="mbsx-settings-status" style={styles.status}>
-          {status}
-        </Text>
-      ) : null}
-    </>
-  );
-
   return (
-    <View style={[styles.container, {paddingBottom: keyboardHeight}]}>
-      <ScrollView
-        style={look.scroller}
-        contentContainerStyle={[
-          styles.scroll,
-          {paddingBottom: Math.max(insets.bottom, 16) + 24},
-        ]}
-        keyboardShouldPersistTaps="handled">
+    <View style={styles.container}>
+      <SwapFields>
         <View style={swapCards.card}>
           <Text style={swapCards.section}>Requests</Text>
           <View style={look.cardRow}>
@@ -897,9 +846,9 @@ const MbsxSettings: React.FC = () => {
               />
               <TouchableOpacity
                 testID="mbsx-add-cert"
-                style={styles.button}
+                style={styles.buttonSecondary}
                 onPress={addCert}>
-                <Text style={styles.buttonText}>Add</Text>
+                <Text style={styles.buttonSecondaryText}>Add</Text>
               </TouchableOpacity>
             </View>
           </>
@@ -951,28 +900,59 @@ const MbsxSettings: React.FC = () => {
             <Text style={styles.buttonSecondaryText}>Disclaimer</Text>
           </TouchableOpacity>
         </View>
-        {dirty ? null : saveActions}
-      </ScrollView>
-      {dirty ? (
-        <View
-          style={[
-            look.footer,
-            {
-              paddingBottom:
-                keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 12),
-            },
-          ]}>
-          {saveActions}
-        </View>
-      ) : null}
+        <TouchableOpacity style={styles.buttonSecondary} onPress={load}>
+          <Text style={styles.buttonSecondaryText}>Revert</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.buttonSecondary}
+          onPress={() =>
+            setConfig(current =>
+              current
+                ? {
+                    ...withCoinsInUseKept(
+                      defaultConfig(),
+                      current,
+                      coinsInUse(),
+                    ),
+                    show_raw_states: current.show_raw_states,
+                    notify_swaps: current.notify_swaps,
+                    show_debug: current.show_debug,
+                    show_utc_times: current.show_utc_times,
+                  }
+                : defaultConfig(),
+            )
+          }>
+          <Text style={styles.buttonSecondaryText}>Restore Defaults</Text>
+        </TouchableOpacity>
+      </SwapFields>
+      <SwapFooter
+        keyboardHeight={keyboardHeight}
+        notice={
+          error && !errorCoin ? (
+            <Text testID="mbsx-settings-error" style={styles.error}>
+              {error}
+            </Text>
+          ) : status ? (
+            <Text testID="mbsx-settings-status" style={styles.status}>
+              {status}
+            </Text>
+          ) : null
+        }>
+        <TouchableOpacity
+          testID="mbsx-settings-save"
+          style={[styles.button, saving ? styles.buttonDisabled : null]}
+          disabled={saving}
+          onPress={save}>
+          <Text style={styles.buttonText}>
+            {saving ? 'Restarting…' : dirty ? 'Save and Restart' : 'Save'}
+          </Text>
+        </TouchableOpacity>
+      </SwapFooter>
     </View>
   );
 };
 
 const look = StyleSheet.create({
-  scroller: {
-    flex: 1,
-  },
   cardRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1014,11 +994,6 @@ const look = StyleSheet.create({
   coinMark: {
     width: 32,
     height: 32,
-  },
-  footer: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    backgroundColor: '#F2F8FD',
   },
   remove: {
     fontFamily: 'Satoshi Variable',

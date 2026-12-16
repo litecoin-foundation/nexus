@@ -374,12 +374,12 @@ const GlassTxCanvas: React.FC<Props> = props => {
     {translateX: insets.left + swapX.value},
     {translateY: swapRowsTop.value},
   ]);
-  // A single continuous scene from the first form row through the bottom
-  // of the screen. The scan notice precedes it in the same scroll view.
+  // Replay the scrolling form only behind the glass. Above the band, the
+  // native form owns the fixed action and must stay visible during scroll.
   const swapClip = useDerivedValue(() => {
     if (!recording?.value || !swapViewportHeight?.value || !swapOpacity?.value)
       return emptyRect;
-    const top = Math.max(0, swapViewportTop.value, swapRowsTop.value);
+    const top = Math.max(bandTop, swapViewportTop.value, swapRowsTop.value);
     return Skia.XYWHRect(
       swapX.value,
       top,

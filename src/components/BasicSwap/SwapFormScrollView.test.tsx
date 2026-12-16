@@ -1,6 +1,9 @@
 import React from 'react';
 import {act, fireEvent, render} from '@testing-library/react-native';
-import {StyleSheet} from 'react-native';
+import {StyleSheet, Text} from 'react-native';
+import {ScreenSizeContext} from '../../context/screenSize';
+import {BUTTON_HEIGHT_RATIO} from '../ButtonsV2/BlueButtonV2';
+import {getTabBarBandHeight} from '../glassTabBarLayout';
 import {MainTabSlideContext} from '../../navigation/mainTabs';
 import {useKeyboardHeight} from './useKeyboardHeight';
 import SwapFormScrollView from './SwapFormScrollView';
@@ -32,18 +35,27 @@ const feed = {
   setRows,
 } as unknown as NonNullable<GlassSwapFeed['form']>;
 
+const size = {
+  height: 812,
+  width: 375,
+  isDeviceRotated: false,
+  testDeviceHeaderHeight: 103,
+};
+
 const form = (text = 'Review swap', leaving = false) => (
-  <MainTabSlideContext.Provider value={leaving ? {target: 1} : null}>
-    <SwapFormContext.Provider value={feed}>
-      <SwapFormScrollView>
-        <SwapView testID="card" style={styles.card}>
-          <SwapText testID="label" style={styles.text}>
-            {text}
-          </SwapText>
-        </SwapView>
-      </SwapFormScrollView>
-    </SwapFormContext.Provider>
-  </MainTabSlideContext.Provider>
+  <ScreenSizeContext.Provider value={size}>
+    <MainTabSlideContext.Provider value={leaving ? {target: 1} : null}>
+      <SwapFormContext.Provider value={feed}>
+        <SwapFormScrollView action={<Text testID="submit">Continue</Text>}>
+          <SwapView testID="card" style={styles.card}>
+            <SwapText testID="label" style={styles.text}>
+              {text}
+            </SwapText>
+          </SwapView>
+        </SwapFormScrollView>
+      </SwapFormContext.Provider>
+    </MainTabSlideContext.Provider>
+  </ScreenSizeContext.Provider>
 );
 const styles = StyleSheet.create({
   card: {backgroundColor: '#fff', borderRadius: 24},
@@ -82,15 +94,49 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+it('keeps the action above the tabs while the entire form scrolls past it', () => {
+  const view = mount();
+  const scroll = view.getByTestId('mbsx-form');
+  const action = view.getByTestId('mbsx-footer');
+  expect(action).toContainElement(view.getByTestId('submit'));
+  expect(scroll).not.toContainElement(action);
+  const bottom = StyleSheet.flatten(action.props.style).bottom;
+  expect(bottom).toBeGreaterThan(getTabBarBandHeight(size.height, 0));
+  expect(scroll.props.contentContainerStyle.paddingBottom).toBeCloseTo(
+    bottom + size.height * BUTTON_HEIGHT_RATIO,
+  );
+  fireEvent.scroll(scroll, {nativeEvent: {contentOffset: {x: 0, y: 140}}});
+  expect(action).toHaveStyle({position: 'absolute', bottom});
+});
+
+it('keeps the action clear of the tab bar as the Shop header slides away', () => {
+  const view = render(
+    <SwapFormContext.Provider
+      value={{...feed, offsetY: {...feed.offsetY, value: 35}}}>
+      <SwapFormScrollView action={<Text>Continue</Text>} />
+    </SwapFormContext.Provider>,
+  );
+  expect(view.getByTestId('mbsx-footer')).toHaveStyle({
+    transform: [{translateY: -35}],
+  });
+});
+
 it('hands off to native editing on iOS without adding another keyboard inset', () => {
   const view = mount();
   const props = () => view.getByTestId('mbsx-form').props;
-  expect(props().contentContainerStyle.paddingBottom).toBeGreaterThan(0);
+  const {height} = size;
+  const restingPadding = props().contentContainerStyle.paddingBottom;
+  expect(restingPadding).toBeGreaterThan(getTabBarBandHeight(height, 0));
   jest.mocked(useKeyboardHeight).mockReturnValue(310);
   view.rerender(form());
   expect(setRows).toHaveBeenLastCalledWith([]);
   expect(props().automaticallyAdjustKeyboardInsets).toBe(true);
-  expect(props().contentContainerStyle.paddingBottom).toBe(0);
+  expect(props().contentContainerStyle.paddingBottom).toBeCloseTo(
+    restingPadding - getTabBarBandHeight(height, 0),
+  );
+  expect(
+    StyleSheet.flatten(view.getByTestId('mbsx-footer').props.style).bottom,
+  ).toBeGreaterThan(310);
   expect(StyleSheet.flatten(props().style).paddingBottom).toBeUndefined();
   expect(props().keyboardDismissMode).toBe('interactive');
   jest.mocked(useKeyboardHeight).mockReturnValue(0);

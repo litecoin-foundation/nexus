@@ -550,21 +550,30 @@ describe('CreateSwap', () => {
     });
   });
 
-  it('locks every other input until a coin is chosen', () => {
-    const {getByTestId, queryByTestId} = renderScreen();
+  it('shows the recipient only once a receive coin is selected', () => {
+    const {getByTestId, queryByTestId, queryByText} = renderScreen();
 
-    expect(getByTestId('mbsx-address-to')).toBeDisabled();
+    const footer = getByTestId('mbsx-footer');
+    expect(footer).toContainElement(getByTestId('mbsx-submit'));
+    expect(getByTestId('mbsx-form')).not.toContainElement(footer);
+    expect(queryByText('Recipient')).toBeNull();
+    expect(queryByTestId('mbsx-address-to')).toBeNull();
+    expect(queryByTestId('mbsx-paste')).toBeNull();
+    expect(queryByTestId('mbsx-buy-address')).toBeNull();
     expect(getByTestId('mbsx-amount-to')).toBeEnabled();
     expect(getByTestId('mbsx-amount-from')).toBeEnabled();
-    expect(getByTestId('mbsx-scan')).toBeDisabled();
-    expect(getByTestId('mbsx-addresses')).toBeDisabled();
+    expect(queryByTestId('mbsx-scan')).toBeNull();
+    expect(queryByTestId('mbsx-addresses')).toBeNull();
     expect(getByTestId('mbsx-submit')).toBeDisabled();
     expect(getByTestId('mbsx-select-coin-note')).toBeTruthy();
 
     fireEvent.press(getByTestId('mbsx-coin-pill'));
     fireEvent.press(getByTestId('mbsx-coin-BTC'));
 
+    expect(footer).toContainElement(getByTestId('mbsx-submit'));
+    expect(queryByText('BTC recipient')).toBeTruthy();
     expect(getByTestId('mbsx-address-to')).toBeEnabled();
+    expect(getByTestId('mbsx-paste')).toBeEnabled();
     expect(getByTestId('mbsx-amount-to')).toBeEnabled();
     expect(getByTestId('mbsx-amount-from')).toBeEnabled();
     expect(getByTestId('mbsx-scan')).toBeEnabled();
@@ -581,13 +590,13 @@ describe('CreateSwap', () => {
 
     expect(queryByText(/From Another Wallet|To Nexus Wallet/i)).toBeNull();
     expect(queryByTestId('mbsx-max')).toBeNull();
-    expect(getByTestId('mbsx-address-to')).toBeDisabled();
-    expect(getByTestId('mbsx-address-to').props.placeholder).toBe(
-      'Refund Address',
-    );
+    expect(queryByTestId('mbsx-address-to')).toBeNull();
     fireEvent.press(getByTestId('mbsx-coin-pill'));
     fireEvent.press(getByTestId('mbsx-coin-BTC'));
     expect(getByTestId('mbsx-address-to')).toBeEnabled();
+    expect(getByTestId('mbsx-address-to').props.placeholder).toBe(
+      'Refund Address',
+    );
 
     fireEvent.press(getByTestId('mbsx-flip'));
     expect(getByTestId('mbsx-max')).toBeTruthy();

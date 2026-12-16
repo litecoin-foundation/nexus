@@ -1,7 +1,14 @@
 import React, {useContext, useState} from 'react';
-import {ScrollView, StyleSheet, Text, TouchableOpacity} from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import SwapFooter from './SwapFooter';
 import BlueButtonV2 from '../ButtonsV2/BlueButtonV2';
 import {GlassCard, GlassCardHairline} from '../Cells/GlassCard';
 import {refreshRates} from '../../services/basicswap/rates';
@@ -38,43 +45,49 @@ const ConsentScreen: React.FC<Props> = ({onAccepted}) => {
   };
 
   return (
-    <ScrollView
-      style={look.screen}
-      contentContainerStyle={look.content}
-      testID="mbsx-consent">
-      <Text style={look.title}>Swap terms</Text>
-      <Text style={look.note}>
-        Read the Terms and Conditions, the Privacy Policy and the Disclaimer,
-        and accept them to use swaps.
-      </Text>
-      <GlassCard>
-        {(['terms', 'privacy', 'disclaimer'] as const).map((kind, index) => (
-          <React.Fragment key={kind}>
-            {index > 0 ? <GlassCardHairline /> : null}
-            <TouchableOpacity
-              testID={`mbsx-consent-${kind}`}
-              accessibilityRole="link"
-              disabled={saving}
-              style={look.document}
-              onPress={() => setPage(kind)}>
-              <Text style={look.documentTitle}>{LEGAL_PAGES[kind].title}</Text>
-              <Text style={look.chevron}>›</Text>
-            </TouchableOpacity>
-          </React.Fragment>
-        ))}
-      </GlassCard>
-      {error ? (
-        <Text testID="mbsx-consent-error" style={styles.error}>
-          {error}
+    <View style={look.screen}>
+      <ScrollView contentContainerStyle={look.content} testID="mbsx-consent">
+        <Text style={look.title}>Swap terms</Text>
+        <Text style={look.note}>
+          Read the Terms and Conditions, the Privacy Policy and the Disclaimer,
+          and accept them to use swaps.
         </Text>
-      ) : null}
-      <BlueButtonV2
-        testID="mbsx-consent-accept"
-        textValue="Agree and continue"
-        loading={saving}
-        onPress={accept}
-      />
-    </ScrollView>
+        <GlassCard>
+          {(['terms', 'privacy', 'disclaimer'] as const).map((kind, index) => (
+            <React.Fragment key={kind}>
+              {index > 0 ? <GlassCardHairline /> : null}
+              <TouchableOpacity
+                testID={`mbsx-consent-${kind}`}
+                accessibilityRole="link"
+                disabled={saving}
+                style={look.document}
+                onPress={() => setPage(kind)}>
+                <Text style={look.documentTitle}>
+                  {LEGAL_PAGES[kind].title}
+                </Text>
+                <Text style={look.chevron}>›</Text>
+              </TouchableOpacity>
+            </React.Fragment>
+          ))}
+        </GlassCard>
+      </ScrollView>
+      <SwapFooter
+        aboveTabs
+        notice={
+          error ? (
+            <Text testID="mbsx-consent-error" style={styles.error}>
+              {error}
+            </Text>
+          ) : null
+        }>
+        <BlueButtonV2
+          testID="mbsx-consent-accept"
+          textValue="Agree and continue"
+          loading={saving}
+          onPress={accept}
+        />
+      </SwapFooter>
+    </View>
   );
 };
 

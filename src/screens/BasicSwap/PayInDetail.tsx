@@ -7,7 +7,7 @@ import React, {
 } from 'react';
 import {
   Image,
-  ScrollView,
+  Keyboard,
   StyleSheet,
   Text,
   TextInput,
@@ -26,9 +26,17 @@ import {selectedAccountNamesSelector} from '../../reducers/wallets';
 import {useAppSelector} from '../../store/hooks';
 import {triggerLightFeedback} from '../../utils/haptic';
 import {depositTimeLeft, typedAmount} from '../../utils/basicswap/format';
-import {independentReference, refreshRates, type Reference} from '../../services/basicswap/rates';
+import {
+  independentReference,
+  refreshRates,
+  type Reference,
+} from '../../services/basicswap/rates';
 import {getMbsxStyles} from '../../theme/basicswap';
-import {RATE_TOLERANCE, coinString, slippageFor} from '../../components/BasicSwap/useSwapAmounts';
+import {
+  RATE_TOLERANCE,
+  coinString,
+  slippageFor,
+} from '../../components/BasicSwap/useSwapAmounts';
 import {
   NO_OFFERS_WARNING,
   offersAvailable,
@@ -40,11 +48,16 @@ import CoinPair from '../../components/BasicSwap/CoinPair';
 import {HOST_COIN, PAY_IN_COINS} from '../../services/basicswap/coins';
 import SwapCoinPicker from '../../components/BasicSwap/SwapCoinPicker';
 import {TimeLine} from '../../components/BasicSwap/Clock';
-import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
+import SwapFields from '../../components/BasicSwap/SwapFields';
+import SwapFooter from '../../components/BasicSwap/SwapFooter';
 import CopyButton from '../../components/BasicSwap/CopyButton';
 import {COIN_ICONS, swapCards} from '../../theme/basicswap/swapCards';
 import RemoveButton from '../../components/BasicSwap/RemoveButton';
-import {depositStateText, useShowDebug, useShowRawStates} from '../../utils/basicswap/stateText';
+import {
+  depositStateText,
+  useShowDebug,
+  useShowRawStates,
+} from '../../utils/basicswap/stateText';
 import {
   cancelDeposit,
   getCoinPrices,
@@ -146,8 +159,6 @@ const underwaySwapId = (requestId?: string): string | null => {
 const PayInDetail: React.FC<Props> = ({route, navigation}) => {
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = getMbsxStyles(SCREEN_HEIGHT);
-  const bottom = useBottomInset();
-  const scrollRef = useRef<ScrollView>(null);
   const keyboardHeight = useKeyboardHeight();
   const showRaw = useShowRawStates();
   const showDebug = useShowDebug();
@@ -191,7 +202,6 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
     openedSwapId.current = null;
     offerSeen.current = null;
   }, [depositId]);
-
 
   const fetchDeposit = useCallback(() => {
     const deposits = listDeposits();
@@ -396,16 +406,115 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
       <Image source={COIN_ICONS[ticker]} style={swapCards.coinLogo} />
     ) : null;
 
+  const requestLink = deposit.request_id ? (
+    <TouchableOpacity
+      testID="mbsx-payin-request"
+      style={offerWaiting ? styles.button : styles.buttonSecondary}
+      onPress={() =>
+        navigation.navigate('RequestDetail', {
+          requestId: deposit.request_id as string,
+        })
+      }>
+      <Text
+        style={offerWaiting ? styles.buttonText : styles.buttonSecondaryText}>
+        View Request
+      </Text>
+    </TouchableOpacity>
+  ) : null;
+  const cancelling = canCancel && confirmingCancel;
+  const cancelNotice = cancelling ? (
+    <View testID="mbsx-payin-cancel-confirm">
+      <Text style={swapCards.historyTitle}>Cancel this pay-in?</Text>
+      {Number(deposit.received) > 0 ? (
+        <Text style={swapCards.note}>
+          {`${deposit.received} ${deposit.coin} confirmed`}
+        </Text>
+      ) : null}
+      {Number(deposit.unconfirmed) > 0 ? (
+        <Text style={swapCards.note}>
+          {`${deposit.unconfirmed} ${deposit.coin} unconfirmed`}
+        </Text>
+      ) : null}
+      <Text style={swapCards.note}>
+        {`Any payment already sent to this pay-in will be returned to ${deposit.refund_address || 'your refund address'} once it confirms.`}
+      </Text>
+    </View>
+  ) : null;
+  const floorWarning =
+    paused && !needsRefund && reference && floorShortfall > RATE_TOLERANCE ? (
+      <Text testID="mbsx-payin-floor-warning" style={styles.error}>
+        {`This minimum is ${Math.round(
+          floorShortfall * 100,
+        )}% below the ${reference.label}.`}
+      </Text>
+    ) : null;
+  const problem = error ? (
+    <Text testID="mbsx-payin-error" style={styles.error}>
+      {error}
+    </Text>
+  ) : null;
+  const action = cancelling ? (
+    <View style={look.confirmActions}>
+      <TouchableOpacity
+        testID="mbsx-payin-cancel-keep"
+        style={[styles.buttonSecondary, look.confirmAction]}
+        onPress={() => setConfirmingCancel(false)}>
+        <Text style={styles.buttonSecondaryText}>Keep It</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        testID="mbsx-payin-cancel-confirm-button"
+        style={[styles.button, look.confirmAction]}
+        onPress={async () => {
+          if (!(await authorizePayment())) {
+            return;
+          }
+          setConfirmingCancel(false);
+          act(() => cancelDeposit(deposit.deposit_id));
+        }}>
+        <Text style={styles.buttonText}>Cancel Pay-in</Text>
+      </TouchableOpacity>
+    </View>
+  ) : needsRefund ? (
+    <TouchableOpacity
+      testID="mbsx-payin-set-refund"
+      style={[
+        styles.button,
+        refundInput.trim() === '' ? styles.buttonDisabled : null,
+      ]}
+      disabled={refundInput.trim() === ''}
+      onPress={async () => {
+        const address = refundInput.trim();
+        if (!validateAddress(deposit.coin, address)) {
+          setError(`The refund address is not a valid ${deposit.coin} address`);
+          return;
+        }
+        if (await authorizePayment()) {
+          act(() => setDepositRefundAddress(deposit.deposit_id, address));
+        }
+      }}>
+      <Text style={styles.buttonText}>Set Refund Address</Text>
+    </TouchableOpacity>
+  ) : paused ? (
+    <TouchableOpacity
+      testID="mbsx-payin-requote"
+      style={[styles.button, requoteBlocked ? styles.buttonDisabled : null]}
+      disabled={requoteBlocked}
+      onPress={() =>
+        needsTarget
+          ? requestWithTarget()
+          : act(() => requestDepositAgain(deposit, floor))
+      }>
+      <Text style={styles.buttonText}>
+        {needsTarget ? 'Request Swap' : 'Re-quote'}
+      </Text>
+    </TouchableOpacity>
+  ) : offerWaiting ? (
+    requestLink
+  ) : null;
+
   return (
     <View style={styles.container}>
-      <ScrollView
-        ref={scrollRef}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.scroll,
-          {paddingBottom: bottom + keyboardHeight},
-        ]}>
+      <SwapFields>
         <View style={swapCards.card}>
           <View style={swapCards.historyRow}>
             <CoinPair from={deposit.coin} to={coinTo} size={40} />
@@ -565,23 +674,7 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
             </TouchableOpacity>
           </>
         ) : null}
-        {deposit.request_id ? (
-          <TouchableOpacity
-            testID="mbsx-payin-request"
-            style={offerWaiting ? styles.button : styles.buttonSecondary}
-            onPress={() =>
-              navigation.navigate('RequestDetail', {
-                requestId: deposit.request_id as string,
-              })
-            }>
-            <Text
-              style={
-                offerWaiting ? styles.buttonText : styles.buttonSecondaryText
-              }>
-              View Request
-            </Text>
-          </TouchableOpacity>
-        ) : null}
+        {!offerWaiting ? requestLink : null}
         {needsRefund ? (
           <>
             <Text style={swapCards.section}>Refund Address</Text>
@@ -601,30 +694,6 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
                 Receives these coins back when the pay-in is cancelled or
                 expires.
               </Text>
-              <TouchableOpacity
-                testID="mbsx-payin-set-refund"
-                style={[
-                  styles.button,
-                  look.requote,
-                  refundInput.trim() === '' ? styles.buttonDisabled : null,
-                ]}
-                disabled={refundInput.trim() === ''}
-                onPress={async () => {
-                  const address = refundInput.trim();
-                  if (!validateAddress(deposit.coin, address)) {
-                    setError(
-                      `The refund address is not a valid ${deposit.coin} address`,
-                    );
-                    return;
-                  }
-                  if (await authorizePayment()) {
-                    act(() =>
-                      setDepositRefundAddress(deposit.deposit_id, address),
-                    );
-                  }
-                }}>
-                <Text style={styles.buttonText}>Set Refund Address</Text>
-              </TouchableOpacity>
             </View>
           </>
         ) : null}
@@ -665,12 +734,6 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
                     setFloor(amount);
                   }
                 }}
-                onFocus={() =>
-                  setTimeout(
-                    () => scrollRef.current?.scrollToEnd({animated: true}),
-                    80,
-                  )
-                }
                 placeholder={`${coinTo} to Receive`}
                 keyboardType="decimal-pad"
               />
@@ -681,13 +744,6 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
                     {rateValue}
                   </Text>
                 </View>
-              ) : null}
-              {reference && floorShortfall > RATE_TOLERANCE ? (
-                <Text testID="mbsx-payin-floor-warning" style={styles.error}>
-                  {`This minimum is ${Math.round(
-                    floorShortfall * 100,
-                  )}% below the ${reference.label}.`}
-                </Text>
               ) : null}
               {needsTarget && coinTo === HOST_COIN ? (
                 <Text testID="mbsx-payin-to-wallet" style={swapCards.note}>
@@ -711,74 +767,17 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
                   </Text>
                 </>
               ) : null}
-              <TouchableOpacity
-                testID="mbsx-payin-requote"
-                style={[
-                  styles.button,
-                  look.requote,
-                  requoteBlocked ? styles.buttonDisabled : null,
-                ]}
-                disabled={requoteBlocked}
-                onPress={() =>
-                  needsTarget
-                    ? requestWithTarget()
-                    : act(() => requestDepositAgain(deposit, floor))
-                }>
-                <Text style={styles.buttonText}>
-                  {needsTarget ? 'Request Swap' : 'Re-quote'}
-                </Text>
-              </TouchableOpacity>
             </View>
           </>
-        ) : null}
-        {error !== '' ? (
-          <Text testID="mbsx-payin-error" style={styles.error}>
-            {error}
-          </Text>
-        ) : null}
-        {canCancel && confirmingCancel ? (
-          <View testID="mbsx-payin-cancel-confirm" style={swapCards.card}>
-            <Text style={swapCards.historyTitle}>Cancel this pay-in?</Text>
-            {Number(deposit.received) > 0 ? (
-              <Text style={swapCards.note}>
-                {`${deposit.received} ${deposit.coin} confirmed`}
-              </Text>
-            ) : null}
-            {Number(deposit.unconfirmed) > 0 ? (
-              <Text style={swapCards.note}>
-                {`${deposit.unconfirmed} ${deposit.coin} unconfirmed`}
-              </Text>
-            ) : null}
-            <Text style={swapCards.note}>
-              {`Any payment already sent to this pay-in will be returned to ${deposit.refund_address || 'your refund address'} once it confirms.`}
-            </Text>
-            <View style={look.confirmActions}>
-              <TouchableOpacity
-                testID="mbsx-payin-cancel-keep"
-                style={[styles.buttonSecondary, look.confirmAction]}
-                onPress={() => setConfirmingCancel(false)}>
-                <Text style={styles.buttonSecondaryText}>Keep It</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                testID="mbsx-payin-cancel-confirm-button"
-                style={[styles.button, look.confirmAction]}
-                onPress={async () => {
-                  if (!(await authorizePayment())) {
-                    return;
-                  }
-                  setConfirmingCancel(false);
-                  act(() => cancelDeposit(deposit.deposit_id));
-                }}>
-                <Text style={styles.buttonText}>Cancel Pay-in</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
         ) : null}
         {canCancel && !confirmingCancel ? (
           <TouchableOpacity
             testID="mbsx-payin-cancel"
             style={styles.buttonSecondary}
-            onPress={() => setConfirmingCancel(true)}>
+            onPress={() => {
+              Keyboard.dismiss();
+              setConfirmingCancel(true);
+            }}>
             <Text style={styles.buttonSecondaryText}>
               {deposit.state === 'WAITING'
                 ? 'Cancel'
@@ -812,7 +811,22 @@ const PayInDetail: React.FC<Props> = ({route, navigation}) => {
             }}
           />
         ) : null}
-      </ScrollView>
+      </SwapFields>
+      {action || problem ? (
+        <SwapFooter
+          aboveTabs
+          keyboardHeight={keyboardHeight}
+          notice={
+            cancelNotice || floorWarning || problem ? (
+              <>
+                {cancelNotice || floorWarning}
+                {problem}
+              </>
+            ) : null
+          }>
+          {action}
+        </SwapFooter>
+      ) : null}
       {prompt}
     </View>
   );
@@ -850,9 +864,6 @@ const look = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: 8,
   },
-  requote: {
-    marginTop: 12,
-  },
   floorNote: {
     lineHeight: 22,
     marginBottom: 16,
@@ -884,7 +895,6 @@ const look = StyleSheet.create({
   confirmActions: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 8,
   },
   confirmAction: {
     flex: 1,

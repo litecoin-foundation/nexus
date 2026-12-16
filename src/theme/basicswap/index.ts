@@ -139,7 +139,6 @@ export const getMbsxStyles = (screenHeight: number) => {
       borderRadius: screenHeight * 0.03,
       alignItems: 'center',
       justifyContent: 'center',
-      marginVertical: spacing.sm,
     },
     buttonSecondary: {
       height: screenHeight * 0.06,

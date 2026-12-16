@@ -172,6 +172,19 @@ describe('MbsxSettings servers', () => {
     (getInfo as jest.Mock).mockReturnValue(null);
   });
 
+  it('keeps Save below the scrolling settings before and after edits', async () => {
+    const view = renderSettings();
+    const save = await view.findByTestId('mbsx-settings-save');
+    const footer = view.getByTestId('mbsx-footer');
+    expect(footer).toContainElement(save);
+    expect(view.getByTestId('mbsx-fields')).not.toContainElement(footer);
+    fireEvent.press(view.getByText('Advanced'));
+    fireEvent.changeText(view.getByTestId('mbsx-max-electrum-servers'), '3');
+    expect(footer).toContainElement(view.getByTestId('mbsx-settings-save'));
+    expect(footer).toHaveTextContent('Save and Restart');
+    expect(footer).not.toHaveTextContent('Restore Defaults');
+  });
+
   it('saves the servers kept connected, and refuses fewer than one', async () => {
     const {getByTestId, getByText} = renderSettings();
     fireEvent.press(await waitFor(() => getByText('Advanced')));

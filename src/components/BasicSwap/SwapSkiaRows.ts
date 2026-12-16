@@ -40,7 +40,6 @@ export type SwapShape =
       lineHeight?: number;
     }
   | {kind: 'image'; source: string; tint?: string; angle: number}
-  | {kind: 'action'; text: string; disabled?: boolean}
   | {kind: 'flip'};
 
 export type SwapPart = LayoutRectangle & {shape: SwapShape};
@@ -141,28 +140,6 @@ const buildPart = (
       }
       return {label};
     }
-    case 'action': {
-      const fill = paint(s.disabled ? '#84B0F2' : colors.primary);
-      fill.setImageFilter(
-        Skia.ImageFilter.MakeDropShadow(
-          0,
-          5,
-          7,
-          7,
-          Skia.Color('#1162E633'),
-          null,
-        ),
-      );
-      const label = buildParagraph(
-        fontMgr,
-        s.text,
-        height / 3,
-        700,
-        colors.white,
-        width,
-      );
-      return {fill, label};
-    }
     case 'flip': {
       const fill = paint(colors.white);
       fill.setImageFilter(
@@ -213,13 +190,7 @@ const drawPart = (
     canvas.drawRRect(Skia.RRectXY(rect, h / 2, h / 2), fill);
   }
   if (label) {
-    const extra = w - label.getLongestLine();
-    const dx =
-      s.kind === 'action'
-        ? extra / 2
-        : s.kind === 'text' && s.right
-          ? extra
-          : 0;
+    const dx = s.kind === 'text' && s.right ? w - label.getLongestLine() : 0;
     label.paint(canvas, x + dx, y + (h - label.getHeight()) / 2);
   }
 };

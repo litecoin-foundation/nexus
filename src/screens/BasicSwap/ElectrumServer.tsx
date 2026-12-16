@@ -2,7 +2,6 @@ import React, {useCallback, useContext, useState} from 'react';
 import {
   Alert,
   Image,
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -15,7 +14,8 @@ import {useFocusEffect} from '@react-navigation/native';
 import type {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
-import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
+import SwapFields from '../../components/BasicSwap/SwapFields';
+import SwapFooter from '../../components/BasicSwap/SwapFooter';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {
   addCaCert,
@@ -73,7 +73,6 @@ const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
   const {coin, index} = route.params;
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = getMbsxStyles(SCREEN_HEIGHT);
-  const bottom = useBottomInset();
   const keyboardHeight = useKeyboardHeight();
   const dispatch = useAppDispatch();
   const storedJson = useAppSelector(state => state.mbsx.settingsStoredJson);
@@ -257,9 +256,8 @@ const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
   const urlError = url.trim() ? serverUrlError(list, url) : '';
 
   return (
-    <View style={[styles.container, {paddingBottom: keyboardHeight}]}>
-      <ScrollView
-        contentContainerStyle={[styles.scroll, {paddingBottom: bottom}]}>
+    <View style={styles.container}>
+      <SwapFields>
         <View style={swapCards.card}>
           {list === 'electrumx' ? (
             <>
@@ -468,17 +466,20 @@ const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
             </TouchableOpacity>
           </View>
         ) : null}
-
-        {error ? (
-          <Text testID="mbsx-server-error" style={styles.error}>
-            {error}
-          </Text>
-        ) : null}
-        {status ? (
-          <Text testID="mbsx-server-status-message" style={styles.status}>
-            {status}
-          </Text>
-        ) : null}
+      </SwapFields>
+      <SwapFooter
+        keyboardHeight={keyboardHeight}
+        notice={
+          error ? (
+            <Text testID="mbsx-server-error" style={styles.error}>
+              {error}
+            </Text>
+          ) : status ? (
+            <Text testID="mbsx-server-status-message" style={styles.status}>
+              {status}
+            </Text>
+          ) : null
+        }>
         {dirty ? (
           <TouchableOpacity
             testID="mbsx-server-save"
@@ -490,7 +491,7 @@ const ElectrumServer: React.FC<Props> = ({navigation, route}) => {
             </Text>
           </TouchableOpacity>
         ) : null}
-      </ScrollView>
+      </SwapFooter>
     </View>
   );
 };

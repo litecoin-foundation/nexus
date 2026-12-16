@@ -52,29 +52,21 @@ const SwapAddressField = ({
     <SwapView style={styles.card}>
       <SwapView style={styles.header}>
         <SwapText style={styles.label}>
-          {refund
-            ? coin
-              ? `${coin} refund wallet`
-              : 'Refund wallet'
-            : coin
-              ? `${coin} recipient`
-              : 'Recipient'}
+          {refund ? `${coin} refund wallet` : `${coin} recipient`}
         </SwapText>
         <SwapTouch
           testID={`${prefix}addresses`}
           accessibilityRole="button"
           accessibilityLabel={`${coin} address book`}
-          disabled={!coin}
           hitSlop={6}
-          style={[styles.picker, !coin && styles.disabled]}
+          style={styles.picker}
           onPress={() => {
             Keyboard.dismiss();
             if (saved.length) setOpen(true);
             else manage();
           }}>
           <SwapText style={styles.link} numberOfLines={1}>
-            {selected?.label ||
-              (coin && !saved.length ? 'Add address' : 'Saved')}
+            {selected?.label || (saved.length ? 'Saved' : 'Add address')}
           </SwapText>
           <SwapImage
             source={require('../../assets/images/forward.png')}
@@ -90,7 +82,6 @@ const SwapAddressField = ({
             testID={buy ? 'mbsx-buy-address' : 'mbsx-address-to'}
             accessibilityLabel={`${coin} ${title}`}
             style={[styles.input, preview && styles.hiddenText]}
-            editable={!!coin}
             placeholder={refund ? 'Refund Address' : 'Receive Address'}
             placeholderTextColor="#939DAA"
             selectionColor={colors.primary}
@@ -116,7 +107,6 @@ const SwapAddressField = ({
           Icon={SwapImage}
           tintColor={colors.primary}
           testIDPrefix={prefix}
-          disabled={!coin}
           target={title.toLowerCase()}
           onPastePress={async () => {
             const text = plainAddress(await Clipboard.getString());
@@ -230,7 +220,6 @@ const styles = StyleSheet.create({
     padding: 0,
     color: colors.text,
   },
-  disabled: {opacity: 0.35},
   option: {padding: 14, borderRadius: 16, gap: 3},
   selected: {backgroundColor: colors.infoBg},
   address: {

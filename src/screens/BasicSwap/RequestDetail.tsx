@@ -35,14 +35,22 @@ import {
   shortId,
 } from '../../utils/basicswap/format';
 import {colors, getMbsxStyles} from '../../theme/basicswap';
-import {independentReference, refreshRates, type CoinRate} from '../../services/basicswap/rates';
+import {
+  independentReference,
+  refreshRates,
+  type CoinRate,
+} from '../../services/basicswap/rates';
 import {useSwapAuthorization} from '../../components/BasicSwap/useSwapAuthorization';
 import {stringifyRpc} from '../../utils/basicswap/json';
 import {getNetwork} from '../../services/basicswap/network';
-import {coinString, offerSendFee, offerWarning} from '../../components/BasicSwap/useSwapAmounts';
+import {
+  coinString,
+  offerSendFee,
+  offerWarning,
+} from '../../components/BasicSwap/useSwapAmounts';
 import CoinPair from '../../components/BasicSwap/CoinPair';
 import {TimeLine} from '../../components/BasicSwap/Clock';
-import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
+import SwapFooter from '../../components/BasicSwap/SwapFooter';
 import CopyButton from '../../components/BasicSwap/CopyButton';
 import {COIN_ICONS, swapCards} from '../../theme/basicswap/swapCards';
 import {
@@ -51,7 +59,10 @@ import {
   useShowRawStates,
   useShowUtcTimes,
 } from '../../utils/basicswap/stateText';
-import {IOS_SWAP_MONITORING_NOTICE, swapSides} from '../../utils/basicswap/walletText';
+import {
+  IOS_SWAP_MONITORING_NOTICE,
+  swapSides,
+} from '../../utils/basicswap/walletText';
 import {
   acceptOffer,
   acceptedSwap,
@@ -114,10 +125,8 @@ const RequestDetail: React.FC<Props> = props => (
 const RequestContent: React.FC<Props> = ({route, navigation}) => {
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = getMbsxStyles(SCREEN_HEIGHT);
-  const bottom = useBottomInset();
   const showRaw = useShowRawStates();
   const utc = useShowUtcTimes();
-
 
   const {requestId} = route.params;
   const [request, setRequest] = useState<SwapRequestDetails | null>(null);
@@ -293,10 +302,118 @@ const RequestContent: React.FC<Props> = ({route, navigation}) => {
     return null;
   };
 
+  const offerChecks = (offer: SwapOffer) => {
+    const rateWarning = rateWarningFor(offer, rates);
+    const shortfall = offer.below_minimum
+      ? `You would receive ${offer.shortfall} ${offer.coin_receive} less than your minimum.`
+      : null;
+    const shortLock = !offer.short_lock
+      ? null
+      : offer.lock_time
+        ? `This offer's lock time is only ${Math.round(Number(offer.lock_time) / 360) / 10} hours. Keep your phone online until the swap completes: if it stalls and your phone is offline that long, you could lose funds.`
+        : "This offer's lock time is short. Keep your phone online until the swap completes: if it stalls and your phone is offline for long, you could lose funds.";
+    const warning =
+      [shortfall, shortLock, rateWarning].filter(Boolean).join(' ') || null;
+    const ackKey = `${offer.id}:${warning}`;
+    const held = warning !== null && !acknowledged.includes(ackKey);
+    return {rateWarning, warning, ackKey, held};
+  };
+
+  // Multiple offers need individual selectors. When there is only one,
+  // its action can use the footer immediately.
+  const singleOffer =
+    canAccept && !pendingOffer && offers.length === 1 && live(offers[0])
+      ? offers[0]
+      : null;
+  const selectOffer = (offer: SwapOffer, held: boolean) => (
+    <TouchableOpacity
+      testID={`mbsx-accept-${offer.id}`}
+      style={[
+        singleOffer ? styles.button : styles.buttonSecondary,
+        !singleOffer && look.acceptButton,
+        held && styles.buttonDisabled,
+      ]}
+      disabled={held}
+      onPress={() => onAccept(offer)}>
+      <Text
+        style={singleOffer ? styles.buttonText : styles.buttonSecondaryText}>
+        Accept
+      </Text>
+    </TouchableOpacity>
+  );
+
+  const confirmation = (offer: SwapOffer) => {
+    const {rateWarning, held} = offerChecks(offer);
+    const gone =
+      !accepting && !(live(offer) && request.state === 'OFFER_RECEIVED');
+    return (
+      <SwapFooter
+        aboveTabs
+        notice={
+          <View testID="mbsx-accept-confirm">
+            {Platform.OS === 'ios' ? (
+              <Text style={swapCards.note}>{IOS_SWAP_MONITORING_NOTICE}</Text>
+            ) : null}
+            <Text style={[swapCards.note, look.confirmNote, look.confirmBold]}>
+              {`Send ${offer.amount_send} ${offer.coin_send} for ${received(offer)} ${offer.coin_receive}. The swap starts on its own once the offer is set up.`}
+            </Text>
+            {offerSendFee(offer) ? (
+              <Text
+                testID="mbsx-accept-total"
+                style={[swapCards.note, look.confirmNote]}>
+                {`Total sent incl. fees: ${addAmounts(
+                  offer.amount_send,
+                  offerSendFee(offer)!,
+                )} ${offer.coin_send}, plus the network fee.`}
+              </Text>
+            ) : null}
+            {gone ? (
+              <Text testID="mbsx-accept-gone" style={styles.error}>
+                This offer is no longer available.
+              </Text>
+            ) : null}
+            {acceptError !== '' ? (
+              <Text testID="mbsx-accept-error" style={styles.error}>
+                {acceptError}
+              </Text>
+            ) : null}
+          </View>
+        }>
+        <View style={look.confirmActions}>
+          <TouchableOpacity
+            testID="mbsx-accept-cancel"
+            style={[styles.buttonSecondary, look.confirmAction]}
+            onPress={() => {
+              setPendingOffer(null);
+              setAcceptError('');
+            }}
+            disabled={accepting}>
+            <Text style={styles.buttonSecondaryText}>Cancel</Text>
+          </TouchableOpacity>
+          {gone ? null : (
+            <TouchableOpacity
+              testID="mbsx-accept-confirm-button"
+              style={[
+                styles.button,
+                look.confirmAction,
+                held ? styles.buttonDisabled : null,
+              ]}
+              onPress={() => confirmAccept(offer, rateWarning)}
+              disabled={accepting || held}>
+              <Text style={styles.buttonText}>
+                {accepting ? 'Accepting…' : 'Accept'}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </SwapFooter>
+    );
+  };
+
   return (
     <View style={styles.container}>
       <ScrollView
-        contentContainerStyle={[styles.scroll, {paddingBottom: bottom}]}
+        contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled">
         <Text style={swapCards.section}>Send</Text>
         <View style={swapCards.card}>
@@ -433,25 +550,10 @@ const RequestContent: React.FC<Props> = ({route, navigation}) => {
 
         <Text style={swapCards.section}>Offers</Text>
         {offers.map(offer => {
-          const rateWarning = rateWarningFor(offer, rates);
-          const shortfall = offer.below_minimum
-            ? `You would receive ${offer.shortfall} ${offer.coin_receive} less than your minimum.`
-            : null;
-          const shortLock = !offer.short_lock
-            ? null
-            : offer.lock_time
-              ? `This offer's lock time is only ${Math.round(Number(offer.lock_time) / 360) / 10} hours. Keep your phone online until the swap completes: if it stalls and your phone is offline that long, you could lose funds.`
-              : "This offer's lock time is short. Keep your phone online until the swap completes: if it stalls and your phone is offline for long, you could lose funds.";
-          const warning =
-            [shortfall, shortLock, rateWarning].filter(Boolean).join(' ') ||
-            null;
-          const ackKey = `${offer.id}:${warning}`;
-          const held = warning !== null && !acknowledged.includes(ackKey);
+          const {warning, held, ackKey} = offerChecks(offer);
           const status = offerStatus(offer);
           const kind = kindLabel(offer.kind);
           const open = live(offer);
-          const gone =
-            !accepting && !(open && request.state === 'OFFER_RECEIVED');
           const confirming = pendingOffer?.id === offer.id;
           const dimmed =
             (acceptedOffer !== null && !offer.accepted) ||
@@ -598,83 +700,9 @@ const RequestContent: React.FC<Props> = ({route, navigation}) => {
                 </>
               ) : null}
               {status ? <Text style={styles.rowMessage}>{status}</Text> : null}
-              {confirming ? (
-                <View testID="mbsx-accept-confirm">
-                  {Platform.OS === 'ios' ? (
-                    <Text style={swapCards.note}>
-                      {IOS_SWAP_MONITORING_NOTICE}
-                    </Text>
-                  ) : null}
-                  <Text
-                    style={[
-                      swapCards.note,
-                      look.confirmNote,
-                      look.confirmBold,
-                    ]}>
-                    {`Send ${offer.amount_send} ${offer.coin_send} for ${received(offer)} ${offer.coin_receive}. The swap starts on its own once the offer is set up.`}
-                  </Text>
-                  {offerSendFee(offer) ? (
-                    <Text
-                      testID="mbsx-accept-total"
-                      style={[swapCards.note, look.confirmNote]}>
-                      {`Total sent incl. fees: ${addAmounts(
-                        offer.amount_send,
-                        offerSendFee(offer)!,
-                      )} ${offer.coin_send}, plus the network fee.`}
-                    </Text>
-                  ) : null}
-                  {gone ? (
-                    <Text testID="mbsx-accept-gone" style={styles.error}>
-                      This offer is no longer available.
-                    </Text>
-                  ) : null}
-                  {acceptError !== '' ? (
-                    <Text testID="mbsx-accept-error" style={styles.error}>
-                      {acceptError}
-                    </Text>
-                  ) : null}
-                  <View style={look.confirmActions}>
-                    <TouchableOpacity
-                      testID="mbsx-accept-cancel"
-                      style={[styles.buttonSecondary, look.confirmAction]}
-                      onPress={() => {
-                        setPendingOffer(null);
-                        setAcceptError('');
-                      }}
-                      disabled={accepting}>
-                      <Text style={styles.buttonSecondaryText}>Cancel</Text>
-                    </TouchableOpacity>
-                    {gone ? null : (
-                      <TouchableOpacity
-                        testID="mbsx-accept-confirm-button"
-                        style={[
-                          styles.button,
-                          look.confirmAction,
-                          held ? styles.buttonDisabled : null,
-                        ]}
-                        onPress={() => void confirmAccept(offer, rateWarning)}
-                        disabled={accepting || held}>
-                        <Text style={styles.buttonText}>
-                          {accepting ? 'Accepting…' : 'Accept'}
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                </View>
-              ) : null}
-              {canAccept && open && pendingOffer === null ? (
-                <TouchableOpacity
-                  testID={`mbsx-accept-${offer.id}`}
-                  style={[
-                    styles.button,
-                    look.acceptButton,
-                    held ? styles.buttonDisabled : null,
-                  ]}
-                  disabled={held}
-                  onPress={() => onAccept(offer)}>
-                  <Text style={styles.buttonText}>Accept</Text>
-                </TouchableOpacity>
-              ) : null}
+              {canAccept && open && !pendingOffer && !singleOffer
+                ? selectOffer(offer, held)
+                : null}
             </View>
           );
         })}
@@ -809,6 +837,13 @@ const RequestContent: React.FC<Props> = ({route, navigation}) => {
           }}
         />
       </ScrollView>
+      {shownOffer ? (
+        confirmation(shownOffer)
+      ) : singleOffer ? (
+        <SwapFooter aboveTabs>
+          {selectOffer(singleOffer, offerChecks(singleOffer).held)}
+        </SwapFooter>
+      ) : null}
       {prompt}
     </View>
   );
@@ -927,7 +962,6 @@ const look = StyleSheet.create({
   confirmActions: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 12,
   },
   confirmAction: {
     flex: 1,

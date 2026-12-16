@@ -3,6 +3,7 @@ import type {SharedValue} from 'react-native-reanimated';
 import {render, renderHook} from '@testing-library/react-native';
 import {BackdropFilter, Blur, Picture, Rect} from '@shopify/react-native-skia';
 import GlassTxCanvas from './GlassTxCanvas';
+import {getTabBarBandHeight} from './glassTabBarLayout';
 import {MainTabSlideContext, type TabSlide} from '../navigation/mainTabs';
 import {ScreenSizeContext} from '../context/screenSize';
 import {useShopRowContext} from './GiftCardShop/ShopSkiaRows';
@@ -181,13 +182,26 @@ it('draws the same unfiltered swap picture in the plain scene and all three fros
 
 it('tracks the same header shift as the native form, including the scan notice and fractional scroll', () => {
   const form = makeForm(35);
-  const {root} = render(<GlassTxCanvas {...props} swapForm={form} />);
+  const size = {
+    height: 850,
+    width: 400,
+    isDeviceRotated: false,
+    testDeviceHeaderHeight: 103,
+  };
+  const {root} = render(
+    <ScreenSizeContext.Provider value={size}>
+      <GlassTxCanvas {...props} swapForm={form} />
+    </ScreenSizeContext.Provider>,
+  );
   const group = root.findAllByType(Picture)[0].parent!;
   const viewportY = root.props.style.height - 4 - 630 + 35;
   expect(group.props.transform.value[1].translateY).toBeCloseTo(
     viewportY + 70 - 187.5,
   );
-  expect(group.parent!.props.clip.value.y).toBeCloseTo(Math.max(0, viewportY));
+  // Native controls, including the pinned button, must remain uncovered.
+  expect(group.parent!.props.clip.value.y).toBeCloseTo(
+    root.props.style.height - 4 - getTabBarBandHeight(size.height, 0),
+  );
 });
 
 it('fades the recorded content with the native form without adding another blur layer', () => {

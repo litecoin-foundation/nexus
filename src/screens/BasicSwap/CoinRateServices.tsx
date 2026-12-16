@@ -1,6 +1,5 @@
 import React, {useContext, useEffect, useState} from 'react';
 import {
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -13,7 +12,8 @@ import type {StackScreenProps} from '@react-navigation/stack';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import {useAppSelector} from '../../store/hooks';
-import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
+import SwapFields from '../../components/BasicSwap/SwapFields';
+import SwapFooter from '../../components/BasicSwap/SwapFooter';
 import {getNetwork} from '../../services/basicswap/network';
 import {
   RATE_SOURCES,
@@ -22,7 +22,11 @@ import {
   refreshRates,
   writeRateServices,
 } from '../../services/basicswap/rates';
-import type {RateServices, RateSource, SourceResult} from '../../services/basicswap/rates';
+import type {
+  RateServices,
+  RateSource,
+  SourceResult,
+} from '../../services/basicswap/rates';
 import {useUnsavedDraftGuard} from './settingsDraft';
 import {swapCards} from '../../theme/basicswap/swapCards';
 import {getMbsxStyles} from '../../theme/basicswap';
@@ -65,7 +69,6 @@ const CoinRateServices: React.FC<Props> = () => {
   const utc = useShowUtcTimes();
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = getMbsxStyles(SCREEN_HEIGHT);
-  const bottom = useBottomInset();
   const keyboardHeight = useKeyboardHeight();
   const results = useAppSelector(state => state.mbsx.rateResults);
   const [saved, setSaved] = useState<RateServices | null>(null);
@@ -73,8 +76,6 @@ const CoinRateServices: React.FC<Props> = () => {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-
-
 
   useEffect(() => {
     let live = true;
@@ -87,7 +88,9 @@ const CoinRateServices: React.FC<Props> = () => {
       },
       () => {
         if (live) {
-          setError('Could not read your saved coin rate settings. Reopen this screen to retry.');
+          setError(
+            'Could not read your saved coin rate settings. Reopen this screen to retry.',
+          );
         }
       },
     );
@@ -178,9 +181,8 @@ const CoinRateServices: React.FC<Props> = () => {
   );
 
   return (
-    <View style={[styles.container, {paddingBottom: keyboardHeight}]}>
-      <ScrollView
-        contentContainerStyle={[styles.scroll, {paddingBottom: bottom}]}>
+    <View style={styles.container}>
+      <SwapFields>
         {getNetwork() === 'regtest' ? (
           <Text testID="mbsx-rates-regtest" style={look.note}>
             Regtest uses the swap server's prices; nothing is fetched.
@@ -276,17 +278,20 @@ const CoinRateServices: React.FC<Props> = () => {
           {sourceStatus('kraken')}
           <Text style={look.note}>No key needed.</Text>
         </View>
-
-        {error ? (
-          <Text testID="mbsx-rates-error" style={styles.error}>
-            {error}
-          </Text>
-        ) : null}
-        {status ? (
-          <Text testID="mbsx-rates-saved" style={styles.status}>
-            {status}
-          </Text>
-        ) : null}
+      </SwapFields>
+      <SwapFooter
+        keyboardHeight={keyboardHeight}
+        notice={
+          error ? (
+            <Text testID="mbsx-rates-error" style={styles.error}>
+              {error}
+            </Text>
+          ) : status ? (
+            <Text testID="mbsx-rates-saved" style={styles.status}>
+              {status}
+            </Text>
+          ) : null
+        }>
         {dirty ? (
           <TouchableOpacity
             testID="mbsx-rates-save"
@@ -296,7 +301,7 @@ const CoinRateServices: React.FC<Props> = () => {
             <Text style={styles.buttonText}>Save</Text>
           </TouchableOpacity>
         ) : null}
-      </ScrollView>
+      </SwapFooter>
     </View>
   );
 };

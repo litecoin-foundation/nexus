@@ -5,13 +5,13 @@ import type {StackScreenProps} from '@react-navigation/stack';
 import SwapAddressField from '../../components/BasicSwap/SwapAddressField';
 import SwapAmountCard from '../../components/BasicSwap/SwapAmountCard';
 import SwapFormScrollView from '../../components/BasicSwap/SwapFormScrollView';
+import BlueButtonV2 from '../../components/ButtonsV2/BlueButtonV2';
 import Glass from '../../components/Wrappers/Glass';
 import {
   SwapView,
   SwapImage,
   SwapText,
   SwapTouch,
-  SwapAction,
 } from '../../components/BasicSwap/SwapLayout';
 import {ScreenSizeContext} from '../../context/screenSize';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
@@ -329,7 +329,15 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
   };
   return (
     <View style={styles.container}>
-      <SwapFormScrollView>
+      <SwapFormScrollView
+        action={
+          <BlueButtonV2
+            testID="mbsx-submit"
+            textValue={reviewLabel()}
+            onPress={review}
+            disabled={!canGetOffers}
+          />
+        }>
         <SwapView>
           <SwapAmountCard
             side="from"
@@ -385,21 +393,23 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
           </SwapText>
         ) : null}
 
-        <SwapAddressField
-          coin={coinTo}
-          refund={payIn}
-          address={addressTo}
-          saved={savedAddresses}
-          onChange={value => {
-            addressFilledFor.current = coinTo;
-            setAddressTo(value);
-          }}
-          error={
-            addressInvalid ? addressErrorText(coinTo, addressTo) : undefined
-          }
-          onManage={() => manageAddresses(coinTo)}
-          onScan={() => scanAddress('to')}
-        />
+        {coinChosen ? (
+          <SwapAddressField
+            coin={coinTo}
+            refund={payIn}
+            address={addressTo}
+            saved={savedAddresses}
+            onChange={value => {
+              addressFilledFor.current = coinTo;
+              setAddressTo(value);
+            }}
+            error={
+              addressInvalid ? addressErrorText(coinTo, addressTo) : undefined
+            }
+            onManage={() => manageAddresses(coinTo)}
+            onScan={() => scanAddress('to')}
+          />
+        ) : null}
         {!buysToHost ? (
           <SwapAddressField
             buy
@@ -416,13 +426,6 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
             onScan={() => scanAddress('buy')}
           />
         ) : null}
-
-        <SwapAction
-          testID="mbsx-submit"
-          textValue={reviewLabel()}
-          onPress={review}
-          disabled={!canGetOffers}
-        />
 
         {blockNote !== '' ? (
           <SwapText testID="mbsx-bridge-note" style={styles.rowMessage}>

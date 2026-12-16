@@ -1,14 +1,7 @@
-import React, {
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, {useCallback, useContext, useEffect, useState} from 'react';
 import {
   Alert,
   Image,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -36,7 +29,8 @@ import {useShowUtcTimes} from '../../utils/basicswap/stateText';
 import {getMbsxStyles} from '../../theme/basicswap';
 import AddressActions from '../../components/AddressActions';
 import CopyButton from '../../components/BasicSwap/CopyButton';
-import {useBottomInset} from '../../components/BasicSwap/useBottomInset';
+import SwapFields from '../../components/BasicSwap/SwapFields';
+import SwapFooter from '../../components/BasicSwap/SwapFooter';
 import {COIN_ICONS, swapCards} from '../../theme/basicswap/swapCards';
 import type {NexusSwapStackParamList} from '../../navigation/types';
 import type {MbsxCoinPrices} from '../../services/basicswap/types';
@@ -47,7 +41,6 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
   const utc = useShowUtcTimes();
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const styles = getMbsxStyles(SCREEN_HEIGHT);
-  const bottom = useBottomInset();
 
   const {coin} = route.params;
   const [saved, reloadSaved] = useSavedAddresses(coin);
@@ -57,17 +50,6 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
   const [label, setLabel] = useState('');
   const [addressError, setAddressError] = useState('');
   const keyboardHeight = useKeyboardHeight();
-  const scrollRef = useRef<ScrollView>(null);
-  const fieldY = useRef<Record<string, number>>({});
-  const showField = (key: string) => {
-    setTimeout(() => {
-      scrollRef.current?.scrollTo({
-        y: Math.max((fieldY.current[key] ?? 0) - 12, 0),
-        animated: true,
-      });
-    }, 80);
-  };
-
   const [prices, setPrices] = useState<MbsxCoinPrices | null>(null);
   const price = prices?.prices?.[coin];
 
@@ -82,7 +64,6 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
       return () => clearInterval(timer);
     }, []),
   );
-
 
   // Scan pops back onto this screen with the result merged into its params.
   const scanned = route.params?.scanData;
@@ -132,15 +113,8 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
   };
 
   return (
-    <View style={[styles.container, {paddingBottom: keyboardHeight}]}>
-      <ScrollView
-        ref={scrollRef}
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={[
-          styles.scroll,
-          {paddingBottom: bottom + keyboardHeight},
-        ]}
-        keyboardShouldPersistTaps="handled">
+    <View style={styles.container}>
+      <SwapFields>
         <View style={swapCards.card}>
           <View style={swapCards.pair}>
             {COIN_ICONS[coin] ? (
@@ -164,11 +138,7 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
           )}
         </View>
 
-        <View
-          style={swapCards.card}
-          onLayout={event => {
-            fieldY.current.form = event.nativeEvent.layout.y;
-          }}>
+        <View style={swapCards.card}>
           <Text style={styles.inputLabel}>{`${coin} Address`}</Text>
           <View style={look.receiverRow}>
             <TextInput
@@ -213,20 +183,8 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
             placeholderTextColor="#9AA0AE"
             value={label}
             onChangeText={setLabel}
-            onFocus={() => showField('form')}
           />
         </View>
-        <TouchableOpacity
-          testID="mbsx-address-add"
-          style={[
-            styles.button,
-            !address.trim() ? styles.buttonDisabled : null,
-          ]}
-          disabled={!address.trim()}
-          onPress={add}>
-          <Text style={styles.buttonText}>Save Address</Text>
-        </TouchableOpacity>
-
         <Text style={swapCards.section}>Saved</Text>
         {saved.length === 0 ? (
           <View style={swapCards.card}>
@@ -234,19 +192,13 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
           </View>
         ) : (
           saved.map(entry => (
-            <View
-              key={entry.address}
-              style={swapCards.card}
-              onLayout={event => {
-                fieldY.current[entry.address] = event.nativeEvent.layout.y;
-              }}>
+            <View key={entry.address} style={swapCards.card}>
               <TextInput
                 testID={`mbsx-saved-label-${entry.address}`}
                 style={look.labelInput}
                 placeholder="Add a Label"
                 placeholderTextColor="#9AA0AE"
                 defaultValue={entry.label}
-                onFocus={() => showField(entry.address)}
                 onEndEditing={event => {
                   const next = event.nativeEvent.text.trim();
                   if (next !== entry.label) {
@@ -281,7 +233,19 @@ const CoinAddresses: React.FC<Props> = ({navigation, route}) => {
             </View>
           ))
         )}
-      </ScrollView>
+      </SwapFields>
+      <SwapFooter keyboardHeight={keyboardHeight}>
+        <TouchableOpacity
+          testID="mbsx-address-add"
+          style={[
+            styles.button,
+            !address.trim() ? styles.buttonDisabled : null,
+          ]}
+          disabled={!address.trim()}
+          onPress={add}>
+          <Text style={styles.buttonText}>Save Address</Text>
+        </TouchableOpacity>
+      </SwapFooter>
     </View>
   );
 };
