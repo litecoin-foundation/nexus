@@ -1,11 +1,11 @@
 import type {AppDispatch} from '../../store';
 import {getItem, setItem} from '../../utils/keychain';
-import {getTor, isTorReady} from '../../utils/tor';
 import {isSwapCoin} from './coins';
 import {readConfig} from './config';
 import {consentDue} from './consent';
 import {ratesCleared, ratesFetched} from '../../reducers/basicswap';
 import {getNetwork} from './network';
+import {httpGet, HttpError} from './http';
 
 export type RateSource =
   | 'coinbase'
@@ -79,7 +79,6 @@ const SOURCE_MAX_AGE = 15 * 60;
 const FETCH_MS = 60 * 1000;
 const BACKOFF_MIN = 60;
 const BACKOFF_MAX = 15 * 60;
-const TIMEOUT_MS = 30 * 1000;
 const KEYCHAIN_ITEM = 'mbsx_rate_services';
 
 export const readRateServices = async (): Promise<RateServices> => {
@@ -111,39 +110,12 @@ const getJson = async (
   headers: Record<string, string>,
   viaTor: boolean,
 ): Promise<any> => {
-  if (viaTor) {
-    // No direct fallback, unlike fetchResolve: it would reveal this device
-    const tor = (await isTorReady()) ? await getTor() : null;
-    if (!tor) {
-      throw new Error('Tor is not ready');
-    }
-    const rv = await tor.httpGet({
-      url,
-      headers: JSON.stringify(headers),
-      timeout_ms: TIMEOUT_MS,
-    });
-    if (rv.status_code === 429) {
-      throw new RateLimited('Rate limited');
-    }
-    if (rv.status_code < 200 || rv.status_code >= 300) {
-      throw new Error(rv.error || `HTTP ${rv.status_code}`);
-    }
-    return JSON.parse(rv.body);
-  }
-  // Not Nexus's fetch wrapper, which loses a JSON error's status
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(url, {headers, signal: controller.signal});
-    if (res.status === 429) {
-      throw new RateLimited('Rate limited');
-    }
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
+    return JSON.parse(await httpGet(url, viaTor, headers));
+  } catch (e) {
+    throw e instanceof HttpError && e.status === 429
+      ? new RateLimited('Rate limited')
+      : e;
   }
 };
 

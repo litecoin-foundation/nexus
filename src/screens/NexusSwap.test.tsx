@@ -37,6 +37,7 @@ jest.mock('../services/basicswap/consent', () => ({
   acceptTerms: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('../services/basicswap/rates', () => ({refreshRates: jest.fn()}));
+jest.mock('../services/basicswap/http', () => ({httpGet: jest.fn()}));
 jest.mock('../components/BasicSwap/BridgeStatus', () => () => null);
 jest.mock('../components/BasicSwap/AnchorDispute', () => () => null);
 jest.mock('../components/BasicSwap/ScanBanner', () => () => null);

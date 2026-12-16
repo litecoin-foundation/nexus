@@ -364,12 +364,14 @@ describe('MbsxSettings legal pages', () => {
     );
   });
 
-  it('opens the terms and the privacy policy', async () => {
+  it('opens the terms, the privacy policy and the disclaimer', async () => {
     const {findByTestId} = renderSettings();
     fireEvent.press(await findByTestId('mbsx-settings-terms'));
     expect(mockNavigate).toHaveBeenCalledWith('MbsxTerms');
     fireEvent.press(await findByTestId('mbsx-settings-privacy'));
     expect(mockNavigate).toHaveBeenCalledWith('MbsxPrivacy');
+    fireEvent.press(await findByTestId('mbsx-settings-disclaimer'));
+    expect(mockNavigate).toHaveBeenCalledWith('MbsxDisclaimer');
   });
 });
 

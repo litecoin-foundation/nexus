@@ -47,6 +47,11 @@ jest.mock('./ElectrumServers', () => () => null);
 jest.mock('./ElectrumServer', () => () => null);
 jest.mock('./CoinRateServices', () => () => null);
 jest.mock('./MbsxDebug', () => () => null);
+jest.mock('../../components/BasicSwap/LegalPage', () => ({
+  TermsOfService: () => null,
+  PrivacyPolicy: () => null,
+  Disclaimer: () => null,
+}));
 
 jest.mock('../../components/Modals/PinModalContent', () => () => null);
 

@@ -17,7 +17,11 @@ import ElectrumServers from '../screens/BasicSwap/ElectrumServers';
 import ElectrumServer from '../screens/BasicSwap/ElectrumServer';
 import CoinRateServices from '../screens/BasicSwap/CoinRateServices';
 import MbsxDebug from '../screens/BasicSwap/MbsxDebug';
-import {PrivacyPolicy, TermsOfService} from '../components/BasicSwap/LegalPage';
+import {
+  Disclaimer,
+  PrivacyPolicy,
+  TermsOfService,
+} from '../components/BasicSwap/LegalPage';
 import {colors} from '../theme/basicswap';
 import type {NexusSwapStackParamList} from './types';
 
@@ -33,6 +37,7 @@ const titles: Record<keyof NexusSwapStackParamList, string> = {
   CoinRateServices: 'Coin rate services',
   MbsxTerms: 'Terms and Conditions',
   MbsxPrivacy: 'Privacy Policy',
+  MbsxDisclaimer: 'Disclaimer',
   MbsxDebug: 'Swap diagnostics',
 };
 
@@ -83,6 +88,7 @@ const NexusSwapStack = () => (
     <Stack.Screen name="CoinRateServices" component={CoinRateServices} />
     <Stack.Screen name="MbsxTerms" component={TermsOfService} />
     <Stack.Screen name="MbsxPrivacy" component={PrivacyPolicy} />
+    <Stack.Screen name="MbsxDisclaimer" component={Disclaimer} />
     <Stack.Screen name="MbsxDebug" component={MbsxDebug} />
   </Stack.Navigator>
 );

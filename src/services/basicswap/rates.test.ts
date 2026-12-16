@@ -31,7 +31,7 @@ const reply = (body: unknown, status = 200) =>
   Promise.resolve({
     status,
     ok: status >= 200 && status < 300,
-    json: () => Promise.resolve(body),
+    text: () => Promise.resolve(JSON.stringify(body)),
   });
 
 const gecko = (rows: Record<string, number>, updated = NOW) =>

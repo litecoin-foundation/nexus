@@ -45,6 +45,7 @@ export type NexusSwapStackParamList = {
   CoinRateServices: undefined;
   MbsxTerms: undefined;
   MbsxPrivacy: undefined;
+  MbsxDisclaimer: undefined;
   MbsxDebug: undefined;
 };
 
