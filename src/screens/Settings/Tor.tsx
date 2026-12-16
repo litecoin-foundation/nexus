@@ -1,6 +1,5 @@
 import React, {useEffect, useContext, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {RouteProp} from '@react-navigation/native';
@@ -19,6 +18,7 @@ import {checkTorStatus} from '../../utils/tor';
 
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../../components/GradientBackground';
 
 type RootStackParamList = {
   Tor: undefined;
@@ -112,7 +112,7 @@ const Tor: React.FC<Props> = props => {
   };
 
   return (
-    <LinearGradient colors={['#1162E6', '#0F55C7']} style={styles.container}>
+    <GradientBackground style={styles.container}>
       <View style={styles.cardContainer}>
         <Card
           titleText={t('enable_tor')}
@@ -159,7 +159,7 @@ const Tor: React.FC<Props> = props => {
         onBack={() => navigation.popTo('Settings', {})}
         fadeStyle={headerFadeStyle}
       />
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 

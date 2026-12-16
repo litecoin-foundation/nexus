@@ -1,6 +1,5 @@
 import React, {useState, useEffect, useContext, useRef} from 'react';
 import {View, Text, StyleSheet, Alert} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {useTranslation} from 'react-i18next';
 
@@ -20,6 +19,7 @@ import {setSeedVerified} from '../../reducers/onboarding';
 
 import CustomSafeAreaView from '../../components/CustomSafeAreaView';
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../../components/GradientBackground';
 
 // NOTE: how long the correct word stays highlighted before moving on, in ms
 const ADVANCE_DELAY = 350;
@@ -118,7 +118,7 @@ const Verify: React.FC<Props> = props => {
   }, []);
 
   return (
-    <LinearGradient colors={['#1162E6', '#0F55C7']} style={styles.gradient}>
+    <GradientBackground style={styles.gradient}>
       <CustomSafeAreaView styles={styles.safeArea} edges={['bottom']}>
         <OnboardingHeader
           textKey="verify_seed_description"
@@ -183,7 +183,7 @@ const Verify: React.FC<Props> = props => {
         titleDomain="onboarding"
         fadeStyle={headerFadeStyle}
       />
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 

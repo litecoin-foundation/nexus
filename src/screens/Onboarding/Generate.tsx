@@ -1,6 +1,5 @@
 import React, {useState, useRef, useContext} from 'react';
 import {View, Text, StyleSheet, Image} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {createSelector} from '@reduxjs/toolkit';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {useTranslation} from 'react-i18next';
@@ -22,6 +21,7 @@ import {useAppSelector} from '../../store/hooks';
 import chunk from '../../utils/chunk';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../../components/GradientBackground';
 
 type RootStackParamList = {
   Generate: undefined;
@@ -81,7 +81,7 @@ const Generate: React.FC<Props> = props => {
   };
 
   return (
-    <LinearGradient colors={['#1162E6', '#0F55C7']} style={styles.gradient}>
+    <GradientBackground style={styles.gradient}>
       <OnboardingHeader
         description={
           t('seed_phrase_description') + '\n\n' + t('seed_phrase_description_2')
@@ -131,7 +131,7 @@ const Generate: React.FC<Props> = props => {
         titleDomain="onboarding"
         fadeStyle={headerFadeStyle}
       />
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 

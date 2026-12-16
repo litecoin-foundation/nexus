@@ -1,6 +1,5 @@
 import React from 'react';
 import {StyleSheet, Alert} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {useTranslation} from 'react-i18next';
 
@@ -13,6 +12,7 @@ import ScreenHeader, {
 import {useAppSelector} from '../../store/hooks';
 
 import CustomSafeAreaView from '../../components/CustomSafeAreaView';
+import GradientBackground from '../../components/GradientBackground';
 
 type RootStackParamList = {
   Forgot: undefined;
@@ -61,7 +61,7 @@ const Forgot: React.FC<Props> = ({navigation}) => {
   };
 
   return (
-    <LinearGradient style={styles.gradient} colors={['#1162E6', '#0F55C7']}>
+    <GradientBackground style={styles.gradient}>
       <CustomSafeAreaView
         styles={{...styles.safeArea}}
         edges={['top', 'bottom']}>
@@ -80,7 +80,7 @@ const Forgot: React.FC<Props> = ({navigation}) => {
         titleDomain="onboarding"
         fadeStyle={headerFadeStyle}
       />
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 

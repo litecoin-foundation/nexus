@@ -1,6 +1,5 @@
 import React, {useEffect, useContext, useState} from 'react';
 import {View, StyleSheet, ScrollView, Text} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useFocusEffect} from '@react-navigation/native';
@@ -18,6 +17,7 @@ import {getRecoveryInfo} from '../../reducers/info';
 
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../../components/GradientBackground';
 
 interface Props {}
 
@@ -58,7 +58,7 @@ const About: React.FC<Props> = () => {
   );
 
   return (
-    <LinearGradient colors={['#1162E6', '#0F55C7']} style={styles.container}>
+    <GradientBackground style={styles.container}>
       <SafeAreaView>
         <ScrollView>
           <View style={styles.creditsContainer}>
@@ -111,7 +111,7 @@ const About: React.FC<Props> = () => {
         paddingHorizontal={paddingHorizontal}
         fadeStyle={headerFadeStyle}
       />
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 

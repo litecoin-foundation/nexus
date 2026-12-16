@@ -1,6 +1,5 @@
 import React, {useEffect, useContext, useLayoutEffect} from 'react';
 import {StyleSheet, View, Alert} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {RouteProp} from '@react-navigation/native';
@@ -19,6 +18,7 @@ import {getAddress} from '../../reducers/address';
 import {unsetDeeplink} from '../../reducers/deeplinks';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../../components/GradientBackground';
 
 type RootStackParamList = {
   Import: {
@@ -107,7 +107,7 @@ const Import: React.FC<Props> = props => {
   }, [regularAddress, route.params?.scanData, torEnabled]);
 
   return (
-    <LinearGradient colors={['#1162E6', '#0F55C7']} style={styles.container}>
+    <GradientBackground style={styles.container}>
       <View style={styles.cardContainer}>
         <Card
           titleText={t('import_private_key')}
@@ -137,7 +137,7 @@ const Import: React.FC<Props> = props => {
         onBack={() => navigation.popTo('Settings', {})}
         fadeStyle={headerFadeStyle}
       />
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 

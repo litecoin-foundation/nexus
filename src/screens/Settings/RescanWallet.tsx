@@ -5,7 +5,6 @@ import {
   DeviceEventEmitter,
   ActivityIndicator,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {RouteProp} from '@react-navigation/native';
 
@@ -22,6 +21,7 @@ import {rescanWallet, setRescanningWallet} from '../../reducers/lightning';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import TranslateText from '../../components/TranslateText';
+import GradientBackground from '../../components/GradientBackground';
 
 type RootStackParamList = {
   RescanWallet: undefined;
@@ -123,7 +123,7 @@ const RescanWallet: React.FC<Props> = ({navigation}) => {
 
   return (
     <>
-      <LinearGradient style={styles.container} colors={['#1162E6', '#0F55C7']}>
+      <GradientBackground style={styles.container}>
         <View style={styles.body}>
           <TranslateText
             textKey="rescanning_wallet"
@@ -191,7 +191,7 @@ const RescanWallet: React.FC<Props> = ({navigation}) => {
           fadeStyle={headerFadeStyle}
           interactive={!isPinModalOpened}
         />
-      </LinearGradient>
+      </GradientBackground>
 
       <PlasmaModal
         isOpened={isPinModalOpened}

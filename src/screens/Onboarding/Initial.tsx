@@ -1,6 +1,5 @@
 import React, {useEffect, useContext} from 'react';
 import {Image, StyleSheet, View} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {getLocales} from 'react-native-localize';
 
@@ -17,6 +16,10 @@ import {
 import {genSeed, getNeutrinoCache} from '../../reducers/onboarding';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../../components/GradientBackground';
+
+// Where the logo's top sits, from the onboarding artboard.
+const LOGO_TOP_RATIO = 0.1993;
 
 type RootStackParamList = {
   Initial: undefined;
@@ -51,17 +54,21 @@ const Initial = (props: Props) => {
   }, [dispatch]);
 
   return (
-    <LinearGradient colors={['#1162E6', '#0F55C7']} style={styles.container}>
+    <GradientBackground style={styles.container} logoGlow>
       <View style={styles.logoContainer}>
-        <Image source={require('../../assets/images/big-nexus-logo.png')} />
-        <View style={styles.textContainer}>
-          <Image source={require('../../assets/images/nexus-text-logo.png')} />
-          <TranslateText
-            textKey="for_litecoin"
-            domain="onboarding"
-            textStyle={styles.logoText}
-          />
-        </View>
+        <Image
+          style={styles.logo}
+          source={require('../../assets/images/big-nexus-logo.png')}
+        />
+        <Image
+          style={styles.wordmark}
+          source={require('../../assets/images/nexus-text-logo.png')}
+        />
+        <TranslateText
+          textKey="for_litecoin"
+          domain="onboarding"
+          textStyle={styles.logoText}
+        />
       </View>
       <View style={[fixedBottomStyle, styles.btnsContainer]}>
         <WhiteButtonV2
@@ -80,7 +87,7 @@ const Initial = (props: Props) => {
           }}
         />
       </View>
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 
@@ -88,22 +95,32 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      justifyContent: 'center',
     },
     logoContainer: {
+      position: 'absolute',
+      top: screenHeight * LOGO_TOP_RATIO,
+      left: 0,
+      right: 0,
       alignItems: 'center',
-      gap: 30,
-      marginBottom: screenHeight * 0.06,
+    },
+    // the splash logo's size
+    logo: {
+      width: 100,
+      height: 126,
+    },
+    wordmark: {
+      marginTop: 29,
     },
     logoText: {
+      // tucks into the wordmark image's empty bottom, as on the artboard
+      marginTop: -13,
       opacity: 0.6,
       color: 'white',
       fontFamily: 'Satoshi Variable',
-      fontSize: screenHeight * 0.014,
+      fontSize: screenHeight * 0.0149,
+      lineHeight: screenHeight * 0.0272,
       fontWeight: '700',
-    },
-    textContainer: {
-      alignItems: 'center',
+      letterSpacing: -0.28,
     },
     btnsContainer: {
       gap: screenHeight * 0.015,

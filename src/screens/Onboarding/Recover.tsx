@@ -1,6 +1,5 @@
 import React, {useEffect} from 'react';
 import {StyleSheet} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {useTranslation} from 'react-i18next';
 
@@ -17,6 +16,7 @@ import {
 import {useAppDispatch} from '../../store/hooks';
 
 import CustomSafeAreaView from '../../components/CustomSafeAreaView';
+import GradientBackground from '../../components/GradientBackground';
 
 interface Props {
   navigation: StackNavigationProp<RootStackParamList, 'Recover'>;
@@ -85,7 +85,7 @@ const Recover: React.FC<Props> = props => {
   };
 
   return (
-    <LinearGradient style={styles.gradient} colors={['#1162E6', '#0F55C7']}>
+    <GradientBackground style={styles.gradient}>
       <CustomSafeAreaView
         styles={{...styles.safeArea}}
         edges={['top', 'bottom']}>
@@ -106,7 +106,7 @@ const Recover: React.FC<Props> = props => {
         onRightPress={__DEV__ ? skipWithDebugSeed : undefined}
         fadeStyle={headerFadeStyle}
       />
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 

@@ -1,6 +1,5 @@
 import React, {useEffect, useContext} from 'react';
 import {View, StyleSheet, Platform} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 
 import {inputValue, backspaceValue, clearValues} from '../../reducers/authpad';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
@@ -14,6 +13,9 @@ import OnboardingHeader from '../OnboardingHeader';
 import CustomSafeAreaView from '../../components/CustomSafeAreaView';
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../GradientBackground';
+
+const SHEET_HEIGHT_RATIO = 0.7;
 
 interface Props {
   handleCompletion(): void;
@@ -123,7 +125,9 @@ const OnboardingAuthPad: React.FC<Props> = props => {
   });
 
   return (
-    <LinearGradient style={styles.gradient} colors={['#1162E6', '#0F55C7']}>
+    <GradientBackground
+      style={styles.gradient}
+      sheetTop={1 - SHEET_HEIGHT_RATIO}>
       <OnboardingHeader description={headerDescriptionText} />
 
       <View style={styles.bottomSheet}>
@@ -161,7 +165,7 @@ const OnboardingAuthPad: React.FC<Props> = props => {
           </CustomSafeAreaView>
         </View>
       </View>
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 
@@ -180,7 +184,7 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       borderTopLeftRadius: screenHeight * 0.03,
       borderTopRightRadius: screenHeight * 0.03,
       width: screenWidth,
-      height: screenHeight * 0.7,
+      height: screenHeight * SHEET_HEIGHT_RATIO,
     },
     bottomSubContainer: {
       position: 'absolute',

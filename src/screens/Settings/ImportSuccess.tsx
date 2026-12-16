@@ -1,6 +1,5 @@
 import React, {useContext} from 'react';
 import {StyleSheet, View} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {
   StackNavigationOptions,
   StackNavigationProp,
@@ -12,6 +11,7 @@ import {useFixedBottomStyle} from '../../components/ButtonsV2/fixedBottomStyle';
 
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../../components/GradientBackground';
 
 type RootStackParamList = {
   ImportSuccess: {
@@ -37,7 +37,7 @@ const ImportSuccess: React.FC<Props> = props => {
   const fixedBottomStyle = useFixedBottomStyle();
 
   return (
-    <LinearGradient style={styles.container} colors={['#1162E6', '#0F55C7']}>
+    <GradientBackground style={styles.container}>
       <View style={styles.body}>
         <TranslateText
           textKey="awesome"
@@ -72,7 +72,7 @@ const ImportSuccess: React.FC<Props> = props => {
           }}
         />
       </View>
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 

@@ -1,6 +1,5 @@
 import React, {useEffect, useContext, useLayoutEffect} from 'react';
 import {StyleSheet, View, Alert} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import {
   StackNavigationOptions,
@@ -23,6 +22,7 @@ import {MainStackParamList} from '../../navigation/types';
 
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../../components/GradientBackground';
 
 type RootStackParamList = {
   ImportDeeplink: {
@@ -113,7 +113,7 @@ const ImportDeeplink: React.FC<Props> = props => {
   }, [regularAddress, route.params?.scanData, torEnabled]);
 
   return (
-    <LinearGradient style={styles.container} colors={['#1162E6', '#0F55C7']}>
+    <GradientBackground style={styles.container}>
       <View style={styles.body}>
         <TranslateText
           textKey="processing"
@@ -136,7 +136,7 @@ const ImportDeeplink: React.FC<Props> = props => {
           }}
         />
       </View>
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 

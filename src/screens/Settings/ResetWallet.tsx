@@ -1,6 +1,5 @@
 import React, {useState, useRef, useContext} from 'react';
 import {StyleSheet, View, Alert, DeviceEventEmitter} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {RouteProp} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
@@ -22,6 +21,7 @@ import {resetToLoading} from '../../navigation/NavigationService';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import TranslateText from '../../components/TranslateText';
+import GradientBackground from '../../components/GradientBackground';
 
 type RootStackParamList = {
   ResetWallet: undefined;
@@ -81,7 +81,7 @@ const ResetWallet: React.FC<Props> = () => {
 
   return (
     <>
-      <LinearGradient style={styles.container} colors={['#1162E6', '#0F55C7']}>
+      <GradientBackground style={styles.container}>
         <View style={styles.body}>
           <TranslateText
             textKey="resetting_wallet"
@@ -129,7 +129,7 @@ const ResetWallet: React.FC<Props> = () => {
           fadeStyle={headerFadeStyle}
           interactive={!isPinModalOpened}
         />
-      </LinearGradient>
+      </GradientBackground>
 
       <PlasmaModal
         isOpened={isPinModalOpened}

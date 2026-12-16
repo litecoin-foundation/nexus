@@ -1,7 +1,6 @@
 import React, {useEffect, useContext} from 'react';
 import {Image, StyleSheet, View} from 'react-native';
 import {RouteProp} from '@react-navigation/native';
-import LinearGradient from 'react-native-linear-gradient';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {getLocales} from 'react-native-localize';
 
@@ -24,6 +23,7 @@ import {
 import CustomSafeAreaView from '../../components/CustomSafeAreaView';
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../../components/GradientBackground';
 
 type RootStackParamList = {
   InitialWithSeed: {
@@ -78,7 +78,7 @@ const InitialWithSeed = (props: Props) => {
   };
 
   return (
-    <LinearGradient colors={['#1162E6', '#0F55C7']} style={styles.container}>
+    <GradientBackground style={styles.container}>
       <View style={styles.topContainer}>
         <CustomSafeAreaView styles={styles.safeArea} edges={['top']}>
           <View style={styles.logoContainer}>
@@ -130,7 +130,7 @@ const InitialWithSeed = (props: Props) => {
           }}
         />
       </View>
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 

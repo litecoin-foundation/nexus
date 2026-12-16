@@ -66,7 +66,7 @@ export const GRADIENT_COLORS = [
 ];
 export const GRADIENT_POSITIONS = [0, 0.285, 0.503, 0.756, 1];
 export const GRADIENT_RY_RATIO = 1.0365;
-const GRADIENT_RX_RATIO = 3.6453;
+export const GRADIENT_RX_RATIO = 3.6453;
 export const OFFLINE_CARD_COLOR = '#F36F56';
 
 const GLASS_DARKEN = 1.0;

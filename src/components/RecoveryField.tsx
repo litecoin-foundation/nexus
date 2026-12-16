@@ -310,7 +310,7 @@ const RecoveryField: React.FC<Props> = props => {
       behavior={Platform.OS === 'android' ? 'height' : 'padding'}>
       {/* NOTE: collapsable={false} keeps this a real native view. Otherwise
           it's flattened and the suggestion pills mount straight into the
-          parent screen's LinearGradient, the pills mount out of
+          parent screen's GradientBackground, the pills mount out of
           order and the wrong view gets detached, which crashes on recycle */}
       <View style={styles.container} collapsable={false}>
         <TranslateText

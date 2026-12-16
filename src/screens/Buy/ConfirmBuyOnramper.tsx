@@ -6,7 +6,6 @@ import {
   useNavigation,
 } from '@react-navigation/native';
 import {StackNavigationProp} from '@react-navigation/stack';
-import LinearGradient from 'react-native-linear-gradient';
 import {WalletState} from 'react-native-nitro-lndltc';
 
 import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
@@ -26,6 +25,7 @@ import ScreenHeader, {
 
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../../components/GradientBackground';
 
 type RootStackParamList = {
   ConfirmBuyOnramper: {
@@ -178,7 +178,7 @@ const ConfirmBuyOnramper: React.FC<Props> = props => {
 
   return (
     <View style={styles.container}>
-      <LinearGradient style={styles.container} colors={['#1162E6', '#0F55C7']}>
+      <GradientBackground style={styles.container}>
         {buyTxId === '' ? (
           // WebPage is open
           <></>
@@ -186,7 +186,7 @@ const ConfirmBuyOnramper: React.FC<Props> = props => {
           // payment success!
           SuccessScreen
         )}
-      </LinearGradient>
+      </GradientBackground>
       <ScreenHeader
         rects={rects}
         paddingHorizontal={paddingHorizontal}

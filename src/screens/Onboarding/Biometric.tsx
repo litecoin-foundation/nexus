@@ -1,6 +1,5 @@
 import React, {useContext} from 'react';
 import {View, StyleSheet} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {StackNavigationProp} from '@react-navigation/stack';
 
 import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
@@ -17,6 +16,7 @@ import {useAppDispatch, useAppSelector} from '../../store/hooks';
 
 import CustomSafeAreaView from '../../components/CustomSafeAreaView';
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../../components/GradientBackground';
 
 // Height fraction
 const BUTTONS_GAP_RATIO = 0.015;
@@ -47,7 +47,7 @@ const Biometric: React.FC<Props> = props => {
   const biometryType = faceIDSupported ? 'Face ID' : 'Touch ID';
 
   return (
-    <LinearGradient colors={['#1162E6', '#0F55C7']} style={styles.gradient}>
+    <GradientBackground style={styles.gradient}>
       <CustomSafeAreaView styles={styles.safeArea} edges={['top']}>
         <Card
           titleText={biometryType}
@@ -93,7 +93,7 @@ const Biometric: React.FC<Props> = props => {
         paddingHorizontal={paddingHorizontal}
         fadeStyle={headerFadeStyle}
       />
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 

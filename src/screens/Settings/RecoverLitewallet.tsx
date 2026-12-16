@@ -6,7 +6,6 @@ import {
   Alert,
   KeyboardAvoidingView,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {StackScreenProps} from '@react-navigation/stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
@@ -24,6 +23,7 @@ import {getAddress} from '../../reducers/address';
 import {publishTransaction} from '../../reducers/transaction';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../../components/GradientBackground';
 
 const RecoverLitewallet = ({
   navigation,
@@ -87,8 +87,7 @@ const RecoverLitewallet = ({
 
   return (
     <>
-      <LinearGradient
-        colors={['#1162E6', '#0F55C7']}
+      <GradientBackground
         style={[
           styles.container,
           Platform.OS === 'android' && {
@@ -118,7 +117,7 @@ const RecoverLitewallet = ({
           titleDomain="settingsTab"
           fadeStyle={headerFadeStyle}
         />
-      </LinearGradient>
+      </GradientBackground>
 
       <LoadingIndicator visible={loading} />
     </>

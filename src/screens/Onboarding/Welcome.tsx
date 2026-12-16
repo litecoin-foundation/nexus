@@ -1,6 +1,5 @@
 import React, {useEffect, useContext, useState} from 'react';
 import {Alert, StyleSheet, View} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -26,6 +25,7 @@ import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {sleep} from '../../utils/poll';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import GradientBackground from '../../components/GradientBackground';
 
 type RootStackParamList = {
   Welcome: undefined;
@@ -165,7 +165,7 @@ const Welcome: React.FC<Props> = props => {
 
   return (
     <>
-      <LinearGradient colors={['#1162E6', '#0F55C7']} style={styles.container}>
+      <GradientBackground style={styles.container}>
         <CustomSafeAreaView styles={styles.safeArea} edges={['top', 'bottom']}>
           <View style={styles.contentContainer}>
             {task !== 'complete' ? cacheProgress : null}
@@ -190,7 +190,7 @@ const Welcome: React.FC<Props> = props => {
             />
           </Animated.View>
         )}
-      </LinearGradient>
+      </GradientBackground>
 
       <LoadingIndicator visible={loading} />
     </>

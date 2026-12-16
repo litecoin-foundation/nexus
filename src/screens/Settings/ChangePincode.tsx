@@ -1,7 +1,6 @@
 import React, {useContext, useRef, useState} from 'react';
 import {View, StyleSheet, Alert} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
-import LinearGradient from 'react-native-linear-gradient';
 
 import PasscodeInput from '../../components/PasscodeInput';
 import PadGrid from '../../components/Numpad/PadGrid';
@@ -17,6 +16,9 @@ import {setItem} from '../../utils/keychain';
 import {ScreenSizeContext} from '../../context/screenSize';
 import {useTranslation} from 'react-i18next';
 import TranslateText from '../../components/TranslateText';
+import GradientBackground from '../../components/GradientBackground';
+
+const SHEET_HEIGHT_RATIO = 0.65;
 
 interface Props {
   route: any; // TODO
@@ -149,7 +151,9 @@ const ChangePincode: React.FC<Props> = props => {
   });
 
   return (
-    <LinearGradient style={styles.container} colors={['#1162E6', '#0F55C7']}>
+    <GradientBackground
+      style={styles.container}
+      sheetTop={1 - SHEET_HEIGHT_RATIO}>
       <View style={styles.bottomSheet}>
         <TranslateText
           textValue={
@@ -181,7 +185,7 @@ const ChangePincode: React.FC<Props> = props => {
         titleDomain="settingsTab"
         fadeStyle={headerFadeStyle}
       />
-    </LinearGradient>
+    </GradientBackground>
   );
 };
 
@@ -201,7 +205,7 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       borderTopLeftRadius: screenHeight * 0.03,
       borderTopRightRadius: screenHeight * 0.03,
       width: screenWidth,
-      height: screenHeight * 0.65,
+      height: screenHeight * SHEET_HEIGHT_RATIO,
     },
     bottomSheetTitle: {
       fontFamily: 'Satoshi Variable',
