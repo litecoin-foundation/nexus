@@ -1,5 +1,5 @@
 import React from 'react';
-import {StyleSheet, Text} from 'react-native';
+import {Dimensions, StyleSheet, Text} from 'react-native';
 import Animated from 'react-native-reanimated';
 import {act, fireEvent, render} from '@testing-library/react-native';
 import {configureStore} from '@reduxjs/toolkit';
@@ -12,6 +12,11 @@ import TabScreenHeader from '../components/TabScreenHeader';
 import mbsx, {setRunning, setConsentDue} from '../reducers/basicswap';
 import {useSwapSession} from '../components/BasicSwap/useSwapSession';
 import {useGlassSwapFeedPublisher} from '../components/glassChromeFeeds';
+import {
+  MainTabHeaderOriginContext,
+  MainTabSlideContext,
+  type TabSlide,
+} from '../navigation/mainTabs';
 
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: React.EffectCallback) =>
@@ -62,7 +67,21 @@ jest.mock('../components/FoldedSkinView', () => ({
   SKIN_GRADIENT_COLORS: ['blue', 'black'],
   SKIN_GRADIENT_LOCATIONS: [0, 1],
 }));
-jest.mock('../components/GlassTxRows', () => ({SHEET_BACKGROUND: '#f7f7f7'}));
+jest.mock('@shopify/react-native-skia', () => ({
+  Skia: {
+    PictureRecorder: () => ({
+      beginRecording: () => ({}),
+      finishRecordingAsPicture: () => ({}),
+    }),
+  },
+}));
+jest.mock('../components/GlassBalanceGraphics', () => ({
+  useSatoshiFontMgr: () => ({}),
+}));
+jest.mock('../components/GlassTxRows', () => ({
+  SHEET_BACKGROUND: '#f7f7f7',
+  makeCachedSkiaIcons: () => () => new Proxy({}, {get: () => true}),
+}));
 jest.mock('../components/GiftCardShop/GlassShopRows', () => ({
   getShopHeaderHeight: () => 220,
   getShopSearchBlock: () => 50,
@@ -76,21 +95,33 @@ jest.mock('../animations/useNewMainAnims', () => ({
 }));
 jest.mock('../animations/tabScreenTransitions', () => ({
   ...jest.requireActual('../animations/tabScreenTransitions'),
-  tabGradientHeight: (_progress: number, _from: number, target: number) =>
-    target,
+  tabGradientHeight: (
+    _progress: number,
+    from: number,
+    target: number,
+    fromTab: boolean,
+  ) => (fromTab ? from : target),
 }));
 
 const navigation = {popTo: jest.fn(), dispatch: jest.fn(), navigate: jest.fn()};
-const mount = (accepted: boolean) => {
+const mount = (
+  accepted: boolean,
+  origin: number | null = null,
+  slide: TabSlide | null = null,
+) => {
   const store = configureStore({reducer: {mbsx}});
   store.dispatch(setRunning(true));
   store.dispatch(setConsentDue(!accepted));
   const view = render(
     <Provider store={store}>
-      <NexusSwap
-        navigation={navigation as any}
-        route={{key: 'swap', name: 'NexusSwap'} as any}
-      />
+      <MainTabHeaderOriginContext.Provider value={origin}>
+        <MainTabSlideContext.Provider value={slide}>
+          <NexusSwap
+            navigation={navigation as any}
+            route={{key: 'swap', name: 'NexusSwap'} as any}
+          />
+        </MainTabSlideContext.Provider>
+      </MainTabHeaderOriginContext.Provider>
     </Provider>,
   );
   return {view, store};
@@ -185,6 +216,28 @@ it.each([
   },
 );
 
+it('moves the form from the Shop header without resizing the navigator', () => {
+  const {view} = mount(true, 220);
+  const content = StyleSheet.flatten(
+    view.getByTestId('nexus-swap-content').props.style,
+  );
+  expect(content.top).toBe(170);
+  expect(content.transform).toEqual([{translateX: 0}, {translateY: 50}]);
+  expect(content.bottom).toBe(0);
+});
+
+it('does not re-render the swap stack or publish a new tab feed when the form draws', () => {
+  mount(true, 220);
+  const publish = jest.mocked(useGlassSwapFeedPublisher);
+  const form = publish.mock.lastCall![0].form!;
+  const renders = jest.mocked(BasicSwapStack).mock.calls.length;
+  const publishes = publish.mock.calls.length;
+  act(() => form.setRows([{height: 200, parts: []}]));
+  expect(form.picture.value).not.toBeNull();
+  expect(BasicSwapStack).toHaveBeenCalledTimes(renders);
+  expect(publish).toHaveBeenCalledTimes(publishes);
+});
+
 it('extends only the swap form behind the glass bar', () => {
   const {view} = mount(true);
   const currentFeed = () =>
@@ -222,3 +275,29 @@ it('keeps the current form mounted through a native engine reconnect', () => {
   view.unmount();
   expect(unmount).toHaveBeenCalledTimes(1);
 });
+
+it.each([1, 2] as const)(
+  'slides the native form with the canvas towards tab %s',
+  target => {
+    const slide = {
+      target,
+      progress: {value: 0.25},
+      height: {value: 196},
+    } as TabSlide;
+    const {view} = mount(true, 220, slide);
+    const content = StyleSheet.flatten(
+      view.getByTestId('nexus-swap-content').props.style,
+    );
+    expect(content.top).toBe(170);
+    expect(content.transform).toEqual([
+      {
+        translateX:
+          Dimensions.get('screen').width * (target === 2 ? 0.75 : 0.25),
+      },
+      {translateY: 26},
+    ]);
+    expect(view.getByTestId('nexus-swaps').props.pointerEvents).toBe(
+      'box-only',
+    );
+  },
+);

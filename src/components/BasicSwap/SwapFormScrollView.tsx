@@ -7,6 +7,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
+import {MainTabSlideContext} from '../../navigation/mainTabs';
 import {ScreenSizeContext} from '../../context/screenSize';
 import {colors} from '../../theme/basicswap';
 import {SwapFormContext} from '../glassChromeFeeds';
@@ -20,19 +21,17 @@ const SwapFormScrollView = ({children}: React.PropsWithChildren) => {
   const insets = useSafeAreaInsets();
   const form = useContext(SwapFormContext);
   const focused = useIsFocused();
+  // The navigator blurs Swaps at the start of its slide to Shop. Keep the
+  // banner and recording aligned until the page has actually left the glass.
+  const visible = useContext(MainTabSlideContext)?.target === 1 || focused;
   const keyboardHeight = useKeyboardHeight();
-  const drawRows = focused && !keyboardHeight;
+  const drawRows = visible && !keyboardHeight;
   const viewport = form?.viewportHeight;
   const localOffset = useSharedValue(0);
   const scrollY = form?.scrollY ?? localOffset;
   const scroll = useRef<Animated.ScrollView>(null);
-  const [viewportHeight, setViewportHeight] = useState(0);
-
+  const [androidHeight, setAndroidHeight] = useState(0);
   const [androidOverlap, setAndroidOverlap] = useState(0);
-
-  useEffect(() => {
-    if (viewport) viewport.value = viewportHeight;
-  }, [viewport, viewportHeight]);
 
   const onScroll = useAnimatedScrollHandler(
     {
@@ -70,7 +69,7 @@ const SwapFormScrollView = ({children}: React.PropsWithChildren) => {
     return () => {
       active = false;
     };
-  }, [height, keyboardHeight, viewportHeight, scrollY]);
+  }, [height, keyboardHeight, androidHeight, scrollY]);
 
   const clearance = keyboardHeight
     ? Platform.OS === 'android'
@@ -91,8 +90,12 @@ const SwapFormScrollView = ({children}: React.PropsWithChildren) => {
       scrollIndicatorInsets={{bottom: clearance}}
       scrollEventThrottle={1}
       onScroll={onScroll}
-      onLayout={event => setViewportHeight(event.nativeEvent.layout.height)}>
-      {form && focused ? <ScanBanner inset /> : null}
+      onLayout={event => {
+        const h = event.nativeEvent.layout.height;
+        if (viewport) viewport.value = h;
+        if (Platform.OS === 'android') setAndroidHeight(keyboardHeight ? h : 0);
+      }}>
+      {form && visible ? <ScanBanner inset /> : null}
       <SwapLayout
         testID="mbsx-form-content"
         publish={drawRows ? form?.setRows : undefined}

@@ -1,4 +1,10 @@
-import React, {useCallback, useContext, useEffect, useRef} from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {StyleSheet} from 'react-native';
 import Animated, {
   Extrapolation,
@@ -15,6 +21,7 @@ import type {ShopRowModels} from './GiftCardShop/GlassShopRows';
 import type {ShopLogoImages} from './GiftCardShop/shopLogoImages';
 import {
   MainTabHeaderOriginContext,
+  MainTabSlideContext,
   selectMainTab,
   type MainTabNavigation,
 } from '../navigation/mainTabs';
@@ -44,8 +51,11 @@ const GlassChrome = ({navigation, routeName}: Props) => {
   const {wallet, shop, search, swap} = useGlassChromeFeeds();
   const isSwap = routeName === 'NexusSwap';
   const isShop = routeName === 'NexusShop';
-  const idleSwapTransition = useSharedValue(0);
-  const swapTransition = swap?.transition ?? idleSwapTransition;
+  const sliding = !!useContext(MainTabSlideContext);
+  const activeTab = isSwap ? swap : isShop ? shop : null;
+  const activeIndex = isSwap ? 2 : isShop ? 1 : 0;
+  const returning = activeTab?.presented === false;
+  const [queuedIndex, setQueuedIndex] = useState<number | null>(null);
   const isInternetReachable = useAppSelector(
     state => state.info!.isInternetReachable,
   );
@@ -60,17 +70,19 @@ const GlassChrome = ({navigation, routeName}: Props) => {
   const fallbackHeaderHeight = useDerivedValue(() => 0);
   const shopValuesRef = useRef({
     scrollY: fallbackScrollY,
-    transition: fallbackTransition,
     headerHeight: fallbackHeaderHeight,
   });
   if (shop) {
     shopValuesRef.current = {
       scrollY: shop.scrollY,
-      transition: shop.transition,
       headerHeight: shop.headerHeight,
     };
   }
   const shopValues = shopValuesRef.current;
+  // Keep both recordings through the slide, then drop the old models
+  // with the route before its feed clears.
+  const visibleShop = isShop || sliding ? shop : null;
+  const visibleSwap = isSwap || sliding ? swap : null;
 
   // wallet overlays and the shop's account drawer render above the old
   // in-screen bar's spot; the hoisted chrome steps aside for them
@@ -102,23 +114,39 @@ const GlassChrome = ({navigation, routeName}: Props) => {
 
   const onSelectSection = useCallback(
     (index: number) => {
-      if (index === (isSwap ? 2 : isShop ? 1 : 0)) {
+      // Retarget the thumb immediately and honour only the latest tap
+      // once the outgoing route has actually left the stack.
+      if (sliding || returning) {
+        setQueuedIndex(index);
+        return;
+      }
+      if (index === activeIndex) {
         if (index === 0) wallet?.onSelectSection(0);
         return;
       }
-      if (isSwap && index === 0 && swap) swap.onSelectSection(0);
-      else if (isShop && index === 0 && shop) shop.onSelectSection(0);
-      else {
-        const origin = isSwap
-          ? swap?.headerHeight.value
-          : isShop
-            ? shop?.headerHeight.value
-            : undefined;
-        selectMainTab(navigation, index, origin ?? entryOrigin ?? undefined);
+      if (index === 0 && activeTab) {
+        activeTab.onSelectSection(0);
+        return;
       }
+      const origin = activeTab?.headerHeight.value ?? entryOrigin ?? undefined;
+      selectMainTab(navigation, index, origin);
     },
-    [isSwap, isShop, swap, shop, wallet, navigation, entryOrigin],
+    [
+      activeIndex,
+      activeTab,
+      sliding,
+      returning,
+      wallet,
+      navigation,
+      entryOrigin,
+    ],
   );
+
+  useEffect(() => {
+    if (queuedIndex === null || sliding || returning) return;
+    setQueuedIndex(null);
+    if (queuedIndex !== activeIndex) onSelectSection(queuedIndex);
+  }, [queuedIndex, activeIndex, sliding, returning, onSelectSection]);
 
   if (!wallet) {
     return null;
@@ -130,7 +158,7 @@ const GlassChrome = ({navigation, routeName}: Props) => {
       pointerEvents={suppressed || (!isSwap && !!search) ? 'none' : 'box-none'}
       aria-hidden={suppressed || (!isSwap && !!search)}>
       <LiquidGlassTabBar
-        activeIndex={isSwap ? 2 : isShop ? 1 : 0}
+        activeIndex={queuedIndex ?? (returning ? 0 : activeIndex)}
         onSelectSection={onSelectSection}
         contentActivity={wallet.contentActivity}
         rowModels={wallet.rowModels}
@@ -139,13 +167,12 @@ const GlassChrome = ({navigation, routeName}: Props) => {
         listHeaderOffset={wallet.listHeaderOffset}
         showTxList={wallet.showTxList}
         showWallet={!isSwap && !isShop}
-        showSwap={isSwap && (swap?.canvasActive ?? false)}
-        swapTransition={swapTransition}
-        showShop={isShop && (shop?.canvasActive ?? false)}
-        shopRowModels={shop?.rowModels ?? EMPTY_SHOP_MODELS}
+        swapForm={visibleSwap?.form ?? null}
+        showShop={!!visibleShop}
+        shopRowModels={visibleShop?.rowModels ?? EMPTY_SHOP_MODELS}
         shopScrollY={shopValues.scrollY}
-        shopLogos={shop?.logos ?? EMPTY_LOGOS}
-        shopTransition={shopValues.transition}
+        shopLogos={visibleShop?.logos ?? EMPTY_LOGOS}
+        tabTransition={activeTab?.transition ?? fallbackTransition}
         shopHeaderHeight={shopValues.headerHeight}
         activeSheet={isSwap || isShop ? 0 : wallet.activeSheet}
         cardSwapOpacity={wallet.cardSwapOpacity}

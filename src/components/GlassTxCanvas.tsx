@@ -26,11 +26,7 @@ import {
 } from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
-import {
-  swapRowCallbacks,
-  useSwapRowContext,
-  type SwapFormRow,
-} from './BasicSwap/SwapSkiaRows';
+import {useSwapIcons} from './BasicSwap/SwapSkiaRows';
 import ProgressiveEdgeBlur from './ProgressiveEdgeBlur';
 import {useCardUnderlayValue, useNativeCardBackdrop} from './cardUnderlay';
 import {getCapsuleShadowImage} from './capsuleShadowImage';
@@ -47,6 +43,7 @@ import {
   DRAG_STRIP_HEIGHT_RATIO,
   GlassTxRowModels,
   GLASS_TX_LIST_TOP_RATIO,
+  TX_TITLE_ROW_HEIGHT_RATIO,
   SHEET_BACKGROUND,
 } from './GlassTxRows';
 import {
@@ -65,10 +62,20 @@ import {
   titleTopInCanvas,
   useGlassTxTitleElements,
 } from './GlassTxTitleRow';
-import {useGlassRowsLayerPublisher, useGlassSwapFeed} from './glassChromeFeeds';
+import {
+  useGlassRowsLayerPublisher,
+  type GlassSwapFeed,
+} from './glassChromeFeeds';
+import {
+  TAB_HEADER_RISE,
+  tabContentOpacity,
+  walletRowsOpacity,
+} from '../animations/tabScreenTransitions';
+import {useTabOffset} from '../animations/useTabPage';
+import {MainTabSlideContext} from '../navigation/mainTabs';
 import {getNewMainSheetPoints} from '../animations/useNewMainAnims';
 import {ScreenSizeContext} from '../context/screenSize';
-import {useSkiaList} from './SkiaList';
+import {emptyPicture, useSkiaList} from './SkiaList';
 
 // BackdropFilter samples this canvas's rows; native cards supply cached textures
 // as a separate shader input. Keeping rows and glass in one screen-fixed canvas
@@ -82,7 +89,6 @@ const BOTTOM_OVERSCAN = 4;
 
 // stable identity keeps the Skia list row cache intact
 const EMPTY_ROWS: GlassTxRowModels['models'] = [];
-const EMPTY_SWAP_ROWS: SwapFormRow[] = [];
 const EMPTY_SHOP_ROWS: ShopRowModels['models'] = [];
 
 // The spring that snaps the sheet open has no clamp, so a hard flick can carry
@@ -138,13 +144,12 @@ interface Props {
   showWallet: boolean;
   // Shop rows follow the animated bottom edge of the gradient header.
   showShop: boolean;
-  showSwap: boolean;
-  swapTransition: SharedValue<number>;
+  swapForm: GlassSwapFeed['form'];
   shopRowModels: ShopRowModels;
   shopScrollY: SharedValue<number>;
   shopHeaderHeight: DerivedValue<number>;
   shopLogos: ShopLogoImages;
-  shopTransition: SharedValue<number>;
+  tabTransition: SharedValue<number>;
   // The card swap fade, shared with the native card views.
   cardSwapOpacity: SharedValue<number>;
   // Tab bar shrink (content activity) and press feedback.
@@ -167,13 +172,12 @@ const GlassTxCanvas: React.FC<Props> = props => {
     showTxList,
     showWallet,
     showShop,
-    showSwap,
-    swapTransition,
+    swapForm,
     shopRowModels,
     shopScrollY,
     shopHeaderHeight,
     shopLogos,
-    shopTransition,
+    tabTransition,
     cardSwapOpacity,
     contentActivity,
     pressScale,
@@ -280,8 +284,26 @@ const GlassTxCanvas: React.FC<Props> = props => {
   );
   useGlassRowsLayerPublisher(rowsLayer);
 
-  // shop rows in the same canvas; the surface's slide carries this layer, so
-  // there is no fade of its own — just the delayed unmount from showShop
+  const slide = useContext(MainTabSlideContext);
+  const sliding = !!slide;
+  const movingHeight = slide?.height;
+  const shopX = useTabOffset(1);
+  const swapX = useTabOffset(2);
+  // Keep the wallet's cached rows through the return animation. A zero-area
+  // clip skips them while a secondary tab owns the sheet.
+  const walletCover = useDerivedValue(() =>
+    showWallet ? 0 : sliding ? 1 : 1 - walletRowsOpacity(tabTransition.value),
+  );
+  const walletMotion = useDerivedValue(() => [
+    {translateY: TAB_HEADER_RISE * walletCover.value},
+  ]);
+  const walletClip = useDerivedValue(() =>
+    walletCover.value < 1
+      ? Skia.XYWHRect(0, 0, SCREEN_WIDTH, bandBottom)
+      : emptyRect,
+  );
+
+  // Shop rows share the same page offset as the native hit targets.
   const fixedHeaderOffset = useSharedValue(0);
   const shopContext = useShopRowContext(shopLogos);
   const shopReady = showShop && shopContext !== null;
@@ -298,74 +320,73 @@ const GlassTxCanvas: React.FC<Props> = props => {
     <Picture picture={shopList.picture} />
   ) : null;
 
-  // Rows arrive with the incoming surface and ride its header boundary.
-  const shopLayerOpacity = useDerivedValue(() =>
-    interpolate(
-      shopTransition.value,
-      [0.15, 0.45],
-      [0, 1],
-      Extrapolation.CLAMP,
-    ),
+  // SkPictures replay their own paints, so a parent opacity alone can't
+  // fade their text. Tint the sheet just as we do for the swap recording.
+  const shopCover = useDerivedValue(() =>
+    sliding ? 0 : 1 - tabContentOpacity(tabTransition.value),
   );
-
-  const shopRowsTop = useDerivedValue(() => shopHeaderHeight.value - canvasTop);
+  const shopRowsTop = useDerivedValue(
+    () => (movingHeight?.value ?? shopHeaderHeight.value) - canvasTop,
+  );
   const shopScrollTransform = useDerivedValue(() => [
+    {translateX: shopX.value},
     {translateY: shopRowsTop.value - shopScrollY.value},
   ]);
-  // canvas-space bounds for the content-space group above
-  // the clip follows the boundary: rows above it belong to the card's
-  // territory and must never draw over it
   const shopMainClip = useDerivedValue(() => {
+    if (shopCover.value === 1) return emptyRect;
     const top = Math.max(0, shopRowsTop.value);
-    return Skia.XYWHRect(0, top, SCREEN_WIDTH, Math.max(0, bandBottom - top));
+    return Skia.XYWHRect(
+      shopX.value,
+      top,
+      SCREEN_WIDTH,
+      Math.max(0, bandBottom - top),
+    );
   });
 
-  // Use the same keyed row recorder and content-space scroll transform as
-  // the shop. The native controls handle taps, accessibility and editing.
-  const swapFeed = useGlassSwapFeed();
-  const form = showSwap ? swapFeed?.form : null;
-  const swapContext = useSwapRowContext();
-  const swapRows = (swapContext && form?.rows) || EMPTY_SWAP_ROWS;
-  const idleScrollY = useSharedValue(0);
-  const swapScrollY = form?.scrollY ?? idleScrollY;
-  const swapViewportHeight = form?.viewportHeight;
-  const swapContentTop = form?.contentTop;
-  const swapList = useSkiaList({
-    ...swapRowCallbacks,
-    data: swapRows,
-    context: swapContext,
-    scrollY: swapScrollY,
-    headerOffset: fixedHeaderOffset,
-    viewportHeight: canvasHeight,
-    enabled: swapRows.length > 0,
-  });
+  // Warm the same icon cache as the form before the first visit to Swaps.
+  useSwapIcons();
+  // The form records directly into a shared picture. Neither a new quote nor
+  // a header ownership change should reconcile this canvas during tab entry.
+  const blank = useMemo(emptyPicture, []);
+  const recording = swapForm?.picture;
+  const swapPicture = useDerivedValue(() => recording?.value ?? blank);
+  const swapScrollY = swapForm?.scrollY;
+  const swapViewportHeight = swapForm?.viewportHeight;
+  const swapContentTop = swapForm?.contentTop;
+  const swapOffsetY = swapForm?.offsetY;
+  const swapOpacity = swapForm?.opacity;
+  // Pictures paint with their own alpha. Fade over the opaque sheet with
+  // a solid fill, without allocating an offscreen layer for each blur pass.
+  const swapCover = useDerivedValue(() => 1 - (swapOpacity?.value ?? 0));
   const swapViewportTop = useDerivedValue(
-    () => canvasHeight - (swapViewportHeight?.value ?? 0),
+    () =>
+      canvasHeight -
+      (swapViewportHeight?.value ?? 0) +
+      (swapOffsetY?.value ?? 0),
   );
   const swapRowsTop = useDerivedValue(
     () =>
-      swapViewportTop.value + (swapContentTop?.value ?? 0) - swapScrollY.value,
+      swapViewportTop.value +
+      (swapContentTop?.value ?? 0) -
+      (swapScrollY?.value ?? 0),
   );
   const swapScrollTransform = useDerivedValue(() => [
-    {translateX: insets.left},
+    {translateX: insets.left + swapX.value},
     {translateY: swapRowsTop.value},
   ]);
   // A single continuous scene from the first form row through the bottom
   // of the screen. The scan notice precedes it in the same scroll view.
   const swapClip = useDerivedValue(() => {
+    if (!recording?.value || !swapViewportHeight?.value || !swapOpacity?.value)
+      return emptyRect;
     const top = Math.max(0, swapViewportTop.value, swapRowsTop.value);
-    return Skia.XYWHRect(0, top, SCREEN_WIDTH, Math.max(0, bandBottom - top));
+    return Skia.XYWHRect(
+      swapX.value,
+      top,
+      SCREEN_WIDTH,
+      Math.max(0, bandBottom - top),
+    );
   });
-  const swapLayerOpacity = useDerivedValue(() =>
-    swapList.contentHeight.value > 0
-      ? interpolate(
-          swapTransition.value,
-          [0.45, 0.75],
-          [0, 1],
-          Extrapolation.CLAMP,
-        )
-      : 0,
-  );
 
   // The heading rides the sheet only — no list scroll, no sync-header offset.
   const titleElements = useGlassTxTitleElements();
@@ -427,6 +448,14 @@ const GlassTxCanvas: React.FC<Props> = props => {
     [bandTop, SCREEN_WIDTH, bandBottom],
   );
 
+  // Keep the blur tree mounted across form updates, but give it no pixels
+  // to filter before the first measurement or during native editing.
+  const frostClip = useDerivedValue(() =>
+    showWallet || showShop || walletCover.value < 1 || swapClip.value.height > 0
+      ? bandClip
+      : emptyRect,
+  );
+
   // only the capsule and its shadow slide, the band stays put
   const hideDistance = getTabBarHideDistance(SCREEN_HEIGHT, insets.bottom);
   const hideTransform = useDerivedValue(() => [
@@ -455,7 +484,12 @@ const GlassTxCanvas: React.FC<Props> = props => {
       0,
       mainSheetsTranslationY.value + cardTopInSheet - canvasTop,
     );
-    return Skia.XYWHRect(0, top, SCREEN_WIDTH, Math.max(0, bandBottom - top));
+    return Skia.XYWHRect(
+      swapX.value,
+      top,
+      SCREEN_WIDTH,
+      Math.max(0, bandBottom - top),
+    );
   });
   const underlayContent = underlay ? (
     <Group opacity={cardSwapOpacity}>
@@ -553,44 +587,66 @@ const GlassTxCanvas: React.FC<Props> = props => {
   const fullCardUnderlay = underlay !== null && underlayCoversCard;
   const sceneContent = (
     <>
-      {!showWallet && !form ? (
+      {!showWallet && (!swapForm || showShop) ? (
         <Rect rect={bandClip} color={SHEET_BACKGROUND} />
       ) : null}
       {showWallet && fullCardUnderlay ? (
         <Rect rect={bandClip} color={SHEET_BACKGROUND} />
       ) : null}
-      {showWallet && rowsNode ? (
-        <Group opacity={rowsOpacity}>
-          {!fullCardUnderlay ? (
-            <Rect rect={bandClip} color={SHEET_BACKGROUND} />
+      {!sliding && rowsMounted ? (
+        <Group clip={walletClip} opacity={rowsOpacity} transform={walletMotion}>
+          {rowsNode ? (
+            <>
+              {!fullCardUnderlay ? (
+                <Rect rect={bandClip} color={SHEET_BACKGROUND} />
+              ) : null}
+              <Group clip={listClip}>
+                <Group transform={contentTransform}>
+                  {rowsNode}
+                  {rowsTailNode}
+                </Group>
+                <Rect
+                  rect={listClip}
+                  color={SHEET_BACKGROUND}
+                  opacity={walletCover}
+                />
+              </Group>
+            </>
           ) : null}
-          <Group clip={listClip}>
-            <Group transform={contentTransform}>
-              {rowsNode}
-              {rowsTailNode}
+          {titleElements ? (
+            <Group clip={sheetClip}>
+              <Group transform={titleTransform}>
+                {titleElements}
+                <Rect
+                  x={0}
+                  y={0}
+                  width={SCREEN_WIDTH}
+                  height={SCREEN_HEIGHT * TX_TITLE_ROW_HEIGHT_RATIO}
+                  color={SHEET_BACKGROUND}
+                  opacity={walletCover}
+                />
+              </Group>
             </Group>
-          </Group>
-        </Group>
-      ) : null}
-      {showWallet && rowsMounted && titleElements ? (
-        <Group opacity={rowsOpacity} clip={sheetClip}>
-          <Group transform={titleTransform}>{titleElements}</Group>
+          ) : null}
         </Group>
       ) : null}
       {shopNode ? (
-        <Group opacity={shopLayerOpacity}>
-          <Rect rect={bandClip} color={SHEET_BACKGROUND} />
-          <Group clip={shopMainClip}>
-            <Group transform={shopScrollTransform}>{shopNode}</Group>
-          </Group>
+        <Group clip={shopMainClip}>
+          <Group transform={shopScrollTransform}>{shopNode}</Group>
+          <Rect
+            rect={shopMainClip}
+            color={SHEET_BACKGROUND}
+            opacity={shopCover}
+          />
         </Group>
       ) : null}
-      {swapRows.length > 0 ? (
-        <Group opacity={swapLayerOpacity} clip={swapClip}>
+      {swapForm ? (
+        <Group clip={swapClip}>
           <Rect rect={swapClip} color={SHEET_BACKGROUND} />
           <Group transform={swapScrollTransform}>
-            <Picture picture={swapList.picture} />
+            <Picture picture={swapPicture} />
           </Group>
+          <Rect rect={swapClip} color={SHEET_BACKGROUND} opacity={swapCover} />
         </Group>
       ) : null}
       {showWallet && underlayContent ? (
@@ -599,15 +655,14 @@ const GlassTxCanvas: React.FC<Props> = props => {
     </>
   );
 
-  const hasContent = showSwap
-    ? swapRows.length > 0
-    : rowsMounted || showShop || !!underlayContent;
+  const hasContent =
+    !!swapForm || showShop || rowsMounted || (showWallet && !!underlayContent);
   const styles = getStyles(SCREEN_WIDTH, canvasTop, bandBottom);
 
   return (
     <Canvas style={styles.canvas} pointerEvents="none">
       {sceneContent}
-      <Group clip={bandClip}>
+      <Group clip={frostClip}>
         {hasContent ? (
           // frost is skipped over the flat band, blurred flat is flat
           <Group opacity={frostOpacity}>

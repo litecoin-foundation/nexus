@@ -34,6 +34,7 @@ import type {SkImage, SkPath} from '@shopify/react-native-skia';
 
 import {basicswapMarkPath} from '../assets/icons/basicswapLogo';
 import GlassTxCanvas from './GlassTxCanvas';
+import type {GlassSwapFeed} from './glassChromeFeeds';
 import {
   BORDER_GRADIENT_COLORS,
   BORDER_GRADIENT_POSITIONS,
@@ -232,12 +233,11 @@ interface Props {
   showTxList: boolean;
   showWallet: boolean;
   showShop: boolean;
-  showSwap: boolean;
-  swapTransition: SharedValue<number>;
+  swapForm: GlassSwapFeed['form'];
   shopRowModels: ShopRowModels;
   shopScrollY: SharedValue<number>;
   shopLogos: ShopLogoImages;
-  shopTransition: SharedValue<number>;
+  tabTransition: SharedValue<number>;
   shopHeaderHeight: DerivedValue<number>;
   activeSheet: number;
   cardSwapOpacity: SharedValue<number>;
@@ -256,12 +256,11 @@ const LiquidGlassTabBar: React.FC<Props> = props => {
     showTxList,
     showWallet,
     showShop,
-    showSwap,
-    swapTransition,
+    swapForm,
     shopRowModels,
     shopScrollY,
     shopLogos,
-    shopTransition,
+    tabTransition,
     shopHeaderHeight,
     activeSheet,
     cardSwapOpacity,
@@ -549,12 +548,11 @@ const LiquidGlassTabBar: React.FC<Props> = props => {
         showTxList={showTxList}
         showWallet={showWallet}
         showShop={showShop}
-        showSwap={showSwap}
-        swapTransition={swapTransition}
+        swapForm={swapForm}
         shopRowModels={shopRowModels}
         shopScrollY={shopScrollY}
         shopLogos={shopLogos}
-        shopTransition={shopTransition}
+        tabTransition={tabTransition}
         shopHeaderHeight={shopHeaderHeight}
         cardSwapOpacity={cardSwapOpacity}
         contentActivity={contentActivity}

@@ -1,12 +1,16 @@
 import React from 'react';
 import {act, fireEvent, render} from '@testing-library/react-native';
 import {StyleSheet} from 'react-native';
+import {MainTabSlideContext} from '../../navigation/mainTabs';
 import {useKeyboardHeight} from './useKeyboardHeight';
 import SwapFormScrollView from './SwapFormScrollView';
 import {SwapView, SwapText} from './SwapLayout';
 import {SwapFormContext, type GlassSwapFeed} from '../glassChromeFeeds';
 
-jest.mock('@react-navigation/native', () => ({useIsFocused: () => true}));
+let mockFocused = true;
+jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => mockFocused,
+}));
 jest.mock('./useKeyboardHeight', () => ({useKeyboardHeight: jest.fn()}));
 jest.mock('./ScanBanner', () => () => null);
 jest.mock('react-native-reanimated', () => ({
@@ -22,20 +26,24 @@ const feed = {
   contentTop: {value: 0},
   viewportHeight: {value: 0},
   scrollY: {value: 0},
-  rows: [],
+  picture: {value: null},
+  offsetY: {value: 0},
+  opacity: {value: 1},
   setRows,
 } as unknown as NonNullable<GlassSwapFeed['form']>;
 
-const form = (text = 'Review swap') => (
-  <SwapFormContext.Provider value={feed}>
-    <SwapFormScrollView>
-      <SwapView testID="card" style={styles.card}>
-        <SwapText testID="label" style={styles.text}>
-          {text}
-        </SwapText>
-      </SwapView>
-    </SwapFormScrollView>
-  </SwapFormContext.Provider>
+const form = (text = 'Review swap', leaving = false) => (
+  <MainTabSlideContext.Provider value={leaving ? {target: 1} : null}>
+    <SwapFormContext.Provider value={feed}>
+      <SwapFormScrollView>
+        <SwapView testID="card" style={styles.card}>
+          <SwapText testID="label" style={styles.text}>
+            {text}
+          </SwapText>
+        </SwapView>
+      </SwapFormScrollView>
+    </SwapFormContext.Provider>
+  </MainTabSlideContext.Provider>
 );
 const styles = StyleSheet.create({
   card: {backgroundColor: '#fff', borderRadius: 24},
@@ -63,6 +71,7 @@ const mount = () => {
 };
 
 beforeEach(() => {
+  mockFocused = true;
   jest.useFakeTimers();
   jest.mocked(useKeyboardHeight).mockReturnValue(0);
   feed.scrollY.value = 0;
@@ -112,4 +121,28 @@ it('keeps the models in content coordinates when the native scroll view moves', 
   act(() => jest.advanceTimersByTime(32));
   expect(setRows.mock.lastCall![0][0].parts[1].shape.text).toBe('Connecting…');
   expect(setRows).toHaveBeenCalledTimes(2);
+});
+
+it('updates the live viewport and scan offset without recording the same form again', () => {
+  const view = mount();
+  fireEvent(view.getByTestId('mbsx-form'), 'layout', {
+    nativeEvent: {layout: {x: 0, y: 0, width: 390, height: 582}},
+  });
+  fireEvent(view.getByTestId('mbsx-form-content'), 'layout', {
+    nativeEvent: {layout: {x: 0, y: 112, width: 390, height: 780}},
+  });
+  view.rerender(form());
+  act(() => jest.advanceTimersByTime(32));
+  expect(feed.viewportHeight.value).toBe(582);
+  expect(feed.contentTop.value).toBe(112);
+  expect(setRows).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the last form recording while Swaps leaves, then releases it on unmount', () => {
+  const view = mount();
+  mockFocused = false;
+  view.rerender(form('Review swap', true));
+  expect(setRows.mock.lastCall![0]).toHaveLength(1);
+  view.unmount();
+  expect(setRows).toHaveBeenLastCalledWith([]);
 });

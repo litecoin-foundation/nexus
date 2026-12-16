@@ -12,6 +12,7 @@ const ShopHeader = () => {
   if (!shop) return null;
   return (
     <TabScreenHeader
+      page={1}
       transition={shop.transition}
       presented={shop.presented}
       drawerOpen={shop.drawerOpen}

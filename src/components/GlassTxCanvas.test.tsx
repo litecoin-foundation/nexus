@@ -1,11 +1,23 @@
 import React from 'react';
-import {render} from '@testing-library/react-native';
-import {BackdropFilter, Blur, Picture} from '@shopify/react-native-skia';
+import type {SharedValue} from 'react-native-reanimated';
+import {render, renderHook} from '@testing-library/react-native';
+import {BackdropFilter, Blur, Picture, Rect} from '@shopify/react-native-skia';
 import GlassTxCanvas from './GlassTxCanvas';
+import {MainTabSlideContext, type TabSlide} from '../navigation/mainTabs';
+import {ScreenSizeContext} from '../context/screenSize';
+import {useShopRowContext} from './GiftCardShop/ShopSkiaRows';
+import {useGlassTxRowContext} from './GlassTxSkiaRows';
+import {useSwapPicture, type SwapFormRow} from './BasicSwap/SwapSkiaRows';
+import {buildParagraph} from './GlassBalanceGraphics';
 import {makeGlassTabBarFilter} from './glassTabBarShader';
 
 // Keep the list recorder and the progressive blur mounted, replacing only
 // native drawing primitives and the other tabs' resources.
+jest.mock('react-native-reanimated', () => ({
+  ...require('react-native-reanimated/mock'),
+  interpolate: (n: number, [lo, hi]: number[], [from, to]: number[]) =>
+    from + (to - from) * Math.max(0, Math.min(1, (n - lo) / (hi - lo))),
+}));
 jest.mock('@shopify/react-native-skia', () => ({
   Canvas: 'Canvas',
   Group: 'Group',
@@ -45,13 +57,22 @@ jest.mock('./cardUnderlay', () => ({
   useCardUnderlayValue: () => null,
   useNativeCardBackdrop: () => ({value: {filter: 'previous wallet card'}}),
 }));
-jest.mock('./GlassBalanceGraphics', () => ({useSatoshiFontMgr: () => ({})}));
+jest.mock('./GlassBalanceGraphics', () => ({
+  useSatoshiFontMgr: () => ({}),
+  buildParagraph: jest.fn(() => ({
+    getLongestLine: () => 80,
+    getHeight: () => 16,
+    paint: jest.fn(),
+  })),
+}));
 jest.mock('./GlassTxRows', () => ({
   makeCachedSkiaIcons: () => () => new Proxy({}, {get: () => true}),
   SHEET_BACKGROUND: '#f7f7f7',
   GLASS_TX_LIST_TOP_RATIO: 0.1,
 }));
-jest.mock('./GlassTxSkiaRows', () => ({useGlassTxRowContext: () => null}));
+jest.mock('./GlassTxSkiaRows', () => ({
+  useGlassTxRowContext: jest.fn(() => null),
+}));
 jest.mock('./GlassTxTitleRow', () => ({
   useGlassTxTitleElements: () => null,
   titleTopInCanvas: () => 0,
@@ -62,7 +83,7 @@ jest.mock('./GiftCardShop/GlassShopRows', () => ({
   getShopSearchBlock: () => 10,
 }));
 jest.mock('./GiftCardShop/ShopSkiaRows', () => ({
-  useShopRowContext: () => null,
+  useShopRowContext: jest.fn(() => null),
 }));
 jest.mock('../animations/useNewMainAnims', () => ({
   getNewMainSheetPoints: () => ({UNFOLD_SHEET_POINT: 300}),
@@ -71,50 +92,60 @@ jest.mock('./glassTabBarShader', () => ({
   makeGlassTabBarFilter: jest.fn(),
 }));
 jest.mock('./glassChromeFeeds', () => ({
-  useGlassSwapFeed: () => ({form: mockForm}),
   useGlassRowsLayerPublisher: jest.fn(),
 }));
 
-const mockForm = {
-  rows: [
-    {
-      height: 780,
-      parts: [
-        {
-          x: 16,
-          y: 514,
-          width: 358,
-          height: 46,
-          shape: {kind: 'box', fill: '#fff', radius: 24},
-        },
-      ],
-    },
-  ],
-  scrollY: {value: 187.5},
-  contentTop: {value: 70},
-  viewportHeight: {value: 630},
+const rows: SwapFormRow[] = [
+  {
+    height: 780,
+    parts: [
+      {
+        x: 16,
+        y: 514,
+        width: 358,
+        height: 46,
+        shape: {kind: 'box', fill: '#fff', radius: 24, stroke: 0, opacity: 1},
+      },
+    ],
+  },
+];
+const makeForm = (offset = 0, opacity = 1) => {
+  const {result} = renderHook(useSwapPicture);
+  result.current.setRows(rows);
+  return {
+    ...result.current,
+    scrollY: {value: 187.5},
+    contentTop: {value: 70},
+    viewportHeight: {value: 630},
+    offsetY: {value: offset},
+    opacity: {value: opacity},
+  } as NonNullable<React.ComponentProps<typeof GlassTxCanvas>['swapForm']>;
 };
-const zero = {value: 0};
+const shared = (value: number) => ({value}) as SharedValue<number>;
+const zero = shared(0);
 const props = {
-  showSwap: true,
+  rowModels: {models: [], rowTops: [], rowBottoms: []},
+  shopRowModels: {models: [], rowTops: [], rowBottoms: []},
+  swapForm: null,
+  shopLogos: {},
   showWallet: false,
   showShop: false,
   showTxList: false,
-  swapTransition: {value: 1},
-  shopTransition: zero,
+  tabTransition: zero,
   shopHeaderHeight: zero,
-  cardSwapOpacity: {value: 1},
+  cardSwapOpacity: shared(1),
   contentActivity: zero,
-  pressScale: {value: 1},
+  pressScale: shared(1),
   hideProgress: zero,
   mainSheetsTranslationY: zero,
   listHeaderOffset: zero,
   txListScrollY: zero,
   shopScrollY: zero,
-} as React.ComponentProps<typeof GlassTxCanvas>;
+} satisfies React.ComponentProps<typeof GlassTxCanvas>;
 
 it('draws the same unfiltered swap picture in the plain scene and all three frost levels before refraction', () => {
-  const {root} = render(<GlassTxCanvas {...props} />);
+  const form = makeForm();
+  const {root} = render(<GlassTxCanvas {...props} swapForm={form} />);
   const draws = root.findAll(
     node =>
       node.type === Picture ||
@@ -135,6 +166,7 @@ it('draws the same unfiltered swap picture in the plain scene and all three fros
   for (const draw of draws.filter(node => node.type === Picture)) {
     expect(draw.props.picture).toBe(picture);
   }
+  expect(picture.value).toBe(form.picture.value);
   expect(picture.value.drawRRect).toHaveBeenCalledWith(
     {x: 16, y: 514, width: 358, height: 46},
     expect.anything(),
@@ -145,4 +177,124 @@ it('draws the same unfiltered swap picture in the plain scene and all three fros
     'empty',
     0,
   ]);
+});
+
+it('tracks the same header shift as the native form, including the scan notice and fractional scroll', () => {
+  const form = makeForm(35);
+  const {root} = render(<GlassTxCanvas {...props} swapForm={form} />);
+  const group = root.findAllByType(Picture)[0].parent!;
+  const viewportY = root.props.style.height - 4 - 630 + 35;
+  expect(group.props.transform.value[1].translateY).toBeCloseTo(
+    viewportY + 70 - 187.5,
+  );
+  expect(group.parent!.props.clip.value.y).toBeCloseTo(Math.max(0, viewportY));
+});
+
+it('fades the recorded content with the native form without adding another blur layer', () => {
+  const form = makeForm(0, 0.25);
+  const {root} = render(<GlassTxCanvas {...props} swapForm={form} />);
+  const pictureGroup = root.findAllByType(Picture)[0].parent!.parent!;
+  const rects = pictureGroup.findAllByType(Rect);
+  expect(rects[rects.length - 1].props.opacity.value).toBe(0.75);
+});
+
+it('clears the previous recording and exposes native controls when editing', () => {
+  const form = makeForm();
+  form.setRows([]);
+  expect(form.picture.value).toBeNull();
+  const {root} = render(<GlassTxCanvas {...props} swapForm={form} />);
+  expect(
+    root.findAllByType(Picture)[0].parent!.parent!.props.clip.value.height,
+  ).toBe(0);
+});
+
+it('reuses unchanged labels across status updates and reshapes resized controls', () => {
+  const {result} = renderHook(useSwapPicture);
+  const shape = {
+    kind: 'text' as const,
+    text: 'Send',
+    size: 16,
+    color: '#333',
+    weight: 700,
+    single: true,
+    right: false,
+    middle: false,
+  };
+  const draw = (status: string, width: number) =>
+    result.current.setRows([
+      {height: 60, parts: [{x: 4, y: 8, width, height: 20, shape}]},
+      {
+        height: 32,
+        parts: [
+          {x: 4, y: 8, width: 180, height: 20, shape: {...shape, text: status}},
+        ],
+      },
+    ]);
+  jest.mocked(buildParagraph).mockClear();
+  draw('Starting swaps…', 150);
+  const first = result.current.picture.value;
+  draw('Connecting…', 150);
+  expect(result.current.picture.value).not.toBe(first);
+  draw('Enter an amount', 130);
+  expect(jest.mocked(buildParagraph).mock.calls.map(call => call[1])).toEqual([
+    'Send',
+    'Starting swaps…',
+    'Connecting…',
+    'Send',
+    'Enter an amount',
+  ]);
+});
+
+it.each([1, 2] as const)(
+  'slides both recordings edge to edge towards tab %s across all frost levels',
+  target => {
+    const form = makeForm();
+    const slide = {
+      target,
+      progress: {value: 0.25},
+      height: {value: 196},
+    } as TabSlide;
+    jest.mocked(useShopRowContext).mockReturnValueOnce({} as any);
+    const size = {width: 400, height: 850} as React.ContextType<
+      typeof ScreenSizeContext
+    >;
+    const {root} = render(
+      <ScreenSizeContext.Provider value={size}>
+        <MainTabSlideContext.Provider value={slide}>
+          <GlassTxCanvas {...props} showShop swapForm={form} />
+        </MainTabSlideContext.Provider>
+      </ScreenSizeContext.Provider>,
+    );
+    const pictures = root.findAllByType(Picture);
+    expect(pictures).toHaveLength(8);
+    const shopX = target === 2 ? -100 : -300;
+    for (const [i, picture] of pictures.entries()) {
+      const x = shopX + (i % 2) * 400;
+      expect(picture.parent!.props.transform.value[0].translateX).toBe(x);
+      expect(picture.parent!.parent!.props.clip.value.x).toBe(x);
+    }
+  },
+);
+
+it('moves and fades Wallet rows before the route pops, then clips them under the incoming sheet', () => {
+  jest.mocked(useGlassTxRowContext).mockReturnValue({} as any);
+  const canvas = (value: number) => (
+    <GlassTxCanvas
+      {...props}
+      showTxList
+      swapForm={null}
+      tabTransition={shared(value)}
+    />
+  );
+  const view = render(canvas(0.19));
+  const walletGroup = () =>
+    view.root.findAllByType(Picture)[0].parent!.parent!.parent!;
+  expect(walletGroup().props.clip.value.height).toBeGreaterThan(0);
+  expect(walletGroup().props.transform.value[0].translateY).toBe(5);
+  expect(
+    walletGroup().findAllByType(Rect).at(-1)!.props.opacity.value,
+  ).toBeCloseTo(0.5);
+  view.rerender(canvas(0.7));
+  expect(walletGroup().props.clip.value.height).toBe(0);
+  jest.mocked(useGlassTxRowContext).mockReturnValue(null);
 });

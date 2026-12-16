@@ -1,9 +1,22 @@
 import React from 'react';
-import {fireEvent, render} from '@testing-library/react-native';
+import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
 import {NavigationContainer} from '@react-navigation/native';
 
 import MainStack from './MainStack';
 
+const mockShopProgress = {value: 0};
+const mockSwapProgress = {value: 0};
+let mockFinish: () => void;
+jest.mock('react-native-reanimated', () => ({
+  ...require('react-native-reanimated/mock'),
+  runOnJS: (callback: () => void) => callback,
+  useAnimatedReaction: (
+    read: () => boolean,
+    react: (now: boolean, before: boolean) => void,
+  ) => {
+    mockFinish = () => react(read(), false);
+  },
+}));
 const mockSeen: {page: string; origin: number | null}[] = [];
 
 function mockPage(page: string) {
@@ -30,6 +43,8 @@ jest.mock('../components/cardUnderlay', () => ({
   CardUnderlayProvider: ({children}: {children: React.ReactNode}) => children,
 }));
 jest.mock('../components/glassChromeFeeds', () => ({
+  useGlassSwapFeed: () => ({transition: mockSwapProgress}),
+  useGlassShopFeed: () => ({transition: mockShopProgress}),
   GlassChromeProvider: ({children}: {children: React.ReactNode}) => children,
 }));
 jest.mock('@react-navigation/drawer', () => ({
@@ -92,9 +107,32 @@ it('gives each incoming page the outgoing header height before its first render'
   fireEvent.press(view.getByText('Swaps tab'));
   await view.findByText('Swaps page');
   expect(mockSeen.find(entry => entry.page === 'Swaps')!.origin).toBe(220);
+  expect(
+    view.getByText('Shop page', {includeHiddenElements: true}),
+  ).toBeTruthy();
+  const finishFirst = mockFinish;
+  mockSwapProgress.value = 1;
+  act(() => finishFirst());
+  await waitFor(() =>
+    expect(
+      view.queryByText('Shop page', {includeHiddenElements: true}),
+    ).toBeNull(),
+  );
 
   mockSeen.length = 0;
   fireEvent.press(view.getByText('Shop tab'));
   await view.findByText('Shop page');
   expect(mockSeen.find(entry => entry.page === 'Shop')!.origin).toBe(170);
+  // Late completion from the previous slide must leave the new pair intact.
+  act(() => finishFirst());
+  expect(
+    view.getByText('Swaps page', {includeHiddenElements: true}),
+  ).toBeTruthy();
+  mockShopProgress.value = 1;
+  act(() => mockFinish());
+  await waitFor(() =>
+    expect(
+      view.queryByText('Swaps page', {includeHiddenElements: true}),
+    ).toBeNull(),
+  );
 });

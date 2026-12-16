@@ -12,8 +12,6 @@ import {getCountry} from 'react-native-localize';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Animated, {
   Easing,
-  Extrapolation,
-  interpolate,
   SharedValue,
   useAnimatedStyle,
   useSharedValue,
@@ -29,6 +27,10 @@ import {
 } from '@flexa/flexa-react-native';
 import {StackNavigationOptions} from '@react-navigation/stack';
 
+import {
+  TAB_HEADER_RISE,
+  tabSurfaceOpacity,
+} from '../animations/tabScreenTransitions';
 import GlassAmountView from '../components/GlassAmountView';
 import GlassTopSectionChart from '../components/GlassTopSectionChart';
 import MainIntroOverlay, {
@@ -238,14 +240,13 @@ const NewMain: React.FC<Props> = props => {
     shopTransitionRef.current = tabFeed.transition;
   }
   const shopTransition = shopTransitionRef.current;
-  const shopHeaderFadeStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      shopTransition.value,
-      [0.05, 0.4],
-      [1, 0],
-      Extrapolation.CLAMP,
-    ),
-  }));
+  const shopHeaderFadeStyle = useAnimatedStyle(() => {
+    const covered = tabSurfaceOpacity(shopTransition.value);
+    return {
+      opacity: 1 - covered,
+      transform: [{translateY: -TAB_HEADER_RISE * covered}],
+    };
+  });
 
   const [activeTab, setActiveTab] = useState(0);
   const [selectedTransaction, selectTransaction] = useState<any>({});

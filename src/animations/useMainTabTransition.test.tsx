@@ -2,7 +2,12 @@ import React from 'react';
 import {act, renderHook} from '@testing-library/react-native';
 import {cancelAnimation, type SharedValue} from 'react-native-reanimated';
 
-import {MainTabHeaderOriginContext} from '../navigation/mainTabs';
+import {
+  MainTabHeaderOriginContext,
+  MainTabSlideContext,
+  type TabSlide,
+} from '../navigation/mainTabs';
+import {TAB_OPEN, TAB_CLOSE} from './tabScreenTransitions';
 import {useMainTabTransition} from './useMainTabTransition';
 
 type Animation = {
@@ -29,7 +34,18 @@ jest.mock('react-native-reanimated', () => ({
   ...require('react-native-reanimated/mock'),
   cancelAnimation: jest.fn(),
   runOnJS: (callback: (...args: unknown[]) => unknown) => callback,
-  useAnimatedReaction: () => {},
+  useAnimatedReaction: (
+    prepare: () => boolean,
+    react: (value: boolean, previous: boolean | null) => void,
+  ) => {
+    const hooks = require('react');
+    const last = hooks.useRef(null);
+    hooks.useEffect(() => {
+      const next = prepare();
+      react(next, last.current);
+      last.current = next;
+    });
+  },
   interpolate: (value: number, input: number[], output: number[]) =>
     output[0] +
     Math.max(0, Math.min(1, (value - input[0]) / (input[1] - input[0]))) *
@@ -83,7 +99,11 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-const mount = (origin: number | null, target = 170) => {
+const mount = (
+  origin: number | null,
+  target = 170,
+  slide: TabSlide | null = null,
+) => {
   const onClosed = jest.fn();
   const hook = renderHook(
     () =>
@@ -91,16 +111,26 @@ const mount = (origin: number | null, target = 170) => {
     {
       wrapper: ({children}) => (
         <MainTabHeaderOriginContext.Provider value={origin}>
-          {children}
+          <MainTabSlideContext.Provider value={slide}>
+            {children}
+          </MainTabSlideContext.Provider>
         </MainTabHeaderOriginContext.Provider>
       ),
     },
   );
-  return {...hook, onClosed};
+  return {
+    ...hook,
+    onClosed,
+    setSlide: (next: TabSlide | null) => {
+      slide = next;
+      hook.rerender(undefined);
+    },
+  };
 };
 const closeAnimation = () =>
   mockAnimations.find(
-    animation => animation.to === 1 && animation.duration === 300,
+    animation =>
+      animation.to === 1 && animation.duration === TAB_CLOSE.duration,
   )!;
 
 it.each([
@@ -123,7 +153,22 @@ it.each([
   },
 );
 
-it('keeps the wallet covered until the header has fully expanded', () => {
+it('keeps the wallet header inactive on direct tab entry until a swipe back', () => {
+  const {result, rerender} = mount(220);
+  expect(result.current.ownsHeader).toBe(true);
+  act(() => {
+    result.current.transition.value = 1;
+  });
+  rerender(undefined);
+  expect(result.current.ownsHeader).toBe(true);
+  act(() => {
+    result.current.transition.value = 0.3;
+  });
+  rerender(undefined);
+  expect(result.current.ownsHeader).toBe(false);
+});
+
+it('reveals Wallet progressively before popping the outgoing route', () => {
   const {result, onClosed} = mount(null);
   act(() => {
     result.current.transition.value = 1;
@@ -133,16 +178,18 @@ it('keeps the wallet covered until the header has fully expanded', () => {
   expect(result.current.surfaceOpacity.value).toBe(1);
   expect(result.current.headerHeight.value).toBe(170);
   act(() => {
-    result.current.transition.value = 0;
-    animation.node.value = 0.5;
+    result.current.transition.value = 0.275;
+    animation.node.value = 0.725;
   });
-  expect(result.current.surfaceOpacity.value).toBe(1);
-  expect(result.current.headerHeight.value).toBe(335);
+  expect(result.current.surfaceOpacity.value).toBeCloseTo(0.5);
+  expect(result.current.headerHeight.value).toBe(500);
   expect(onClosed).not.toHaveBeenCalled();
   act(() => {
+    result.current.transition.value = 0;
     animation.node.value = 1;
     animation.complete!(true);
   });
+  expect(result.current.surfaceOpacity.value).toBe(0);
   expect(result.current.headerHeight.value).toBe(500);
   expect(onClosed).not.toHaveBeenCalled();
   act(() => jest.runOnlyPendingTimers());
@@ -158,9 +205,9 @@ it('returns to Wallet from the current height when interrupted halfway through e
   act(() => result.current.close());
   expect(result.current.headerHeight.value).toBe(height);
   act(() => {
-    closeAnimation().node.value = 0.5;
+    closeAnimation().node.value = 0.31;
   });
-  expect(result.current.headerHeight.value).toBe((height + 500) / 2);
+  expect(result.current.headerHeight.value).toBeCloseTo((height + 500) / 2);
 });
 
 it('ignores a queued animation completion after another tab unmounts the page', () => {
@@ -187,14 +234,37 @@ it('cancels a pending navigation frame when switching tabs after expansion finis
 
 it('expands toward the wallet when swiping back after arriving from the other tab', () => {
   const {result} = mount(220);
-  const entry = mockAnimations.find(animation => animation.duration === 380)!;
+  const entry = mockAnimations.find(
+    animation => animation.duration === TAB_OPEN.duration,
+  )!;
   act(() => {
     result.current.transition.value = 1;
     entry.complete!(true);
   });
   expect(result.current.headerHeight.value).toBe(170);
   act(() => {
-    result.current.transition.value = 0.5;
+    result.current.transition.value = 0.69;
   });
-  expect(result.current.headerHeight.value).toBe(335);
+  expect(result.current.headerHeight.value).toBeCloseTo(335);
+});
+
+it('starts a slide only when the canvas has the same clock, then honours Back', () => {
+  const {result, setSlide} = mount(220, 170, {target: 2});
+  expect(mockAnimations).toHaveLength(0);
+  setSlide({
+    target: 2,
+    progress: result.current.transition,
+    height: result.current.headerHeight,
+  });
+  expect(mockAnimations).toHaveLength(1);
+  const entry = mockAnimations[0];
+  act(() => result.current.close());
+  expect(closeAnimation()).toBeUndefined();
+  act(() => {
+    entry.node.value = 1;
+    entry.complete!(true);
+  });
+  setSlide(null);
+  expect(closeAnimation()).toBeDefined();
+  expect(result.current.headerHeight.value).toBe(170);
 });

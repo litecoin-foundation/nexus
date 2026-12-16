@@ -1,10 +1,10 @@
 import React from 'react';
-import {render} from '@testing-library/react-native';
+import {act, render} from '@testing-library/react-native';
 
 import GlassChrome from './GlassChrome';
 import LiquidGlassTabBar from './LiquidGlassTabBar';
 import {useGlassChromeFeeds} from './glassChromeFeeds';
-import {selectMainTab} from '../navigation/mainTabs';
+import {MainTabSlideContext, selectMainTab} from '../navigation/mainTabs';
 
 jest.mock('./LiquidGlassTabBar', () => jest.fn(() => null));
 jest.mock('./glassChromeFeeds', () => ({useGlassChromeFeeds: jest.fn()}));
@@ -23,14 +23,17 @@ const wallet = {
   barSuppressed: true,
 };
 const swap = {
-  canvasActive: true,
+  presented: true,
+  form: {picture: {value: null}},
   transition: shared(1),
   headerHeight: shared(170),
   onSelectSection: jest.fn(),
 };
 const shop = {
-  canvasActive: true,
+  presented: true,
   drawerOpen: false,
+  rowModels: {models: []},
+  logos: {},
   transition: shared(1),
   scrollY: shared(),
   headerHeight: shared(220),
@@ -48,7 +51,7 @@ it('selects Swaps and keeps the shared bar available above a wallet card', () =>
   );
   expect(bar().activeIndex).toBe(2);
   expect(bar().activeSheet).toBe(0);
-  expect(bar().showSwap).toBe(true);
+  expect(bar().swapForm).toBe(swap.form);
   expect(bar().showShop).toBe(false);
   expect(bar().showWallet).toBe(false);
   expect(view.toJSON()).toMatchObject({
@@ -66,6 +69,7 @@ it('keeps Swaps selected while its inline agreement is being shown', () => {
     .mockReturnValue({wallet, swap: null, shop: null, search: null} as any);
   render(<GlassChrome navigation={navigation} routeName="NexusSwap" />);
   expect(bar().activeIndex).toBe(2);
+  expect(bar().swapForm).toBeNull();
   bar().onSelectSection(1);
   expect(selectMainTab).toHaveBeenCalledWith(navigation, 1, undefined);
 });
@@ -124,4 +128,64 @@ it('keeps wallet drawings hidden while the incoming Shop feed has not published 
   render(<GlassChrome navigation={navigation} routeName="NexusShop" />);
   expect(bar().showWallet).toBe(false);
   expect(bar().showShop).toBe(false);
+  expect(bar().swapForm).toBeNull();
+});
+
+it('drops Shop models once when the route changes, before the old feed clears', () => {
+  const feeds = jest.mocked(useGlassChromeFeeds);
+  feeds.mockReturnValue({wallet, swap, shop, search: null} as any);
+  const view = render(
+    <GlassChrome navigation={navigation} routeName="NexusShop" />,
+  );
+  expect(bar().shopRowModels).toBe(shop.rowModels);
+  view.rerender(<GlassChrome navigation={navigation} routeName="NexusSwap" />);
+  const entering = bar();
+  expect(entering.shopRowModels).not.toBe(shop.rowModels);
+  feeds.mockReturnValue({wallet, swap, shop: null, search: null} as any);
+  view.rerender(<GlassChrome navigation={navigation} routeName="NexusSwap" />);
+  expect(bar().shopRowModels).toBe(entering.shopRowModels);
+  expect(bar().shopLogos).toBe(entering.shopLogos);
+  expect(bar().swapForm).toBe(entering.swapForm);
+});
+
+it('keeps both row sources on the glass and honours only the last tap during a slide', () => {
+  const feeds = jest.mocked(useGlassChromeFeeds);
+  feeds.mockReturnValue({wallet, swap, shop, search: null} as any);
+  const chrome = <GlassChrome navigation={navigation} routeName="NexusSwap" />;
+  const view = render(
+    <MainTabSlideContext.Provider value={{target: 2}}>
+      {chrome}
+    </MainTabSlideContext.Provider>,
+  );
+  expect(bar().shopRowModels).toBe(shop.rowModels);
+  expect(bar().swapForm).toBe(swap.form);
+  expect(bar().tabTransition).toBe(swap.transition);
+  act(() => bar().onSelectSection(0));
+  expect(bar().activeIndex).toBe(0);
+  act(() => bar().onSelectSection(1));
+  expect(bar().activeIndex).toBe(1);
+  expect(selectMainTab).not.toHaveBeenCalled();
+  expect(swap.onSelectSection).not.toHaveBeenCalled();
+  view.rerender(
+    <MainTabSlideContext.Provider value={null}>
+      {chrome}
+    </MainTabSlideContext.Provider>,
+  );
+  expect(selectMainTab).toHaveBeenCalledTimes(1);
+  expect(selectMainTab).toHaveBeenCalledWith(navigation, 1, 170);
+  expect(bar().showShop).toBe(false);
+});
+
+it('keeps the form on the glass as the thumb moves back to Wallet', () => {
+  const returning = {...swap, presented: false, transition: shared(0.7)};
+  jest.mocked(useGlassChromeFeeds).mockReturnValue({
+    wallet,
+    swap: returning,
+    shop: null,
+    search: null,
+  } as any);
+  render(<GlassChrome navigation={navigation} routeName="NexusSwap" />);
+  expect(bar().activeIndex).toBe(0);
+  expect(bar().tabTransition).toBe(returning.transition);
+  expect(bar().swapForm).toBe(swap.form);
 });

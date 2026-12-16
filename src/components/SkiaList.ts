@@ -65,7 +65,7 @@ export interface SkiaListState {
 const DEFAULT_OVERSCAN = 400;
 const DEFAULT_CACHE_LIMIT = 120;
 
-const emptyPicture = () => {
+export const emptyPicture = () => {
   'worklet';
   const recorder = Skia.PictureRecorder();
   recorder.beginRecording();

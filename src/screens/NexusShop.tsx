@@ -34,6 +34,7 @@ import Animated, {
 import {useTranslation} from 'react-i18next';
 
 import {TAB_OPEN} from '../animations/tabScreenTransitions';
+import {useTabPage} from '../animations/useTabPage';
 import {useMainTabTransition} from '../animations/useMainTabTransition';
 import GlassShopList from '../components/GlassShopList';
 import CategoryPickerModal from '../components/Modals/CategoryPickerModal';
@@ -124,13 +125,22 @@ const NexusShop: React.FC<Props> = props => {
   }, [navigation, scrollY]);
   const {
     transition,
-    headerHeight: animatedHeaderHeight,
+    headerHeight: transitionHeight,
     surfaceOpacity,
     presented,
-    canvasActive,
     ownsHeader,
     close,
   } = useMainTabTransition(targetHeight, finishClose);
+  const {
+    height: animatedHeaderHeight,
+    offsetX,
+    appearance,
+    incoming,
+    sliding,
+    fadeStyle,
+    gradientStyle,
+    segmentsStyle,
+  } = useTabPage(1, transition, transitionHeight, surfaceOpacity);
   const closeShop = useCallback(() => {
     if (drawerOpen) navigation.closeDrawer();
     close();
@@ -173,7 +183,10 @@ const NexusShop: React.FC<Props> = props => {
           });
   }, [desiredHeight, targetHeight, transition]);
   const listShiftStyle = useAnimatedStyle(() => ({
-    transform: [{translateY: animatedHeaderHeight.value - headerHeight}],
+    transform: [
+      {translateX: offsetX.value},
+      {translateY: animatedHeaderHeight.value - headerHeight},
+    ],
   }));
   const styles = useMemo(
     () =>
@@ -190,32 +203,28 @@ const NexusShop: React.FC<Props> = props => {
     0,
   );
 
-  const fadeStyle = useAnimatedStyle(() => ({opacity: surfaceOpacity.value}));
-  const gradientStyle = useAnimatedStyle(() => ({
-    height: animatedHeaderHeight.value,
-  }));
-  const segmentsSettleStyle = useAnimatedStyle(() => {
-    const settled = interpolate(
-      transition.value,
-      [0.45, 0.75],
-      [0, 1],
-      Extrapolation.CLAMP,
-    );
-    return {
-      opacity: settled,
-      transform: [{translateY: (1 - settled) * -12}],
-    };
-  });
   const searchSettleStyle = useAnimatedStyle(() => {
-    const settled = interpolate(
-      transition.value,
-      [0.52, 0.85],
-      [0, 1],
-      Extrapolation.CLAMP,
-    );
+    // Give the search pill room as the shared gradient changes height.
+    // Otherwise the first Shop row sweeps over the input during the slide.
+    const settled = sliding
+      ? interpolate(
+          animatedHeaderHeight.value,
+          [headerHeight - searchBlock * 0.5, headerHeight],
+          [0, 1],
+          Extrapolation.CLAMP,
+        )
+      : interpolate(
+          appearance.value,
+          [0.24, 0.96],
+          [0, 1],
+          Extrapolation.CLAMP,
+        );
     return {
       opacity: settled,
-      transform: [{translateY: (1 - settled) * -12}],
+      transform: [
+        {translateX: offsetX.value},
+        {translateY: (1 - settled) * -12},
+      ],
     };
   });
 
@@ -252,6 +261,7 @@ const NexusShop: React.FC<Props> = props => {
   // swiping in from the left edge scrubs the whole hand-off backwards;
   // releasing past the threshold commits the close, otherwise it springs home
   const backPan = Gesture.Pan()
+    .enabled(!sliding)
     .onTouchesDown((e, manager) => {
       if (e.allTouches[0].x > BACK_EDGE_WIDTH) {
         manager.fail();
@@ -309,13 +319,12 @@ const NexusShop: React.FC<Props> = props => {
   const feed = useMemo<GlassShopFeed>(
     () => ({
       presented,
-      canvasActive,
       ownsHeader,
       rowModels: state.rowModels,
       scrollY,
       logos: state.logos,
       transition,
-      headerHeight: animatedHeaderHeight,
+      headerHeight: transitionHeight,
       onSelectSection,
       drawerOpen,
       onBack: closeShop,
@@ -323,13 +332,12 @@ const NexusShop: React.FC<Props> = props => {
     }),
     [
       presented,
-      canvasActive,
       ownsHeader,
       state.rowModels,
       scrollY,
       state.logos,
       transition,
-      animatedHeaderHeight,
+      transitionHeight,
       onSelectSection,
       drawerOpen,
       closeShop,
@@ -342,16 +350,20 @@ const NexusShop: React.FC<Props> = props => {
     <GestureDetector gesture={backPan}>
       <Animated.View
         style={[styles.container, fadeStyle]}
-        pointerEvents={visible ? 'auto' : 'none'}>
-        <View style={styles.sheet} />
+        pointerEvents={sliding ? 'box-only' : visible ? 'auto' : 'none'}>
+        {!incoming ? (
+          <>
+            <View style={styles.sheet} />
 
-        <Animated.View style={[styles.gradientCard, gradientStyle]}>
-          <LinearGradient
-            style={styles.gradient}
-            colors={SKIN_GRADIENT_COLORS}
-            locations={SKIN_GRADIENT_LOCATIONS}
-          />
-        </Animated.View>
+            <Animated.View style={[styles.gradientCard, gradientStyle]}>
+              <LinearGradient
+                style={styles.gradient}
+                colors={SKIN_GRADIENT_COLORS}
+                locations={SKIN_GRADIENT_LOCATIONS}
+              />
+            </Animated.View>
+          </>
+        ) : null}
 
         <View style={styles.header}>
           <SegmentedPills
@@ -360,7 +372,7 @@ const NexusShop: React.FC<Props> = props => {
             onSelect={index => state.setSection(sections[index].key)}
             width={SCREEN_WIDTH * (1 - SHOP_HEADER_INSET_RATIO * 2)}
             height={SCREEN_HEIGHT * SHOP_HEADER_SEGMENTS_HEIGHT_RATIO}
-            style={[styles.segments, segmentsSettleStyle]}
+            style={[styles.segments, segmentsStyle]}
           />
 
           {state.section === 'browse' ? (

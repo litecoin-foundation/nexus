@@ -12,7 +12,10 @@ import {
 } from 'react-native-reanimated';
 
 import {ScreenSizeContext} from '../context/screenSize';
-import {MainTabHeaderOriginContext} from '../navigation/mainTabs';
+import {
+  MainTabHeaderOriginContext,
+  MainTabSlideContext,
+} from '../navigation/mainTabs';
 import {useGlassWalletFeed} from '../components/glassChromeFeeds';
 import {
   getFoldedTopHalfHeight,
@@ -31,6 +34,9 @@ export const useMainTabTransition = (
   onClosed: () => void,
 ) => {
   const origin = useContext(MainTabHeaderOriginContext);
+  const slide = useContext(MainTabSlideContext);
+  const sliding = !!slide;
+  const waitingForFeed = sliding && !slide.progress;
   const entryOrigin = useRef(origin).current;
   const fromTab = entryOrigin !== null;
   const {height} = useContext(ScreenSizeContext);
@@ -43,38 +49,47 @@ export const useMainTabTransition = (
   const focused = useRef(false);
   const entered = useRef(false);
   const closing = useRef(false);
+  const backRequested = useRef(false);
   const closeFrame = useRef<number | null>(null);
   const transition = useSharedValue(0);
   const morphFrom = useSharedValue(
     entryOrigin ?? getFoldedTopHalfHeight(height, insets.top),
   );
-  const beneathCut = useSharedValue(0);
+  const directEntry = useSharedValue(fromTab);
+  const returning = useSharedValue(false);
   const closeProgress = useSharedValue(0);
   const closeStart = useSharedValue(0);
   const closeEnd = useSharedValue(0);
-  const [presented, setPresented] = useState(fromTab);
-  const [canvasActive, setCanvasActive] = useState(fromTab);
+  const [presented, setPresented] = useState(true);
   const [ownsHeader, setOwnsHeader] = useState(fromTab);
 
   const headerHeight = useDerivedValue(() =>
-    beneathCut.value
-      ? closeStart.value +
-        (closeEnd.value - closeStart.value) * closeProgress.value
+    returning.value
+      ? tabGradientHeight(
+          1 - closeProgress.value,
+          closeEnd.value,
+          closeStart.value,
+        )
       : tabGradientHeight(
           transition.value,
           morphFrom.value,
           targetHeight.value,
-          fromTab,
+          directEntry.value,
         ),
   );
-  // The outgoing page covers the live wallet until expansion has completed.
+  // Reveal the live wallet before popping, including on a scrubbed Back.
   const surfaceOpacity = useDerivedValue(() =>
-    fromTab || beneathCut.value ? 1 : tabSurfaceOpacity(transition.value),
+    directEntry.value && !returning.value
+      ? 1
+      : tabSurfaceOpacity(transition.value),
   );
 
   useAnimatedReaction(
     () => transition.value >= 0.4,
     (owns, previous) => {
+      // Tab-to-tab entry already covers the wallet. Its initial zero progress
+      // is not a swipe back and must not hand the header to the wallet briefly.
+      if (previous === null && !owns) return;
       if (owns !== previous) runOnJS(setOwnsHeader)(owns);
     },
     [transition],
@@ -98,8 +113,9 @@ export const useMainTabTransition = (
   const prepareWalletReturn = useCallback(() => {
     if (focused.current && !closing.current && transition.value === 1) {
       morphFrom.value = walletHeight();
+      directEntry.value = false;
     }
-  }, [morphFrom, transition, walletHeight]);
+  }, [directEntry, morphFrom, transition, walletHeight]);
 
   const cancel = useCallback(() => {
     cancelAnimation(transition);
@@ -112,27 +128,31 @@ export const useMainTabTransition = (
 
   useFocusEffect(
     useCallback(() => {
+      // Start when the page, the outgoing controls and the glass have
+      // all received the same clock, even on a cold mount.
+      if (waitingForFeed) return;
       focused.current = true;
       closing.current = false;
-      if (beneathCut.value) {
+      if (returning.value) {
         morphFrom.value = headerHeight.value;
         transition.value = 0;
       } else if (!entered.current) {
         morphFrom.value = entryOrigin ?? walletHeight();
       }
       entered.current = true;
-      beneathCut.value = 0;
+      returning.value = false;
       setPresented(true);
-      setCanvasActive(true);
       transition.value = withTiming(1, TAB_OPEN, finished => {
         if (finished) runOnJS(prepareWalletReturn)();
       });
       return () => {
         focused.current = false;
+        backRequested.current = false;
         cancel();
       };
     }, [
-      beneathCut,
+      returning,
+      waitingForFeed,
       cancel,
       entryOrigin,
       headerHeight,
@@ -155,19 +175,23 @@ export const useMainTabTransition = (
 
   const close = useCallback(() => {
     if (!focused.current || closing.current) return;
+    if (sliding) {
+      backRequested.current = true;
+      return;
+    }
     closing.current = true;
     closeStart.value = headerHeight.value;
     closeEnd.value = walletHeight();
     closeProgress.value = 0;
-    beneathCut.value = 1;
-    setCanvasActive(false);
+    returning.value = true;
     setPresented(false);
     transition.value = withTiming(0, TAB_CLOSE);
     closeProgress.value = withTiming(1, TAB_CLOSE, finished => {
       if (finished) runOnJS(finishClose)();
     });
   }, [
-    beneathCut,
+    returning,
+    sliding,
     closeStart,
     closeEnd,
     closeProgress,
@@ -177,13 +201,18 @@ export const useMainTabTransition = (
     finishClose,
   ]);
 
+  useEffect(() => {
+    if (!sliding && backRequested.current) {
+      backRequested.current = false;
+      close();
+    }
+  }, [sliding, close]);
+
   return {
     transition,
     headerHeight,
     surfaceOpacity,
-    beneathCut,
     presented,
-    canvasActive,
     ownsHeader,
     close,
     fromTab,

@@ -36,8 +36,6 @@ export interface GlassWalletFeed {
 
 export interface GlassShopFeed {
   presented: boolean;
-  // Cut the rows before the header expands back to the wallet.
-  canvasActive: boolean;
   // true while the transition is past the hand-off point (0.4): the shop's
   // header has taken over from the wallet's, which stops taking touches
   ownsHeader: boolean;
@@ -63,18 +61,19 @@ export interface GlassSearchFeed {
 
 export interface GlassSwapFeed {
   presented: boolean;
-  canvasActive: boolean;
   ownsHeader: boolean;
   transition: SharedValue<number>;
   headerHeight: DerivedValue<number>;
   // Only the editable form extends behind the bar. Its native inputs stay
   // interactive while the glass samples the same content at its scroll offset.
   form: {
-    rows: SwapFormRow[];
+    picture: SharedValue<SkPicture | null>;
     setRows: (rows: SwapFormRow[]) => void;
     scrollY: SharedValue<number>;
     viewportHeight: SharedValue<number>;
     contentTop: SharedValue<number>;
+    offsetY: DerivedValue<number>;
+    opacity: DerivedValue<number>;
   } | null;
   onSelectSection: (index: number) => void;
 }

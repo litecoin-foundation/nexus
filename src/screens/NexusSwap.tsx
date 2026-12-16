@@ -25,10 +25,9 @@ import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Animated, {
   Easing,
-  Extrapolation,
-  interpolate,
   runOnJS,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -59,7 +58,7 @@ import {
   type GlassSwapFeed,
 } from '../components/glassChromeFeeds';
 import {getTabBarBandHeight} from '../components/glassTabBarLayout';
-import type {SwapFormRow} from '../components/BasicSwap/SwapSkiaRows';
+import {useSwapPicture} from '../components/BasicSwap/SwapSkiaRows';
 import {
   SKIN_GRADIENT_COLORS,
   SKIN_GRADIENT_LOCATIONS,
@@ -72,7 +71,8 @@ import {
   SHOP_HEADER_INSET_RATIO,
 } from '../components/GiftCardShop/GlassShopRows';
 import {CARD_FOLD_RADIUS_RATIO} from '../animations/useNewMainAnims';
-import {TAB_OPEN} from '../animations/tabScreenTransitions';
+import {TAB_OPEN, tabContentOpacity} from '../animations/tabScreenTransitions';
+import {useTabPage} from '../animations/useTabPage';
 import {useMainTabTransition} from '../animations/useMainTabTransition';
 
 const SECTIONS = [
@@ -116,14 +116,6 @@ const NexusSwap = ({
     getShopHeaderHeight(width, height, insets.top) - getShopSearchBlock(height);
   const showForm = screen === 'CreateSwap' && canNavigate && !error;
   const bottomInset = showForm ? 0 : getTabBarBandHeight(height, insets.bottom);
-  const [rows, setRows] = useState<SwapFormRow[]>([]);
-  const scrollY = useSharedValue(0);
-  const viewportHeight = useSharedValue(0);
-  const contentTop = useSharedValue(0);
-  const form = useMemo(
-    () => ({rows, setRows, scrollY, viewportHeight, contentTop}),
-    [rows, scrollY, viewportHeight, contentTop],
-  );
   const desiredHeight = sectionIndex === -1 ? cardHeight : headerHeight;
   const targetHeight = useSharedValue(desiredHeight);
   const finishClose = useCallback(() => {
@@ -131,14 +123,46 @@ const NexusSwap = ({
   }, [navigation]);
   const {
     transition,
-    headerHeight: animatedHeaderHeight,
+    headerHeight: transitionHeight,
     surfaceOpacity,
-    beneathCut,
     presented,
     ownsHeader,
-    canvasActive,
     close: closeSwap,
   } = useMainTabTransition(targetHeight, finishClose);
+  const {
+    height: animatedHeaderHeight,
+    offsetX,
+    appearance,
+    incoming,
+    sliding,
+    fadeStyle,
+    gradientStyle,
+    segmentsStyle,
+  } = useTabPage(2, transition, transitionHeight, surfaceOpacity);
+
+  // Lay out the stack at its resting size. Moving its bottom with the header
+  // would resize the navigator and send a scroll-view layout event every frame.
+  const offsetY = useDerivedValue(
+    () => animatedHeaderHeight.value - desiredHeight,
+  );
+  const opacity = useDerivedValue(() => tabContentOpacity(appearance.value));
+  const {picture, setRows} = useSwapPicture();
+  const scrollY = useSharedValue(0);
+  const viewportHeight = useSharedValue(0);
+  const contentTop = useSharedValue(0);
+  const form = useMemo(
+    () => ({
+      picture,
+      setRows,
+      scrollY,
+      viewportHeight,
+      contentTop,
+      offsetY,
+      opacity,
+    }),
+    [picture, setRows, scrollY, viewportHeight, contentTop, offsetY, opacity],
+  );
+
   useEffect(() => {
     targetHeight.value =
       transition.value < 1
@@ -206,18 +230,16 @@ const NexusSwap = ({
     () => ({
       presented,
       ownsHeader,
-      canvasActive,
       transition,
-      headerHeight: animatedHeaderHeight,
+      headerHeight: transitionHeight,
       form: showForm ? form : null,
       onSelectSection,
     }),
     [
       presented,
       ownsHeader,
-      canvasActive,
       transition,
-      animatedHeaderHeight,
+      transitionHeight,
       form,
       showForm,
       onSelectSection,
@@ -225,37 +247,13 @@ const NexusSwap = ({
   );
   useGlassSwapFeedPublisher(feed);
 
-  const fadeStyle = useAnimatedStyle(() => ({opacity: surfaceOpacity.value}));
-  const gradientStyle = useAnimatedStyle(() => ({
-    height: animatedHeaderHeight.value,
+  const contentStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{translateX: offsetX.value}, {translateY: offsetY.value}],
   }));
-  const contentStyle = useAnimatedStyle(() => {
-    const offset = animatedHeaderHeight.value - headerHeight;
-    return {
-      opacity: beneathCut.value
-        ? 0
-        : interpolate(
-            transition.value,
-            [0.45, 0.75],
-            [0, 1],
-            Extrapolation.CLAMP,
-          ),
-      bottom: bottomInset + offset,
-      transform: [{translateY: offset}],
-    };
-  });
-  const segmentsStyle = useAnimatedStyle(() => {
-    const settled = interpolate(
-      transition.value,
-      [0.45, 0.75],
-      [0, 1],
-      Extrapolation.CLAMP,
-    );
-    return {opacity: settled, transform: [{translateY: (1 - settled) * -12}]};
-  });
   const styles = useMemo(() => getStyles(width, height), [width, height]);
   const backPan = Gesture.Pan()
-    .enabled(sectionIndex !== -1 || !canNavigate)
+    .enabled(!sliding && (sectionIndex !== -1 || !canNavigate))
     .onTouchesDown((event, manager) => {
       if (event.allTouches[0].x > 32) manager.fail();
     })
@@ -284,21 +282,26 @@ const NexusSwap = ({
       <Animated.View
         testID="nexus-swaps"
         style={[StyleSheet.absoluteFill, fadeStyle]}
-        pointerEvents={presented ? 'auto' : 'none'}>
-        <View style={styles.sheet} />
-        <Animated.View style={[styles.gradientCard, gradientStyle]}>
-          <LinearGradient
-            style={StyleSheet.absoluteFill}
-            colors={SKIN_GRADIENT_COLORS}
-            locations={SKIN_GRADIENT_LOCATIONS}
-          />
-        </Animated.View>
+        pointerEvents={sliding ? 'box-only' : presented ? 'auto' : 'none'}>
+        {!incoming ? (
+          <>
+            <View style={styles.sheet} />
+            <Animated.View style={[styles.gradientCard, gradientStyle]}>
+              <LinearGradient
+                style={StyleSheet.absoluteFill}
+                colors={SKIN_GRADIENT_COLORS}
+                locations={SKIN_GRADIENT_LOCATIONS}
+              />
+            </Animated.View>
+          </>
+        ) : null}
         <Animated.View
           testID="nexus-swap-content"
           style={[
             styles.content,
             {
-              top: headerHeight,
+              top: desiredHeight,
+              bottom: bottomInset,
               left: insets.left,
               right: insets.right,
             },
@@ -344,6 +347,7 @@ const NexusSwap = ({
           </Animated.View>
         ) : null}
         <TabScreenHeader
+          page={2}
           transition={transition}
           presented={presented}
           drawerOpen={false}

@@ -18,6 +18,7 @@ import {
   type TextStyle,
   type ViewProps,
 } from 'react-native';
+import {shallowEqual} from 'react-redux';
 
 import BlueButtonV2 from '../ButtonsV2/BlueButtonV2';
 import type {SwapPart, SwapFormRow, SwapShape} from './SwapSkiaRows';
@@ -66,6 +67,22 @@ function rowsFor(root: Node): SwapFormRow[] | null {
   return rows;
 }
 
+// Shape references stay stable until their primitive fields change. Compare
+// those references and the measured frames without serializing the whole form.
+function sameRows(rows: SwapFormRow[], previous: SwapFormRow[]) {
+  return (
+    rows.length === previous.length &&
+    rows.every(({height, parts}, i) => {
+      const prior = previous[i];
+      return (
+        height === prior.height &&
+        parts.length === prior.parts.length &&
+        parts.every((part, j) => shallowEqual(part, prior.parts[j]))
+      );
+    })
+  );
+}
+
 type LayoutProps = ViewProps & {
   publish?: (rows: SwapFormRow[]) => void;
   onOrigin: (y: number) => void;
@@ -84,7 +101,7 @@ export const SwapLayout = ({
   useLayoutEffect(() => {
     if (!publish) return;
     let frame: number | undefined;
-    let previous = '';
+    let previous: SwapFormRow[] = [];
     root.invalidate = () => {
       if (frame !== undefined) return;
       frame = requestAnimationFrame(() => {
@@ -92,9 +109,8 @@ export const SwapLayout = ({
         // If a new control is awaiting its first layout, expose the live
         // native view instead of keeping an obsolete quote or action up.
         const rows = rowsFor(root) ?? [];
-        const key = JSON.stringify(rows);
-        if (key === previous) return;
-        previous = key;
+        if (sameRows(rows, previous)) return;
+        previous = rows;
         publish(rows);
       });
     };
@@ -137,8 +153,7 @@ const useNode = (shape?: SwapShape, z = 0) => {
     };
   }, [parent, node]);
   useLayoutEffect(() => {
-    if (node.z === z && JSON.stringify(node.shape) === JSON.stringify(shape))
-      return;
+    if (node.z === z && shallowEqual(node.shape, shape)) return;
     node.shape = shape;
     node.z = z;
     node.invalidate();

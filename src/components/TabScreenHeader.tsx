@@ -1,14 +1,17 @@
 import React, {useContext, useEffect, useMemo} from 'react';
-import {Image, StyleSheet, View} from 'react-native';
+import {Image, StyleSheet} from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
   SharedValue,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 
+import {useTabOffset} from '../animations/useTabPage';
+import {MainTabSlideContext} from '../navigation/mainTabs';
 import TranslateText from './TranslateText';
 import {
   TAB_HEADER_ARRIVAL,
@@ -35,6 +38,7 @@ const HIDE_MS = 250;
 const ACTIVE_PILL_COLOR = '#0070F0';
 
 export interface TabHeaderProps {
+  page: 1 | 2;
   transition: SharedValue<number>;
   presented: boolean;
   drawerOpen: boolean;
@@ -81,39 +85,36 @@ export const TabHeaderContent: React.FC<TabHeaderProps> = props => {
     });
   }, [actionHidden, pickerHide]);
 
-  const backStyle = useAnimatedStyle(() => ({
-    opacity:
-      interpolate(
-        transition.value,
-        ARRIVAL_RANGE,
-        [0, 1],
-        Extrapolation.CLAMP,
-      ) * drawerHide.value,
+  const sliding = !!useContext(MainTabSlideContext);
+  const offsetX = useTabOffset(props.page);
+  const hostStyle = useAnimatedStyle(() => ({
+    transform: [{translateX: offsetX.value}],
   }));
-  const titleStyle = useAnimatedStyle(() => {
-    const arrived = interpolate(
-      transition.value,
-      ARRIVAL_RANGE,
-      [0, 1],
-      Extrapolation.CLAMP,
-    );
-    return {
-      opacity: arrived * drawerHide.value,
-      transform: [{translateY: (1 - arrived) * TITLE_RISE}],
-    };
-  });
+  const arrived = useDerivedValue(() =>
+    sliding
+      ? 1
+      : interpolate(
+          transition.value,
+          ARRIVAL_RANGE,
+          [0, 1],
+          Extrapolation.CLAMP,
+        ),
+  );
+  const backStyle = useAnimatedStyle(() => ({
+    opacity: arrived.value * drawerHide.value,
+  }));
+  const titleStyle = useAnimatedStyle(() => ({
+    opacity: arrived.value * drawerHide.value,
+    transform: [{translateY: (1 - arrived.value) * TITLE_RISE}],
+  }));
   const accountStyle = useAnimatedStyle(() => ({
-    opacity:
-      interpolate(
-        transition.value,
-        ARRIVAL_RANGE,
-        [0, 1],
-        Extrapolation.CLAMP,
-      ) * pickerHide.value,
+    opacity: arrived.value * pickerHide.value,
   }));
 
   return (
-    <View style={styles.host} pointerEvents={presented ? 'box-none' : 'none'}>
+    <Animated.View
+      style={[styles.host, hostStyle]}
+      pointerEvents={presented && !sliding ? 'box-none' : 'none'}>
       <Animated.View
         style={[
           styles.absolute,
@@ -170,7 +171,7 @@ export const TabHeaderContent: React.FC<TabHeaderProps> = props => {
           </ScreenHeaderPill>
         </Animated.View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 };
 

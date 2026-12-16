@@ -1,9 +1,12 @@
 import {useMemo} from 'react';
+import {useSharedValue} from 'react-native-reanimated';
 import {
   BlendMode,
   PaintStyle,
   Skia,
+  type SkCanvas,
   type SkPaint,
+  type SkPicture,
   type SkParagraph,
   type SkTypefaceFontProvider,
 } from '@shopify/react-native-skia';
@@ -14,7 +17,6 @@ import {COIN_ICONS} from '../../theme/basicswap/swapCards';
 import {colors} from '../../theme/basicswap';
 import {buildParagraph, useSatoshiFontMgr} from '../GlassBalanceGraphics';
 import {makeCachedSkiaIcons, type GlassTxIcons} from '../GlassTxRows';
-import type {SkiaListCallbacks} from '../SkiaList';
 
 export type SwapShape =
   | {
@@ -51,28 +53,17 @@ const assets = [
   require('../../assets/icons/wallet-icon.png'),
   ...Object.values(ADDRESS_ICONS),
 ];
-const useSwapIcons = makeCachedSkiaIcons(
+export const useSwapIcons = makeCachedSkiaIcons(
   Object.fromEntries(assets.map(id => [String(id), id])),
 );
 
-type Context = {fontMgr: SkTypefaceFontProvider; icons: GlassTxIcons};
 type Built = {
   label?: SkParagraph;
   fill?: SkPaint;
   edge?: SkPaint;
 };
 
-export const useSwapRowContext = () => {
-  const fontMgr = useSatoshiFontMgr();
-  const icons = useSwapIcons();
-  return useMemo(
-    () => (fontMgr && icons[assets[0]] ? {fontMgr, icons} : null),
-    [fontMgr, icons],
-  );
-};
-
 const paint = (color: string) => {
-  'worklet';
   const p = Skia.Paint();
   p.setAntiAlias(true);
   p.setColor(Skia.Color(color));
@@ -83,7 +74,6 @@ const buildPart = (
   {shape: s, width, height}: SwapPart,
   fontMgr: SkTypefaceFontProvider,
 ): Built => {
-  'worklet';
   switch (s.kind) {
     case 'box': {
       const fill = s.fill ? paint(s.fill) : undefined;
@@ -190,64 +180,86 @@ const buildPart = (
   }
 };
 
-export const swapRowCallbacks: SkiaListCallbacks<
-  SwapFormRow,
-  Built[],
-  Context | null
-> = {
-  keyExtractor: (_row, index) => {
-    'worklet';
-    return String(index);
-  },
-  measureItem: row => {
-    'worklet';
-    return row.height;
-  },
-  buildItem: (row, _index, context) => {
-    'worklet';
-    return row.parts.map(part => buildPart(part, context!.fontMgr));
-  },
-  drawItem: (canvas, row, built, _index, top, context) => {
-    'worklet';
-    for (let i = 0; i < row.parts.length; i++) {
-      const {shape: s, x, width: w, height: h, y: offset} = row.parts[i];
-      const y = top + offset;
-      const {label, fill, edge} = built[i];
-      const rect = Skia.XYWHRect(x, y, w, h);
-      if (s.kind === 'image') {
-        const icon = context!.icons[s.source];
-        if (!icon) continue;
-        const scale = Math.min(w / icon.width(), h / icon.height());
-        const iw = scale * icon.width();
-        const ih = scale * icon.height();
-        canvas.save();
-        if (s.angle) canvas.rotate(s.angle, x + w / 2, y + h / 2);
-        canvas.drawImageRect(
-          icon,
-          Skia.XYWHRect(0, 0, icon.width(), icon.height()),
-          Skia.XYWHRect(x + (w - iw) / 2, y + (h - ih) / 2, iw, ih),
-          fill!,
-        );
-        canvas.restore();
-      } else if (s.kind === 'box') {
-        const box = Skia.RRectXY(rect, s.radius, s.radius);
-        if (fill) canvas.drawRRect(box, fill);
-        if (edge && s.stroke) canvas.drawRRect(box, edge);
-        if (edge && s.divider)
-          canvas.drawRect(Skia.XYWHRect(x, y + h - 0.5, w, 0.5), edge);
-      } else if (fill) {
-        canvas.drawRRect(Skia.RRectXY(rect, h / 2, h / 2), fill);
+const drawPart = (
+  canvas: SkCanvas,
+  {shape: s, x, width: w, height: h}: SwapPart,
+  y: number,
+  {label, fill, edge}: Built,
+  icons: GlassTxIcons,
+) => {
+  const rect = Skia.XYWHRect(x, y, w, h);
+  if (s.kind === 'image') {
+    const icon = icons[s.source];
+    if (!icon) return;
+    const scale = Math.min(w / icon.width(), h / icon.height());
+    const iw = scale * icon.width();
+    const ih = scale * icon.height();
+    canvas.save();
+    if (s.angle) canvas.rotate(s.angle, x + w / 2, y + h / 2);
+    canvas.drawImageRect(
+      icon,
+      Skia.XYWHRect(0, 0, icon.width(), icon.height()),
+      Skia.XYWHRect(x + (w - iw) / 2, y + (h - ih) / 2, iw, ih),
+      fill!,
+    );
+    canvas.restore();
+  } else if (s.kind === 'box') {
+    const box = Skia.RRectXY(rect, s.radius, s.radius);
+    if (fill) canvas.drawRRect(box, fill);
+    if (edge && s.stroke) canvas.drawRRect(box, edge);
+    if (edge && s.divider)
+      canvas.drawRect(Skia.XYWHRect(x, y + h - 0.5, w, 0.5), edge);
+  } else if (fill) {
+    canvas.drawRRect(Skia.RRectXY(rect, h / 2, h / 2), fill);
+  }
+  if (label) {
+    const extra = w - label.getLongestLine();
+    const dx =
+      s.kind === 'action'
+        ? extra / 2
+        : s.kind === 'text' && s.right
+          ? extra
+          : 0;
+    label.paint(canvas, x + dx, y + (h - label.getHeight()) / 2);
+  }
+};
+
+// The editable form is bounded. Record it once on the JS side when its
+// measured content changes. Only the finished picture crosses to the UI
+// thread, where the same scroll transform drives all four glass passes.
+export const useSwapPicture = () => {
+  const fontMgr = useSatoshiFontMgr();
+  const icons = useSwapIcons();
+  const picture = useSharedValue<SkPicture | null>(null);
+  const setRows = useMemo(() => {
+    // SwapLayout preserves each unchanged shape. A status or balance update
+    // can move other controls without requiring their text to be shaped again.
+    const cache = new WeakMap<
+      SwapShape,
+      {width: number; height: number; built: Built}
+    >();
+    return (rows: SwapFormRow[]) => {
+      if (!fontMgr || !icons[assets[0]] || !rows.length) {
+        picture.value = null;
+        return;
       }
-      if (label) {
-        const extra = w - label.getLongestLine();
-        const dx =
-          s.kind === 'action'
-            ? extra / 2
-            : s.kind === 'text' && s.right
-              ? extra
-              : 0;
-        label.paint(canvas, x + dx, y + (h - label.getHeight()) / 2);
+      const recorder = Skia.PictureRecorder();
+      const canvas = recorder.beginRecording();
+      let top = 0;
+      for (const row of rows) {
+        for (const part of row.parts) {
+          const {shape: s, width: w, height: h} = part;
+          let entry = cache.get(s);
+          if (!entry || entry.width !== w || entry.height !== h) {
+            entry = {width: w, height: h, built: buildPart(part, fontMgr)};
+            cache.set(s, entry);
+          }
+          drawPart(canvas, part, top + part.y, entry.built, icons);
+        }
+        top += row.height;
       }
-    }
-  },
+      picture.value = recorder.finishRecordingAsPicture();
+    };
+  }, [fontMgr, icons, picture]);
+  return {picture, setRows};
 };
