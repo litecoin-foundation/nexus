@@ -1307,12 +1307,28 @@ export const setDepositRefundAddress = (depositId: string, address: string) => {
   }
 };
 
-// The module ignores the date for a coin it scans by address
-export const rescanDeposits = (coin: string, fromDate?: string) => {
-  const rv = NitroBSX.rescanDeposits(coin, fromDate) as MbsxResult<{}>;
+// The module ignores the date and height for a coin it scans by address
+export const rescanDeposits = (
+  coin: string,
+  fromDate?: string,
+  fromHeight?: number,
+) => {
+  const rv = NitroBSX.rescanDeposits(
+    coin,
+    fromDate,
+    fromHeight,
+  ) as MbsxResult<{}>;
   if (rv.error) {
     throw new Error(rv.error);
   }
+};
+
+export const stopDepositScan = (coin: string): number => {
+  const rv = NitroBSX.stopDepositScan(coin) as MbsxResult<{stopped_at: number}>;
+  if (rv.error) {
+    throw new Error(rv.error);
+  }
+  return Number(rv.stopped_at);
 };
 
 export const requestSwapRecovery = () => {

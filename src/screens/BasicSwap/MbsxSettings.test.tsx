@@ -61,6 +61,7 @@ jest.mock('../../services/basicswap', () => ({
   readConfig: jest.fn(),
   removeCaCert: jest.fn(),
   rescanDeposits: jest.fn(),
+  stopDepositScan: jest.fn(),
   requestSwapRecovery: jest.fn(),
   restoreBirthday: jest.fn(() => Promise.resolve('2026-11-18')),
   writeConfig: jest.fn(),
@@ -353,6 +354,65 @@ describe('MbsxSettings pay-in rescans', () => {
     fireEvent.press(await findByTestId('mbsx-rescan-deposits-xmr'));
     await findByTestId('mbsx-rescan-started-xmr');
     expect(adapter.rescanDeposits).toHaveBeenCalledWith('XMR', '2026-11-18');
+  });
+
+  it('stops a Monero scan and scans again from the height it reached', async () => {
+    const adapter = jest.requireMock('../../services/basicswap');
+    (adapter.rescanDeposits as jest.Mock).mockClear();
+    (readConfig as jest.Mock).mockImplementation(() =>
+      Promise.resolve({
+        ...stored([]),
+        coins: {xmr: {enabled: true, monerod: [{url: 'http://m:1'}]}},
+      }),
+    );
+    (adapter.getInfo as jest.Mock).mockReturnValue({
+      connected: true,
+      coins: {
+        XMR: {
+          chain_height: 3300000,
+          bridge_supported: true,
+          deposit_scan: {state: 'scanning', from_height: 3100000},
+        },
+      },
+    });
+    try {
+      const {findByTestId, queryByTestId} = renderSettings();
+      const stop = await findByTestId('mbsx-stop-scan-xmr');
+      expect(queryByTestId('mbsx-scan-from-height-xmr')).toBeNull();
+      (adapter.getInfo as jest.Mock).mockReturnValue({
+        connected: true,
+        coins: {
+          XMR: {
+            chain_height: 3300000,
+            bridge_supported: true,
+            deposit_scan_stopped_at: 3150000,
+          },
+        },
+      });
+      fireEvent.press(stop);
+      expect(adapter.stopDepositScan).toHaveBeenCalledWith('XMR');
+      expect((await findByTestId('mbsx-scan-stopped-xmr')).props.children).toBe(
+        'Stopped at height 3150000',
+      );
+      expect(queryByTestId('mbsx-stop-scan-xmr')).toBeNull();
+      expect((await findByTestId('mbsx-scan-height-xmr')).props.value).toBe(
+        '3150000',
+      );
+      fireEvent.press(await findByTestId('mbsx-scan-from-height-xmr'));
+      expect(adapter.rescanDeposits).toHaveBeenCalledWith(
+        'XMR',
+        undefined,
+        3150000,
+      );
+      fireEvent.changeText(await findByTestId('mbsx-scan-height-xmr'), '12a');
+      fireEvent.press(await findByTestId('mbsx-scan-from-height-xmr'));
+      expect((await findByTestId('mbsx-coin-error-xmr')).props.children).toBe(
+        'Enter a block height',
+      );
+      expect(adapter.rescanDeposits).toHaveBeenCalledTimes(1);
+    } finally {
+      (adapter.getInfo as jest.Mock).mockReturnValue(null);
+    }
   });
 });
 

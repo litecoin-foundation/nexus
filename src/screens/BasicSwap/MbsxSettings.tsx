@@ -45,6 +45,7 @@ import {
   listCaCerts,
   removeCaCert,
   rescanDeposits,
+  stopDepositScan,
   requestSwapRecovery,
   restoreBirthday,
   serverList,
@@ -97,6 +98,9 @@ const MbsxSettings: React.FC = () => {
   const [errorCoin, setErrorCoin] = useState('');
   const [status, setStatus] = useState('');
   const [rescanned, setRescanned] = useState('');
+  const [scanning, setScanning] = useState<Record<string, boolean>>({});
+  const [stoppedAt, setStoppedAt] = useState<Record<string, number>>({});
+  const [scanHeight, setScanHeight] = useState<Record<string, string>>({});
   const [exporting, setExporting] = useState(false);
   const messages = useAppSelector(state => state.mbsx.messages);
 
@@ -198,13 +202,48 @@ const MbsxSettings: React.FC = () => {
   const readServerStates = useCallback(() => {
     const info = getInfo();
     const states: Record<string, ServerRow> = {};
+    const running: Record<string, boolean> = {};
+    const stopped: Record<string, number> = {};
     for (const [ticker, coin] of Object.entries(info?.coins ?? {})) {
       for (const server of coin.electrum_servers ?? []) {
         states[`${ticker.toLowerCase()} ${server.url}`] = server;
       }
+      running[ticker.toLowerCase()] = coin.deposit_scan !== undefined;
+      if (coin.deposit_scan_stopped_at !== undefined) {
+        stopped[ticker.toLowerCase()] = Number(coin.deposit_scan_stopped_at);
+      }
     }
     setServerStates(states);
+    setScanning(running);
+    setStoppedAt(stopped);
   }, []);
+
+  const stopScan = (coin: string) => {
+    setRescanned('');
+    try {
+      stopDepositScan(coin.toUpperCase());
+      fail('');
+    } catch (e) {
+      fail((e as Error).message, coin);
+    }
+    readServerStates();
+  };
+
+  const scanFromHeight = (coin: string, height: string) => {
+    setRescanned('');
+    if (!/^\d+$/.test(height.trim())) {
+      fail('Enter a block height', coin);
+      return;
+    }
+    try {
+      rescanDeposits(coin.toUpperCase(), undefined, Number(height.trim()));
+      fail('');
+      setRescanned(coin);
+    } catch (e) {
+      fail((e as Error).message, coin);
+    }
+    readServerStates();
+  };
 
   const load = useCallback(async () => {
     if (await loadSettingsDraft(dispatch)) {
@@ -541,6 +580,9 @@ const MbsxSettings: React.FC = () => {
         {optionalCoins.map(coin => {
           const enabled = config.coins[coin].enabled === true;
           const ticker = coin.toUpperCase();
+          const shownHeight =
+            scanHeight[coin] ??
+            (stoppedAt[coin] !== undefined ? String(stoppedAt[coin]) : '');
           return (
             <View key={coin} style={swapCards.card}>
               <View style={look.cardRow}>
@@ -584,6 +626,45 @@ const MbsxSettings: React.FC = () => {
                       style={look.note}>
                       Looking for pay-ins made from this seed
                     </Text>
+                  ) : null}
+                  {ticker === 'XMR' && scanning[coin] ? (
+                    <TouchableOpacity
+                      testID={`mbsx-stop-scan-${coin}`}
+                      style={styles.buttonSecondary}
+                      disabled={!isRunning()}
+                      onPress={() => stopScan(coin)}>
+                      <Text style={styles.buttonSecondaryText}>Stop Scan</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {ticker === 'XMR' && !scanning[coin] ? (
+                    <>
+                      {stoppedAt[coin] !== undefined ? (
+                        <Text
+                          testID={`mbsx-scan-stopped-${coin}`}
+                          style={look.note}>
+                          {`Stopped at height ${stoppedAt[coin]}`}
+                        </Text>
+                      ) : null}
+                      <Text style={styles.inputLabel}>Start Height</Text>
+                      <TextInput
+                        testID={`mbsx-scan-height-${coin}`}
+                        style={styles.input}
+                        value={shownHeight}
+                        onChangeText={text =>
+                          setScanHeight(heights => ({...heights, [coin]: text}))
+                        }
+                        keyboardType="numeric"
+                      />
+                      <TouchableOpacity
+                        testID={`mbsx-scan-from-height-${coin}`}
+                        style={styles.buttonSecondary}
+                        disabled={!isRunning()}
+                        onPress={() => scanFromHeight(coin, shownHeight)}>
+                        <Text style={styles.buttonSecondaryText}>
+                          Scan from Height
+                        </Text>
+                      </TouchableOpacity>
+                    </>
                   ) : null}
                 </>
               ) : null}
