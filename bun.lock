@@ -64,7 +64,7 @@
         "react-native-localize": "3.4.1",
         "react-native-mmkv": "4.3.1",
         "react-native-modal": "14.0.0-rc.1",
-        "react-native-nitro-bsx": "git+https://github.com/basicswap/react-native-nitro-bsx.git#5b904609fcee1bb4b3cd508589295c80cbc13a89",
+        "react-native-nitro-bsx": "git+https://github.com/basicswap/react-native-nitro-bsx.git#1ac98ddc6950c76d0a87c755bf6e359696b8ae3f",
         "react-native-nitro-jade": "0.0.2",
         "react-native-nitro-lndltc": "0.0.6",
         "react-native-nitro-modules": "0.35.4",
@@ -2196,7 +2196,7 @@
 
     "react-native-modal-datetime-picker": ["react-native-modal-datetime-picker@18.0.0", "", { "dependencies": { "prop-types": "^15.7.2" }, "peerDependencies": { "@react-native-community/datetimepicker": ">=6.7.0", "react-native": ">=0.65.0" } }, "sha512-0jdvhhraZQlRACwr7pM6vmZ2kxgzJ4CpnmV6J3TVA6MrXMXK6Zo/upRBKkRp0+fTOiKuNblzesA2U59rYo6SGA=="],
 
-    "react-native-nitro-bsx": ["react-native-nitro-bsx@github:basicswap/react-native-nitro-bsx#5b90460", { "peerDependencies": { "react": "*", "react-native": "*", "react-native-nitro-modules": "*" } }, "basicswap-react-native-nitro-bsx-5b90460", "sha512-xkUNW/N7JtG2sjwCye2r4ZYVVPDthkz0eVpwMqmnmCv4F52CdlOGX4DxTaGOaAjtccLrpzwhOkWDn8Q0OD3wwA=="],
+    "react-native-nitro-bsx": ["react-native-nitro-bsx@github:basicswap/react-native-nitro-bsx#1ac98dd", { "peerDependencies": { "react": "*", "react-native": "*", "react-native-nitro-modules": "*" } }, "basicswap-react-native-nitro-bsx-1ac98dd", "sha512-FJ7vQLonKWX7eTnowg+JRNL6qwHQ+hIx5LLMYMf0dDADUObRI4T8yBhJY+/ePHJq2V67WJIG0eU2XCudCvfyFQ=="],
 
     "react-native-nitro-jade": ["react-native-nitro-jade@0.0.2", "", { "peerDependencies": { "react": "*", "react-native": "*", "react-native-nitro-modules": "*" } }, "sha512-9DBDRub3/884il66DoTgRokF3w26y4oG2Hg8RRSd+TQNYn2UrCSpobrRObDYE7R9AXDCA8a831MudDAMrgL5YQ=="],
 
