@@ -10,9 +10,8 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 
-import ScreenHeader, {
-  ScreenHeaderCard,
-  useScreenHeaderArrival,
+import {
+  useFloatingScreenHeader,
   useScreenHeaderLayout,
 } from '../../components/ScreenHeader';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
@@ -29,8 +28,11 @@ const TestMigration: React.FC = () => {
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
-  const {cardHeight, rects, paddingHorizontal} = useScreenHeaderLayout();
-  const headerFadeStyle = useScreenHeaderArrival();
+  const {cardHeight} = useScreenHeaderLayout();
+  useFloatingScreenHeader({
+    titleKey: 'Test Migration',
+    titleDomain: 'settingsTab',
+  });
   const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT, cardHeight);
 
   const litecoinBackend = useAppSelector(
@@ -137,14 +139,6 @@ const TestMigration: React.FC = () => {
           </Text>
         </TouchableOpacity>
       </ScrollView>
-      <ScreenHeaderCard cardHeight={cardHeight} />
-      <ScreenHeader
-        rects={rects}
-        paddingHorizontal={paddingHorizontal}
-        titleKey="Test Migration"
-        titleDomain="settingsTab"
-        fadeStyle={headerFadeStyle}
-      />
     </LinearGradient>
   );
 };

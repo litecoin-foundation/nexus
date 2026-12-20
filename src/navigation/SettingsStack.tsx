@@ -28,7 +28,10 @@ import TestMigration from '../screens/Settings/TestMigration';
 import Products from '../screens/Settings/Products';
 import Tor from '../screens/Settings/Tor';
 import ExportElectrum from '../screens/Settings/ExportElectrum';
-import {ScreenHeaderNavigationOptions} from '../components/ScreenHeader';
+import {
+  FloatingScreenHeaderOptions,
+  ScreenHeaderNavigationOptions,
+} from '../components/ScreenHeader';
 import {SettingsStackParamList} from './types';
 
 const Stack = createStackNavigator<SettingsStackParamList>();
@@ -46,11 +49,12 @@ function SettingsStack() {
         headerTransparent: true,
         headerBackButtonDisplayMode: 'minimal',
         headerTintColor: 'white',
+        headerMode: 'screen',
       }}>
       <Stack.Screen
         name="Settings"
         component={Settings}
-        options={ScreenHeaderNavigationOptions}
+        options={FloatingScreenHeaderOptions}
       />
       <Stack.Screen
         name="WalletAddresses"
@@ -80,17 +84,17 @@ function SettingsStack() {
       <Stack.Screen
         name="Currency"
         component={Currency}
-        options={ScreenHeaderNavigationOptions}
+        options={FloatingScreenHeaderOptions}
       />
       <Stack.Screen
         name="Explorer"
         component={Explorer}
-        options={ScreenHeaderNavigationOptions}
+        options={FloatingScreenHeaderOptions}
       />
       <Stack.Screen
         name="Language"
         component={Language}
-        options={ScreenHeaderNavigationOptions}
+        options={FloatingScreenHeaderOptions}
       />
       <Stack.Screen
         name="Products"
@@ -125,17 +129,17 @@ function SettingsStack() {
       <Stack.Screen
         name="Support"
         component={Support}
-        options={ScreenHeaderNavigationOptions}
+        options={FloatingScreenHeaderOptions}
       />
       <Stack.Screen
         name="SupportArticle"
         component={SupportArticleScreen}
-        options={ScreenHeaderNavigationOptions}
+        options={FloatingScreenHeaderOptions}
       />
       <Stack.Screen
         name="SupportChat"
         component={SupportChat}
-        options={ScreenHeaderNavigationOptions}
+        options={FloatingScreenHeaderOptions}
       />
       <Stack.Screen
         name="ResetWallet"
@@ -150,12 +154,12 @@ function SettingsStack() {
       <Stack.Screen
         name="TestPayment"
         component={TestPayment}
-        options={ScreenHeaderNavigationOptions}
+        options={FloatingScreenHeaderOptions}
       />
       <Stack.Screen
         name="TestMigration"
         component={TestMigration}
-        options={ScreenHeaderNavigationOptions}
+        options={FloatingScreenHeaderOptions}
       />
       <Stack.Screen
         name="Tor"
@@ -165,7 +169,7 @@ function SettingsStack() {
       <Stack.Screen
         name="ExportElectrum"
         component={ExportElectrum}
-        options={ScreenHeaderNavigationOptions}
+        options={FloatingScreenHeaderOptions}
       />
     </Stack.Navigator>
   );

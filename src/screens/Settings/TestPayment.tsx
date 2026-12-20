@@ -3,9 +3,8 @@ import {StyleSheet, FlatList, View, Text} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 
 import OptionCell from '../../components/Cells/OptionCell';
-import ScreenHeader, {
-  ScreenHeaderCard,
-  useScreenHeaderArrival,
+import {
+  useFloatingScreenHeader,
   useScreenHeaderLayout,
 } from '../../components/ScreenHeader';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
@@ -26,8 +25,11 @@ const TestPayment: React.FC = () => {
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
-  const {cardHeight, rects, paddingHorizontal} = useScreenHeaderLayout();
-  const headerFadeStyle = useScreenHeaderArrival();
+  const {cardHeight} = useScreenHeaderLayout();
+  useFloatingScreenHeader({
+    titleKey: 'Setup Test Payment',
+    titleDomain: 'settingsTab',
+  });
   const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT, cardHeight);
 
   const {
@@ -182,14 +184,6 @@ const TestPayment: React.FC = () => {
         <View style={styles.flatListContainer}>
           <FlatList data={TEST_PAYMENT_FIATS} renderItem={renderItemTPF} />
         </View>
-        <ScreenHeaderCard cardHeight={cardHeight} />
-        <ScreenHeader
-          rects={rects}
-          paddingHorizontal={paddingHorizontal}
-          titleKey="Setup Test Payment"
-          titleDomain="settingsTab"
-          fadeStyle={headerFadeStyle}
-        />
       </LinearGradient>
     </>
   );

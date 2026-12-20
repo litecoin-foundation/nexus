@@ -25,9 +25,8 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import notifee, {AuthorizationStatus} from '@notifee/react-native';
 
 import PlasmaModal from '../../components/Modals/PlasmaModal';
-import ScreenHeader, {
-  ScreenHeaderCard,
-  useScreenHeaderArrival,
+import {
+  useFloatingScreenHeader,
   useScreenHeaderLayout,
 } from '../../components/ScreenHeader';
 import SettingCell from '../../components/Cells/SettingCell';
@@ -97,13 +96,12 @@ const Settings: React.FC<Props> = props => {
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
-  const {cardHeight, rects, paddingHorizontal} = useScreenHeaderLayout();
+  const {cardHeight} = useScreenHeaderLayout();
   const styles = useMemo(
     () => getStyles(SCREEN_WIDTH, SCREEN_HEIGHT, cardHeight),
     [SCREEN_WIDTH, SCREEN_HEIGHT, cardHeight],
   );
 
-  const headerFadeStyle = useScreenHeaderArrival();
   const goBack = useCallback(() => navigation.goBack(), [navigation]);
 
   const [torDeviceCompatible, setTorDeviceCompatible] = useState(false);
@@ -113,6 +111,14 @@ const Settings: React.FC<Props> = props => {
     pinModalAction.current = action;
     setIsPinModalOpened(true);
   }
+
+  useFloatingScreenHeader({
+    titleKey: 'settings',
+    titleDomain: 'settingsTab',
+    onBack: goBack,
+    fadeIn: true,
+    dimmed: isPinModalOpened,
+  });
 
   const {biometricsAvailable, biometricsEnabled, faceIDSupported} =
     useAppSelector(state => state.authentication!);
@@ -489,16 +495,6 @@ const Settings: React.FC<Props> = props => {
           drawDistance={200}
           overrideItemLayout={getItemLayout}
           key={`flashlist-${notificationsEnabled}`}
-        />
-        <ScreenHeaderCard cardHeight={cardHeight} />
-        <ScreenHeader
-          rects={rects}
-          paddingHorizontal={paddingHorizontal}
-          titleKey="settings"
-          titleDomain="settingsTab"
-          onBack={goBack}
-          fadeStyle={headerFadeStyle}
-          interactive={!isPinModalOpened}
         />
       </LinearGradient>
 

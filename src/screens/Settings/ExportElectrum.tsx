@@ -17,9 +17,8 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import QRCode from 'react-native-qrcode-svg';
 import SegmentedControl from '@react-native-segmented-control/segmented-control';
 
-import ScreenHeader, {
-  ScreenHeaderCard,
-  useScreenHeaderArrival,
+import {
+  useFloatingScreenHeader,
   useScreenHeaderLayout,
 } from '../../components/ScreenHeader';
 import LoadingIndicator from '../../components/LoadingIndicator';
@@ -46,8 +45,11 @@ const ExportElectrum: React.FC<Props> = () => {
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
-  const {cardHeight, rects, paddingHorizontal} = useScreenHeaderLayout();
-  const headerFadeStyle = useScreenHeaderArrival();
+  const {cardHeight} = useScreenHeaderLayout();
+  useFloatingScreenHeader({
+    titleKey: 'export_electrum',
+    titleDomain: 'settingsTab',
+  });
   const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT, cardHeight);
 
   const [electrumKey, setElectrumKey] = useState<string>('');
@@ -185,14 +187,6 @@ const ExportElectrum: React.FC<Props> = () => {
           )}
         </View>
       </ScrollView>
-      <ScreenHeaderCard cardHeight={cardHeight} />
-      <ScreenHeader
-        rects={rects}
-        paddingHorizontal={paddingHorizontal}
-        titleKey="export_electrum"
-        titleDomain="settingsTab"
-        fadeStyle={headerFadeStyle}
-      />
     </LinearGradient>
   );
 };

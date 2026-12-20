@@ -19,11 +19,7 @@ import {
   type MarkdownStyle,
 } from 'react-native-enriched-markdown';
 
-import ScreenHeader, {
-  ScreenHeaderCard,
-  useScreenHeaderArrival,
-  useScreenHeaderLayout,
-} from '../ScreenHeader';
+import {useFloatingScreenHeader, useScreenHeaderLayout} from '../ScreenHeader';
 import {PRIMARY_TEXT, SECONDARY_TEXT} from '../Cells/GlassCard';
 import {GLASS_BUTTON_TINT} from '../Buttons/GlassButtonSurface';
 import BlueButtonV2 from '../ButtonsV2/BlueButtonV2';
@@ -121,22 +117,13 @@ export function SupportLayout({
   scroll = false,
   children,
 }: React.PropsWithChildren<{titleKey: string; scroll?: boolean}>) {
-  const {cardHeight, rects, paddingHorizontal} = useScreenHeaderLayout();
-  const fadeStyle = useScreenHeaderArrival();
+  const {cardHeight} = useScreenHeaderLayout();
+  useFloatingScreenHeader({titleKey, titleDomain: 'settingsTab'});
   const insets = useSafeAreaInsets();
   const bottomPadding = scroll ? 0 : insets.bottom;
   return (
     <View style={styles.screen}>
-      <View style={{height: cardHeight}}>
-        <ScreenHeaderCard cardHeight={cardHeight} />
-        <ScreenHeader
-          rects={rects}
-          paddingHorizontal={paddingHorizontal}
-          fadeStyle={fadeStyle}
-          titleDomain="settingsTab"
-          titleKey={titleKey}
-        />
-      </View>
+      <View style={{height: cardHeight}} />
       <View
         style={[
           styles.content,

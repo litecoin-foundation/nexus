@@ -12,11 +12,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import GradientOptionCell from './Cells/GradientOptionCell';
 import SearchBar from './SearchBar';
-import ScreenHeader, {
-  ScreenHeaderCard,
-  useScreenHeaderArrival,
-  useScreenHeaderLayout,
-} from './ScreenHeader';
+import {useFloatingScreenHeader, useScreenHeaderLayout} from './ScreenHeader';
 import {CARD_HEADER_RADIUS_RATIO} from '../animations/useNewMainAnims';
 import {SCREEN_CORNER_RADIUS} from '../utils/screenCornerRadius';
 import {ScreenSizeContext} from '../context/screenSize';
@@ -54,8 +50,8 @@ function OptionListScreen<T>(props: Props<T>) {
 
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const insets = useSafeAreaInsets();
-  const {cardHeight, rects, paddingHorizontal} = useScreenHeaderLayout();
-  const headerFadeStyle = useScreenHeaderArrival();
+  const {cardHeight, paddingHorizontal} = useScreenHeaderLayout();
+  useFloatingScreenHeader({titleKey, titleDomain, rightLabel});
   const styles = useMemo(
     () =>
       getStyles(
@@ -128,15 +124,6 @@ function OptionListScreen<T>(props: Props<T>) {
           />
         </View>
       </View>
-      <ScreenHeaderCard cardHeight={cardHeight} />
-      <ScreenHeader
-        rects={rects}
-        paddingHorizontal={paddingHorizontal}
-        titleKey={titleKey}
-        titleDomain={titleDomain}
-        rightLabel={rightLabel}
-        fadeStyle={headerFadeStyle}
-      />
     </LinearGradient>
   );
 }
