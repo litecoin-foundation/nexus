@@ -14,7 +14,13 @@ import {
 // flat. The radii are fractions of the box, so every screen size keeps the
 // same proportions. SVG rather than Skia: it paints on mount, so the screen
 // never flashes black for a frame.
-const COLORS = ['#000001', '#08208A', '#1249EA', '#60A2F9', '#B1D2FF'];
+export const BACKDROP_COLORS = [
+  '#000001',
+  '#08208A',
+  '#1249EA',
+  '#60A2F9',
+  '#B1D2FF',
+];
 const POSITIONS = [0, 0.285, 0.503, 0.756, 1];
 
 const CENTER_Y = -0.05;
@@ -28,7 +34,7 @@ const MIDTONE_STRETCH = 0.45;
 const REMAP_SEGMENTS = 16;
 const T_BOTTOM = (1 - CENTER_Y) / RADIUS_Y;
 
-const BASE = COLORS.map((color, i) => ({
+const BASE = BACKDROP_COLORS.map((color, i) => ({
   color,
   position: POSITIONS[i],
   rgb: [1, 3, 5].map(j => parseInt(color.slice(j, j + 2), 16)),

@@ -1,19 +1,10 @@
-import React, {useState, useContext} from 'react';
-import {StyleSheet, FlatList} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import React, {useState, useCallback} from 'react';
+import {useTranslation} from 'react-i18next';
 
-import OptionCell from '../../components/Cells/OptionCell';
-import ScreenHeader, {
-  ScreenHeaderCard,
-  useScreenHeaderArrival,
-  useScreenHeaderLayout,
-} from '../../components/ScreenHeader';
+import OptionListScreen from '../../components/OptionListScreen';
 import languages from '../../assets/languages';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {setLanguage} from '../../reducers/settings';
-
-import {ScreenSizeContext} from '../../context/screenSize';
 
 type LangT = {
   code: string;
@@ -21,69 +12,40 @@ type LangT = {
   name: string;
 };
 
+const languageKey = (item: LangT) => item.code;
+const languageTitle = (item: LangT) => item.name;
+const languageMatches = (item: LangT, query: string) =>
+  item.name.toLowerCase().includes(query) ||
+  item.code.toLowerCase().includes(query);
+
 const Language: React.FC = () => {
   const dispatch = useAppDispatch();
-
-  const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
-    useContext(ScreenSizeContext);
-  const {cardHeight, rects, paddingHorizontal} = useScreenHeaderLayout();
-  const headerFadeStyle = useScreenHeaderArrival();
-  const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT, cardHeight);
+  const {t} = useTranslation('settingsTab');
 
   const {languageCode} = useAppSelector(state => state.settings);
   const [selectedLang, setSelectedLang] = useState(languageCode);
 
-  const handlePress = (code: string, tag: string): void => {
-    setSelectedLang(code);
-    dispatch(setLanguage(code, tag));
-  };
-
-  const renderItem = ({item}: {item: LangT}) => (
-    <OptionCell
-      title={`${item.name}`}
-      key={item.code}
-      onPress={() => handlePress(item.code, item.tag)}
-      selected={selectedLang === item.code ? true : false}
-    />
+  const handleSelect = useCallback(
+    (item: LangT): void => {
+      setSelectedLang(item.code);
+      dispatch(setLanguage(item.code, item.tag));
+    },
+    [dispatch],
   );
 
   return (
-    <>
-      <LinearGradient
-        style={styles.container}
-        colors={['#F2F8FD', '#d2e1ef00']}>
-        <FlatList
-          data={languages}
-          renderItem={renderItem}
-          contentContainerStyle={styles.scrollContent}
-        />
-        <SafeAreaView />
-        <ScreenHeaderCard cardHeight={cardHeight} />
-        <ScreenHeader
-          rects={rects}
-          paddingHorizontal={paddingHorizontal}
-          titleKey="select_lang"
-          titleDomain="settingsTab"
-          fadeStyle={headerFadeStyle}
-        />
-      </LinearGradient>
-    </>
+    <OptionListScreen<LangT>
+      titleKey="change_lang"
+      titleDomain="settingsTab"
+      rightLabel={selectedLang.toUpperCase()}
+      options={languages}
+      optionKey={languageKey}
+      optionTitle={languageTitle}
+      selectedKey={selectedLang}
+      onSelect={handleSelect}
+      search={{placeholder: t('find_language'), matches: languageMatches}}
+    />
   );
 };
-
-const getStyles = (
-  _screenWidth: number,
-  _screenHeight: number,
-  cardHeight: number,
-) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: '#F7F7F7',
-    },
-    scrollContent: {
-      paddingTop: cardHeight,
-    },
-  });
 
 export default Language;

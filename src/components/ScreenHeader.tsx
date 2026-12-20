@@ -222,6 +222,8 @@ interface Props {
   rightTextDomain?: string;
   rightTextValue?: string;
   onRightPress?: () => void;
+  // NOTE: plain text in the title's style, instead of a right button
+  rightLabel?: string;
   fadeStyle: any;
   interactive?: boolean;
   pillColor?: string;
@@ -240,6 +242,7 @@ const ScreenHeader: React.FC<Props> = props => {
     rightTextDomain,
     rightTextValue,
     onRightPress,
+    rightLabel,
     fadeStyle,
     interactive = true,
     pillColor,
@@ -300,6 +303,26 @@ const ScreenHeader: React.FC<Props> = props => {
         </View>
       ) : null}
 
+      {rightLabel ? (
+        <View
+          style={[
+            styles.rightLabel,
+            {
+              top: rects.back.y,
+              height: rects.back.height,
+              right: paddingHorizontal,
+            },
+          ]}
+          pointerEvents="none">
+          <TranslateText
+            textValue={rightLabel}
+            maxSizeInPixels={SCREEN_HEIGHT * TITLE_FONT_RATIO}
+            textStyle={styles.titleText}
+            numberOfLines={1}
+          />
+        </View>
+      ) : null}
+
       {(rightTextKey || rightTextValue) && onRightPress ? (
         <ScreenHeaderPill
           onPress={onRightPress}
@@ -338,6 +361,10 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       position: 'absolute',
       justifyContent: 'center',
       paddingLeft: screenHeight * TITLE_PADDING_LEFT_RATIO,
+    },
+    rightLabel: {
+      position: 'absolute',
+      justifyContent: 'center',
     },
     titleText: {
       color: '#ffffff',
