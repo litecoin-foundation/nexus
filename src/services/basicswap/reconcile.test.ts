@@ -59,7 +59,6 @@ jest.mock('../../store', () => ({
 }));
 
 jest.mock('../../utils/tor', () => ({
-  canUseTorOnThisDevice: jest.fn(),
   startTor: jest.fn(),
 }));
 

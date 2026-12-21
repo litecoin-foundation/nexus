@@ -4,7 +4,6 @@ import {store} from '../../store';
 import {getItem, setItem} from '../../utils/keychain';
 import {addressesCleared} from '../../reducers/basicswapAddresses';
 import {mbsxCleared, setTorApplied} from '../../reducers/basicswap';
-import {canUseTorOnThisDevice} from '../../utils/tor';
 import {
   applyConfig,
   autoRemoveRequests,
@@ -66,7 +65,6 @@ jest.mock('../../store', () => ({
   pStore: {getState: () => ({bootstrapped: true}), subscribe: jest.fn()},
 }));
 jest.mock('../../utils/tor', () => ({
-  canUseTorOnThisDevice: jest.fn(),
   startTor: jest.fn(),
 }));
 jest.mock('./config', () => ({
@@ -231,7 +229,6 @@ describe('the Tor switch', () => {
       running = true;
       return Promise.resolve(0);
     });
-    (canUseTorOnThisDevice as jest.Mock).mockResolvedValue(true);
     const config = {chain: 'regtest', debug: false, coins: {}} as any;
     (loadOrCreateConfig as jest.Mock).mockResolvedValue(config);
     (RNFS.writeFile as jest.Mock).mockClear();

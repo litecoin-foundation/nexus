@@ -30,19 +30,19 @@ describe('httpGet', () => {
   });
 
   it('with Tor on fetches only through Tor, and nothing while it is not ready', async () => {
-    const torGet = jest.fn(() =>
-      Promise.resolve({status_code: 200, body: '# Terms', error: ''}),
+    const request = jest.fn(() =>
+      Promise.resolve({statusCode: 200, headers: {}, body: '# Terms'}),
     );
-    (getTor as jest.Mock).mockResolvedValue({httpGet: torGet});
+    (getTor as jest.Mock).mockResolvedValue({http: {request}});
     (isTorReady as jest.Mock).mockResolvedValue(true);
     await expect(httpGet(URL, true)).resolves.toBe('# Terms');
-    expect(torGet).toHaveBeenCalledWith({
+    expect(request).toHaveBeenCalledWith({
       url: URL,
-      headers: '{}',
-      timeout_ms: 30000,
+      headers: {},
+      timeoutMs: 30000,
     });
 
-    torGet.mockResolvedValue({status_code: 503, body: '', error: ''});
+    request.mockResolvedValue({statusCode: 503, headers: {}, body: ''});
     await expect(httpGet(URL, true)).rejects.toThrow('HTTP 503');
 
     (isTorReady as jest.Mock).mockResolvedValue(false);

@@ -1,50 +1,23 @@
-import {Platform, NativeModules} from 'react-native';
-import DeviceInfo from 'react-native-device-info';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 
 import fetch from './fetch';
 
-type TorSpec = typeof import('react-native-nitro-tor').RnTor;
+type TorSpec = typeof import('react-native-nitro-tor').Tor;
+type TorState = import('react-native-nitro-tor').TorStatus['state'];
+
+const TOR_SOCKS_PORT = 9150;
 
 // cache the loaded module result (null means "not available")
 let cachedTor: TorSpec | null | undefined;
 
-// check if NitroTor is available
-// currently only not available on Android arm32 (armeabi-v7a)
-export const canUseTorOnThisDevice = async (): Promise<boolean> => {
-  if (Platform.OS !== 'android') {
-    return true;
-  }
-
-  try {
-    if (DeviceInfo?.supportedAbis) {
-      const abis: string[] = await DeviceInfo.supportedAbis();
-      return abis.some(a => a === 'arm64-v8a' || a === 'x86_64' || a === 'x86');
-    }
-  } catch {
-    // ignore
-  }
-
-  // fallback where DeviceInfo fails
-  const abis: string[] | undefined =
-    NativeModules.PlatformConstants.supportedAbis;
-  return Array.isArray(abis)
-    ? abis.some(a => a === 'arm64-v8a' || a === 'x86_64' || a === 'x86')
-    : false;
-};
-
-// lazily load the nitro-tor module if supported
+// lazily load the nitro-tor module
 export const getTor = async (): Promise<TorSpec | null> => {
   if (cachedTor !== undefined) {
     return cachedTor;
   }
-  const ok = await canUseTorOnThisDevice();
-  if (!ok) {
-    return (cachedTor = null);
-  }
   try {
     const mod = await import('react-native-nitro-tor');
-    return (cachedTor = mod.RnTor);
+    return (cachedTor = mod.Tor);
   } catch {
     return (cachedTor = null);
   }
@@ -52,9 +25,9 @@ export const getTor = async (): Promise<TorSpec | null> => {
 
 // NOTE: takes 30 to 60 seconds to start for the first time
 export const startTor = async () => {
-  const RnTor = await getTor();
+  const Tor = await getTor();
 
-  if (!RnTor) {
+  if (!Tor) {
     console.log('NitroTor unavailable');
     return false;
   }
@@ -68,22 +41,15 @@ export const startTor = async () => {
       }
     });
 
-    const result = await RnTor.startTorIfNotRunning({
-      data_dir: torDataDir,
-      socks_port: 9150,
-      target_port: 8080,
-      timeout_ms: 60000,
+    await Tor.daemon.start({
+      dataDirectory: torDataDir,
+      socksPort: TOR_SOCKS_PORT,
+      bootstrapTimeoutMs: 60000,
     });
-
-    if (result.is_success) {
-      if (__DEV__) {
-        console.log('Tor initialized successfully');
-      }
-      return true;
-    } else {
-      console.error('Tor initialization failed:', result.error_message);
-      return false;
+    if (__DEV__) {
+      console.log('Tor initialized successfully');
     }
+    return true;
   } catch (error) {
     console.error('Error starting Tor:', error);
     return false;
@@ -91,62 +57,57 @@ export const startTor = async () => {
 };
 
 export const stopTor = async () => {
-  const RnTor = await getTor();
+  const Tor = await getTor();
 
-  if (!RnTor) {
+  if (!Tor) {
     return false;
   }
 
   try {
-    const result = await RnTor.shutdownService();
-
-    if (result) {
-      if (__DEV__) {
-        console.log('Tor stopped successfully');
-      }
-      return true;
-    } else {
-      console.error('Tor stopping failed');
-      return false;
+    await Tor.daemon.stop();
+    if (__DEV__) {
+      console.log('Tor stopped successfully');
     }
+    return true;
   } catch (error) {
     console.error('Error stopping Tor:', error);
     return false;
   }
 };
 
-export const checkTorStatus = async () => {
-  const RnTor = await getTor();
+// null when Tor is unavailable or its status could not be read
+export const checkTorStatus = async (): Promise<TorState | null> => {
+  const Tor = await getTor();
 
-  if (!RnTor) {
-    return -1;
+  if (!Tor) {
+    return null;
   }
 
   try {
-    const status = await RnTor.getServiceStatus();
+    const status = await Tor.daemon.getStatus();
     if (__DEV__) {
-      console.log(`Current Tor service status: ${status}`);
+      console.log(`Current Tor service status: ${status.state}`);
     }
-    return status;
+    return status.state;
   } catch (error) {
     console.error('Error checking Tor status:', error);
-    return -1;
+    return null;
   }
 };
 
 export const isTorReady = async () => {
-  const RnTor = await getTor();
+  const Tor = await getTor();
 
-  if (!RnTor) {
+  if (!Tor) {
     return false;
   }
 
   try {
-    const status = await RnTor.getServiceStatus();
+    const status = await Tor.daemon.getStatus();
     if (__DEV__) {
-      console.log(`Current Tor service status: ${status}`);
+      console.log(`Current Tor service status: ${status.state}`);
     }
-    return status === 1;
+    return status.state === 'running';
   } catch (error) {
     console.error('Error checking if Tor is ready:', error);
     return false;
@@ -159,49 +120,37 @@ const fetchResolveWithTor = (
 ) => {
   return new Promise<any>(async (resolve, reject) => {
     try {
-      const RnTor = await getTor();
+      const Tor = await getTor();
 
-      if (!RnTor) {
+      if (!Tor) {
         throw new Error('Tor unavailable on device.');
       }
 
-      const torResponse =
-        fetchOptions.method === 'POST'
-          ? await RnTor.httpPost({
-              url,
-              headers: JSON.stringify(fetchOptions.headers || {}),
-              body: fetchOptions.body || '',
-              timeout_ms: 30000,
-            })
-          : await RnTor.httpGet({
-              url,
-              headers: JSON.stringify(fetchOptions.headers || {}),
-              timeout_ms: 30000,
-            });
-      if (torResponse.status_code < 200 || torResponse.status_code >= 300) {
+      // HTTP error statuses resolve; transport failures reject with TorError
+      const isPost = fetchOptions.method === 'POST';
+      const torResponse = await Tor.http.request({
+        url,
+        method: isPost ? 'POST' : 'GET',
+        headers: fetchOptions.headers || {},
+        body: isPost ? fetchOptions.body || '' : undefined,
+        timeoutMs: 30000,
+      });
+      if (torResponse.statusCode < 200 || torResponse.statusCode >= 300) {
         console.warn(
           'Tor request failed with status:',
-          torResponse.status_code,
-          'Error:',
-          torResponse.error,
+          torResponse.statusCode,
         );
         throw new Error(
-          torResponse.error ||
-            `Tor request failed with status ${torResponse.status_code}`,
+          `Tor request failed with status ${torResponse.statusCode}`,
         );
       }
       if (__DEV__) {
         console.log('Tor request passed successfully');
       }
-      if (torResponse.body == null) {
-        resolve('');
-      } else {
-        try {
-          const data = JSON.parse(torResponse.body);
-          resolve(data);
-        } catch (jsonError) {
-          resolve(torResponse.body);
-        }
+      try {
+        resolve(JSON.parse(torResponse.body));
+      } catch {
+        resolve(torResponse.body);
       }
     } catch (error) {
       reject(error);

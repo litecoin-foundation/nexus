@@ -243,16 +243,16 @@ describe('fetchRates', () => {
   });
 
   it('with Tor on asks only through Tor, and nothing while it is not ready', async () => {
-    const httpGet = jest.fn(({url}: {url: string}) =>
+    const request = jest.fn(({url}: {url: string}) =>
       Promise.resolve({
-        status_code: 200,
+        statusCode: 200,
+        headers: {},
         body: JSON.stringify(
           url.includes('coinbase') ? coinbase(80) : gecko({litecoin: 80}),
         ),
-        error: '',
       }),
     );
-    (getTor as jest.Mock).mockResolvedValue({httpGet});
+    (getTor as jest.Mock).mockResolvedValue({http: {request}});
     (isTorReady as jest.Mock).mockResolvedValue(true);
     const {rates} = await fetchRates(
       ['LTC'],
@@ -262,10 +262,10 @@ describe('fetchRates', () => {
       NOW,
     );
     expect(rates.LTC.usd).toBe(80);
-    expect(httpGet).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
 
-    httpGet.mockClear();
+    request.mockClear();
     (isTorReady as jest.Mock).mockResolvedValue(false);
     const none = await fetchRates(
       ['LTC'],
@@ -280,7 +280,7 @@ describe('fetchRates', () => {
       at: NOW,
       message: 'Tor is not ready',
     });
-    expect(httpGet).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

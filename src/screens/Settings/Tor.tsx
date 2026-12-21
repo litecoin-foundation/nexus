@@ -63,22 +63,25 @@ const Tor: React.FC<Props> = props => {
 
     const setStatus = async () => {
       try {
-        const statusNumber = await checkTorStatus();
+        const state = await checkTorStatus();
         if (abortController.signal.aborted) {
           return;
         }
-        switch (statusNumber) {
-          case -1:
-            setTorStatus('tor_error');
-            return;
-          case 0:
+        switch (state) {
+          case 'starting':
             setTorStatus('tor_starting');
             return;
-          case 1:
+          case 'running':
             setTorStatus('tor_running');
             return;
-          case 2:
+          case 'stopping':
+            setTorStatus('tor_stopping');
+            return;
+          case 'stopped':
             setTorStatus('tor_stopped');
+            return;
+          default:
+            setTorStatus('tor_error');
             return;
         }
       } catch (error) {

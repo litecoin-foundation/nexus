@@ -111,9 +111,6 @@ android {
         resources {
             excludes.add("META-INF/versions/9/OSGI-INF/MANIFEST.MF")
         }
-        jniLibs {
-            excludes += ['**/armeabi-v7a/*tor*.so', '**/armeabi-v7a/*nitro*.so']
-        }
     }
     signingConfigs {
         debug {

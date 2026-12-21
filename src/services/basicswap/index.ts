@@ -19,7 +19,7 @@ import type {
 } from './types';
 import {pStore, store} from '../../store';
 import {getItem, setItem} from '../../utils/keychain';
-import {canUseTorOnThisDevice, startTor} from '../../utils/tor';
+import {startTor} from '../../utils/tor';
 import {addressesCleared} from '../../reducers/basicswapAddresses';
 import {mbsxCleared, setError, setRunning, setTorApplied} from '../../reducers/basicswap';
 import {
@@ -291,14 +291,6 @@ const startOnce = async (tor_enabled?: boolean) => {
 
   const config = await loadOrCreateConfig();
   if (tor_enabled !== undefined) {
-    // Refusing beats starting in the clear: the user asked for tor, and on
-    // armeabi-v7a Nexus has none to give.
-    if (tor_enabled && !(await canUseTorOnThisDevice())) {
-      if (running) {
-        stop();
-      }
-      throw new Error('Tor is on, but this device cannot run it');
-    }
     const updated = await applyTorSetting(config, tor_enabled);
     if (running) {
       if (updated === config) {

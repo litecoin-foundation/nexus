@@ -68,7 +68,7 @@
         "react-native-nitro-jade": "0.0.2",
         "react-native-nitro-lndltc": "0.0.6",
         "react-native-nitro-modules": "0.35.4",
-        "react-native-nitro-tor": "0.5.2",
+        "react-native-nitro-tor": "1.1.1",
         "react-native-qrcode-svg": "6.3.15",
         "react-native-quick-base64": "2.2.2",
         "react-native-quick-crypto": "1.0.19",
@@ -1180,7 +1180,7 @@
 
     "cosmiconfig-typescript-loader": ["cosmiconfig-typescript-loader@6.3.0", "", { "dependencies": { "jiti": "2.6.1" }, "peerDependencies": { "@types/node": "*", "cosmiconfig": ">=9", "typescript": ">=5" } }, "sha512-Akr82WH1Wfqatyiqpj8HDkO2o2KmJRu1FhKfSNJP3K4IdXwHfEyL7MOb62i1AGQVLtIQM+iCE9CGOtrfhR+mmA=="],
 
-    "craby-modules": ["craby-modules@0.1.0-rc.5", "", { "peerDependencies": { "react-native": ">=0.76.0" } }, "sha512-7vr85ismuEySQ7EtDs+XKipxCFfymO4gJR6NoKK/nRSGI4V5ezLRNEG/PpVPDjvY3dpPPbPrnQFL9TybPOguRg=="],
+    "craby-modules": ["craby-modules@0.1.0-rc.8", "", { "peerDependencies": { "react-native": ">=0.76.0" } }, "sha512-Ozu8l7buKu1dzpo/bZ4dALCeGE6e3H3sV1Bcz7GefyEh907r/t9cjRCmrmVJpkAoybA2mxQMSLRlEsYrOcJsEA=="],
 
     "create-hash": ["create-hash@1.2.0", "", { "dependencies": { "cipher-base": "^1.0.1", "inherits": "^2.0.1", "md5.js": "^1.3.4", "ripemd160": "^2.0.1", "sha.js": "^2.4.0" } }, "sha512-z00bCGNHDG8mHAkP7CtT1qVu+bFQUPjYq/4Iv3C3kWjTFV10zIjfSoeqXo9Asws8gwSHDGj/hl2u4OGIjapeCg=="],
 
@@ -2204,7 +2204,7 @@
 
     "react-native-nitro-modules": ["react-native-nitro-modules@0.35.4", "", { "peerDependencies": { "react": "*", "react-native": "*" } }, "sha512-4qZa+1kgR/sPRNZv+UShxyArEPpovWxw76Dfd/DtCVtkQ92wOOxGIzdYvndprabd+t+r8zNYgYEPYE74gzkuVQ=="],
 
-    "react-native-nitro-tor": ["react-native-nitro-tor@0.5.2", "", { "dependencies": { "craby-modules": "^0.1.0-rc.2" }, "peerDependencies": { "react": "*", "react-native": "*" } }, "sha512-ZxAKkk3RzfJjWkYS0Y8gUlZvKpzOgyxyz9ysMIPVc7kWYu/Fg3L6AeaLG43Yyu34+DUd4m6W7Ti3gRcJdlO2xQ=="],
+    "react-native-nitro-tor": ["react-native-nitro-tor@1.1.1", "", { "dependencies": { "craby-modules": "^0.1.0-rc.8" }, "peerDependencies": { "react": "*", "react-native": "*" } }, "sha512-dfEFoBeaIN9zsdGHBXIjxwWAgsixZFKpxZ7WbqaBZcZrDx7POPKbEuXP2+yBg329PWIea2i6tsdrnnnyXCoC/Q=="],
 
     "react-native-qrcode-svg": ["react-native-qrcode-svg@6.3.15", "", { "dependencies": { "prop-types": "^15.8.0", "qrcode": "^1.5.4", "text-encoding": "^0.7.0" }, "peerDependencies": { "react": "*", "react-native": ">=0.63.4", "react-native-svg": ">=14.0.0" } }, "sha512-vLuNImGfstE8u+rlF4JfFpq65nPhmByuDG6XUPWh8yp8MgLQX11rN5eQ8nb/bf4OB+V8XoLTJB/AZF2g7jQSSQ=="],
 

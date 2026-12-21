@@ -23,13 +23,9 @@ export const httpGet = async (
     if (!tor) {
       throw new Error('Tor is not ready');
     }
-    const rv = await tor.httpGet({
-      url,
-      headers: JSON.stringify(headers),
-      timeout_ms: TIMEOUT_MS,
-    });
-    if (rv.status_code < 200 || rv.status_code >= 300) {
-      throw new HttpError(rv.status_code, rv.error || undefined);
+    const rv = await tor.http.request({url, headers, timeoutMs: TIMEOUT_MS});
+    if (rv.statusCode < 200 || rv.statusCode >= 300) {
+      throw new HttpError(rv.statusCode);
     }
     return rv.body;
   }

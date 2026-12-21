@@ -37,7 +37,6 @@ import SegmentedPills, {
   Segment,
 } from '../../components/ButtonsV2/SegmentedPills';
 import {setBiometricEnabled} from '../../reducers/authentication';
-import {canUseTorOnThisDevice} from '../../utils/tor';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {
   updateSubunit,
@@ -104,7 +103,6 @@ const Settings: React.FC<Props> = props => {
 
   const goBack = useCallback(() => navigation.goBack(), [navigation]);
 
-  const [torDeviceCompatible, setTorDeviceCompatible] = useState(false);
   const [isPinModalOpened, setIsPinModalOpened] = useState(false);
   const pinModalAction = useRef<string>('view-seed-auth');
   function openPinModal(action: string) {
@@ -151,10 +149,6 @@ const Settings: React.FC<Props> = props => {
     );
     return () => subscription.remove();
     /* eslint-disable react-hooks/exhaustive-deps */
-  }, []);
-
-  useEffect(() => {
-    canUseTorOnThisDevice().then(setTorDeviceCompatible);
   }, []);
 
   const handleBiometricSwitch = () => {
@@ -219,17 +213,13 @@ const Settings: React.FC<Props> = props => {
         forward: true,
         onPress: () => navigation.navigate('Explorer'),
       },
-      ...(torDeviceCompatible
-        ? [
-            {
-              id: 'tor',
-              type: 'cell',
-              textKey: 'enable_tor',
-              forward: true,
-              onPress: () => navigation.navigate('Tor'),
-            },
-          ]
-        : []),
+      {
+        id: 'tor',
+        type: 'cell',
+        textKey: 'enable_tor',
+        forward: true,
+        onPress: () => navigation.navigate('Tor'),
+      },
       {
         id: 'wallet-header',
         type: 'header',
@@ -340,7 +330,6 @@ const Settings: React.FC<Props> = props => {
     ],
     [
       biometricsAvailable,
-      torDeviceCompatible,
       notificationsEnabled,
       manualCoinSelectionEnabled,
       chartMode,
