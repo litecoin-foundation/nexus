@@ -37,8 +37,6 @@ export type NexusSwapStackParamList = {
     account: string;
     slippage: string | null;
   };
-  AddressList: undefined;
-  CoinAddresses: {coin: string; scanData?: string};
   MbsxSettings: undefined;
   ElectrumServers: {coin: string};
   ElectrumServer: {coin: string; index: number};

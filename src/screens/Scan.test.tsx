@@ -1,6 +1,5 @@
 import React from 'react';
 import {render} from '@testing-library/react-native';
-import {CommonActions, StackRouter} from '@react-navigation/routers';
 import {useCodeScanner} from 'react-native-vision-camera';
 
 import Scan from './Scan';
@@ -62,41 +61,12 @@ it('returns a scanned address to the existing Swaps form', () => {
   expect(navigation.popTo).not.toHaveBeenCalled();
 });
 
-it('returns to the full-screen address editor and preserves its selected coin', () => {
-  const navigation = scanAddress('NexusSwapStack', 'CoinAddresses');
-  const [stack, destination] = navigation.popTo.mock.lastCall!;
-  expect(stack).toBe('NexusSwapStack');
-  expect(destination.screen).toBe('CoinAddresses');
-
-  const router = StackRouter({initialRouteName: 'AddressList'});
-  const options = {
-    routeNames: ['AddressList', 'CoinAddresses'],
-    routeParamList: {},
-    routeGetIdList: {},
-  };
-  const state = router.getRehydratedState(
-    router.getStateForAction(
-      router.getInitialState(options),
-      CommonActions.navigate('CoinAddresses', {coin: 'XMR'}),
-      options,
-    )!,
-    options,
+it('returns a scanned address to the wallet send form', () => {
+  const navigation = scanAddress('Main', 'MainScreen');
+  expect(navigation.popTo).toHaveBeenCalledWith(
+    'Main',
+    {screen: 'MainScreen', params: {scanData: 'scanned-address'}},
+    {merge: true},
   );
-  const returned = router.getRehydratedState(
-    router.getStateForAction(
-      state,
-      CommonActions.navigate({
-        name: destination.screen,
-        params: destination.params,
-        merge: destination.merge,
-      }),
-      options,
-    )!,
-    options,
-  );
-  expect(returned.routes[returned.index].params).toEqual({
-    coin: 'XMR',
-    scanData: 'scanned-address',
-  });
   expect(navigation.dispatch).not.toHaveBeenCalled();
 });

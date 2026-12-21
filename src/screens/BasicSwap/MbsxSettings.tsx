@@ -856,12 +856,6 @@ const MbsxSettings: React.FC = () => {
         <Text style={swapCards.section}>Tools</Text>
         <View style={swapCards.card}>
           <TouchableOpacity
-            testID="mbsx-settings-addresses"
-            style={styles.buttonSecondary}
-            onPress={() => navigation.navigate('AddressList')}>
-            <Text style={styles.buttonSecondaryText}>Saved addresses</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
             testID="mbsx-settings-export"
             style={styles.buttonSecondary}
             disabled={exporting}

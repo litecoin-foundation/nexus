@@ -10,8 +10,6 @@ import ScreenHeader, {
   useScreenHeaderLayout,
 } from '../components/ScreenHeader';
 import ReviewSwap from '../screens/BasicSwap/ReviewSwap';
-import AddressList from '../screens/BasicSwap/AddressList';
-import CoinAddresses from '../screens/BasicSwap/CoinAddresses';
 import MbsxSettings from '../screens/BasicSwap/MbsxSettings';
 import ElectrumServers from '../screens/BasicSwap/ElectrumServers';
 import ElectrumServer from '../screens/BasicSwap/ElectrumServer';
@@ -29,8 +27,6 @@ const Stack = createStackNavigator<NexusSwapStackParamList>();
 
 const titles: Record<keyof NexusSwapStackParamList, string> = {
   ReviewSwap: 'Review swap',
-  AddressList: 'Saved addresses',
-  CoinAddresses: 'Addresses',
   MbsxSettings: 'Swap settings',
   ElectrumServers: 'Electrum servers',
   ElectrumServer: 'Electrum server',
@@ -80,8 +76,6 @@ const NexusSwapStack = () => (
     screenOptions={ScreenHeaderNavigationOptions}
     screenLayout={renderScreen}>
     <Stack.Screen name="ReviewSwap" component={ReviewSwap} />
-    <Stack.Screen name="AddressList" component={AddressList} />
-    <Stack.Screen name="CoinAddresses" component={CoinAddresses} />
     <Stack.Screen name="MbsxSettings" component={MbsxSettings} />
     <Stack.Screen name="ElectrumServers" component={ElectrumServers} />
     <Stack.Screen name="ElectrumServer" component={ElectrumServer} />

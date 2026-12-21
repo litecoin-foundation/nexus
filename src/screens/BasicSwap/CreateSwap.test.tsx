@@ -40,8 +40,6 @@ jest.mock('../../components/ScreenHeader', () => ({
     paddingHorizontal: 16,
   }),
 }));
-jest.mock('./AddressList', () => () => null);
-jest.mock('./CoinAddresses', () => () => null);
 jest.mock('./MbsxSettings', () => () => null);
 jest.mock('./ElectrumServers', () => () => null);
 jest.mock('./ElectrumServer', () => () => null);
@@ -103,8 +101,6 @@ jest.mock('../../services/basicswap', () => ({
   releasePrevouts: jest.fn(),
   requestOffersEstimate: jest.fn(() => ({error: 'not running'})),
   requestSwap: jest.fn(),
-  savedAddresses: jest.fn(() => []),
-  rememberAddress: jest.fn(),
   selectAndLeasePrevouts: jest.fn(),
   serialisePrevout: jest.fn(),
   swapBalances: jest.fn(() => Promise.resolve(null)),
@@ -395,62 +391,28 @@ describe('CreateSwap', () => {
     expect(getByTestId('mbsx-amount-from').props.value).toBe('0.29085651');
   });
 
-  it('selects a saved recipient and pastes a URI without its parameters', async () => {
-    const adapter = jest.requireMock('../../services/basicswap');
+  it('pastes a URI without its parameters', async () => {
     const clipboard = jest.requireMock('@react-native-clipboard/clipboard');
-    adapter.savedAddresses.mockImplementation((coin: string) =>
-      coin === 'BTC' ? [{address: 'home'}, {address: 'work'}] : [],
-    );
-    try {
-      const {getByTestId, store} = renderScreen();
-      act(() => {
-        store.dispatch({type: 'test/running', payload: true});
-      });
-      fireEvent.press(getByTestId('mbsx-coin-pill'));
-      fireEvent.press(getByTestId('mbsx-coin-BTC'));
-      fireEvent.press(getByTestId('mbsx-addresses'));
-      fireEvent.press(getByTestId('mbsx-saved-work'));
-      expect(getByTestId('mbsx-address-to').props.value).toBe('work');
-      clipboard.getString.mockResolvedValueOnce('bitcoin:btc-dest?amount=1');
-      await act(async () => {
-        fireEvent.press(getByTestId('mbsx-paste'));
-      });
-      expect(getByTestId('mbsx-address-to').props.value).toBe('btc-dest');
-    } finally {
-      adapter.savedAddresses.mockImplementation(() => []);
-    }
+    const {getByTestId} = renderScreen();
+    fireEvent.press(getByTestId('mbsx-coin-pill'));
+    fireEvent.press(getByTestId('mbsx-coin-BTC'));
+    clipboard.getString.mockResolvedValueOnce('bitcoin:btc-dest?amount=1');
+    await act(async () => {
+      fireEvent.press(getByTestId('mbsx-paste'));
+    });
+    expect(getByTestId('mbsx-address-to').props.value).toBe('btc-dest');
   });
 
-  it('uses the selected coin’s saved receiver and requires an explicit refund address', () => {
-    const adapter = jest.requireMock('../../services/basicswap');
-    adapter.savedAddresses.mockClear();
-    adapter.savedAddresses.mockImplementation((coin: string) => [
-      {address: `${coin}-merchant`, label: 'Merchant'},
-    ]);
-    try {
-      const {getByTestId, store} = renderScreen();
-      expect(adapter.savedAddresses).not.toHaveBeenCalled();
-      act(() => {
-        store.dispatch({type: 'test/running', payload: true});
-      });
-      const select = (coin: string) => {
-        fireEvent.press(getByTestId('mbsx-coin-pill'));
-        fireEvent.press(getByTestId(`mbsx-coin-${coin}`));
-      };
-      select('BTC');
-      expect(getByTestId('mbsx-address-to').props.value).toBe('BTC-merchant');
-      select('XMR');
-      expect(getByTestId('mbsx-address-to').props.value).toBe('XMR-merchant');
-      fireEvent.press(getByTestId('mbsx-flip'));
-      expect(getByTestId('mbsx-address-to').props.value).toBe('');
-      select('BTC');
-      expect(getByTestId('mbsx-address-to').props.value).toBe('');
-      fireEvent.changeText(getByTestId('mbsx-address-to'), 'my-refund');
-      fireEvent.press(getByTestId('mbsx-flip'));
-      expect(getByTestId('mbsx-address-to').props.value).toBe('BTC-merchant');
-    } finally {
-      adapter.savedAddresses.mockImplementation(() => []);
-    }
+  it('never carries a recipient over to the refund address, or back', () => {
+    const {getByTestId} = renderScreen();
+    fireEvent.press(getByTestId('mbsx-coin-pill'));
+    fireEvent.press(getByTestId('mbsx-coin-BTC'));
+    fireEvent.changeText(getByTestId('mbsx-address-to'), 'btc-recipient');
+    fireEvent.press(getByTestId('mbsx-flip'));
+    expect(getByTestId('mbsx-address-to').props.value).toBe('');
+    fireEvent.changeText(getByTestId('mbsx-address-to'), 'my-refund');
+    fireEvent.press(getByTestId('mbsx-flip'));
+    expect(getByTestId('mbsx-address-to').props.value).toBe('');
   });
 
   it('keeps funding reserved and alerts the user when request rollback fails', async () => {
@@ -563,7 +525,6 @@ describe('CreateSwap', () => {
     expect(getByTestId('mbsx-amount-to')).toBeEnabled();
     expect(getByTestId('mbsx-amount-from')).toBeEnabled();
     expect(queryByTestId('mbsx-scan')).toBeNull();
-    expect(queryByTestId('mbsx-addresses')).toBeNull();
     expect(getByTestId('mbsx-submit')).toBeDisabled();
     expect(getByTestId('mbsx-select-coin-note')).toBeTruthy();
 
@@ -577,7 +538,6 @@ describe('CreateSwap', () => {
     expect(getByTestId('mbsx-amount-to')).toBeEnabled();
     expect(getByTestId('mbsx-amount-from')).toBeEnabled();
     expect(getByTestId('mbsx-scan')).toBeEnabled();
-    expect(getByTestId('mbsx-addresses')).toBeEnabled();
     expect(queryByTestId('mbsx-select-coin-note')).toBeNull();
   });
 
@@ -865,8 +825,6 @@ describe('CreateSwap', () => {
       expect(navigation.getCurrentRoute()?.name).toBe('CreateSwap');
       expect(getByTestId('mbsx-amount-from').props.value).toBe('');
       expect(getByTestId('mbsx-address-to').props.value).toBe('');
-      expect(adapter.rememberAddress).toHaveBeenCalledWith('XMR', 'refund');
-      expect(adapter.rememberAddress).toHaveBeenCalledWith('BTC', 'btc-dest');
     } finally {
       adapter.getInfo.mockReturnValue(null);
       adapter.isRunning.mockReturnValue(false);

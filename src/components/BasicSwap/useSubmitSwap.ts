@@ -14,7 +14,6 @@ import {
   requestSwap,
   selectAndLeasePrevouts,
   serialisePrevout,
-  rememberAddress,
 } from '../../services/basicswap';
 import {withDeadline} from '../../services/basicswap/deadline';
 import {notifySwapProblem} from '../../services/basicswap/notify';
@@ -28,13 +27,6 @@ import type {
 import {HOST_COIN} from '../../services/basicswap/coins';
 import type {useSwapMarket, useSwapQuote} from './useSwapQuote';
 import {useSwapAuthorization} from './useSwapAuthorization';
-
-// A failure to save the address must not turn a submitted swap into a retry.
-const keepAddress = (coin: string, address: string) => {
-  try {
-    rememberAddress(coin, address);
-  } catch {}
-};
 
 export const useSubmitSwap = (
   {navigation, route}: StackScreenProps<NexusSwapStackParamList, 'ReviewSwap'>,
@@ -128,8 +120,6 @@ export const useSubmitSwap = (
           refund_address: refundAddress,
           address_to: destination,
         });
-        keepAddress(sendCoin, refundAddress);
-        if (receiveCoin !== HOST_COIN) keepAddress(receiveCoin, receiveAddress);
         complete({depositId: deposit.deposit_id});
         return;
       }
@@ -204,7 +194,6 @@ export const useSubmitSwap = (
         }
         throw e;
       }
-      keepAddress(receiveCoin, receiveAddress);
       complete({requestId: rv.request_id});
     } catch (e) {
       setError((e as Error).message);

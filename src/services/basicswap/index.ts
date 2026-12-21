@@ -11,7 +11,6 @@ import type {
   Deposit,
   MbsxCoinPrices,
   MbsxInfo,
-  MbsxSettings,
   OffersEstimate,
   SwapDetails,
   SwapRequestDetails,
@@ -493,9 +492,6 @@ const WALLET_STATES = new Set(
   ),
 );
 
-export const showsInWallet = (state: string) =>
-  WALLET_STATES.has(state) || !TERMINAL_STATES.has(state);
-
 const endedSwaps = new Set<string>();
 
 const seedEndedSwaps = () => {
@@ -547,22 +543,6 @@ const openRequest = (): boolean | null => {
     return null;
   }
   return requests.some(request => isOpenRequestState(request.state));
-};
-
-export const swapActivity = (): {swaps: boolean; requests: boolean} => {
-  if (starting || NitroBSX.setDataDir(MBSX_DATA_DIR) !== 0) {
-    return {swaps: false, requests: false};
-  }
-  const rv = NitroBSX.hasActiveSwaps() as MbsxResult<{has_swaps?: boolean}>;
-  return {
-    swaps: !rv.error && rv.has_swaps === true,
-    requests: openRequest() === true,
-  };
-};
-
-export const swapInProgress = (): boolean => {
-  const activity = swapActivity();
-  return activity.swaps || activity.requests;
 };
 
 // Uppercase tickers, as the module reports them. A swap names its coins in its
@@ -844,7 +824,6 @@ const watchSwapStates = () =>
   });
 
 export const onMessage = NitroBSX.onMessage;
-export const onSettingsChanged = NitroBSX.onSettingsChanged;
 export const onBridgeState = NitroBSX.onBridgeState;
 
 const startupListeners = new Set<(step: string) => void>();
@@ -883,7 +862,7 @@ export const listSwaps = (): SwapSummary[] | null => {
 
 const FINISHED_SWAPS_PATH = `${MBSX_DATA_DIR}/finished-swaps.json`;
 
-export type FinishedSwap = Pick<
+type FinishedSwap = Pick<
   SwapSummary,
   | 'id'
   | 'request_id'
@@ -913,17 +892,6 @@ const finishedFrom = (swaps: SwapSummary[]): FinishedSwap[] =>
       state: swap.state,
       created_at: swap.created_at,
     }));
-
-export const walletSwaps = (): FinishedSwap[] | null => {
-  const swaps = listSwaps();
-  if (swaps === null) {
-    return null;
-  }
-  const live = sortNewestFirst(swaps).filter(
-    swap => !TERMINAL_STATES.has(swap.state),
-  );
-  return [...live, ...finishedFrom(swaps)];
-};
 
 let finishedWritten: string | null = null;
 
@@ -1027,18 +995,6 @@ export const saveWalletSeed = (
       await RNFS.writeFile(SEED_RECOVERED_PATH, keyId, 'utf8');
     }
   });
-
-export const readFinishedSwaps = async (): Promise<FinishedSwap[]> => {
-  try {
-    if (!(await RNFS.exists(FINISHED_SWAPS_PATH))) {
-      return [];
-    }
-    const parsed = JSON.parse(await RNFS.readFile(FINISHED_SWAPS_PATH, 'utf8'));
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-};
 
 const DISMISSED_DISPUTES_PATH = `${MBSX_DATA_DIR}/dismissed-disputes.json`;
 const DISMISSED_DISPUTES_KEPT = 20;
@@ -1386,42 +1342,6 @@ export const removePinnedCert = (host: string, port: number) => {
   }
 };
 
-export type SavedAddress = {
-  address: string;
-  label: string;
-  last_used_at: bigint;
-};
-
-// The module's address book, per network; like the certificates, these reach only the db
-export const savedAddresses = (coin: string): SavedAddress[] => {
-  const rv = NitroBSX.savedAddresses(coin) as MbsxResult<{
-    addresses?: SavedAddress[];
-  }>;
-  if (rv.error) {
-    throw new Error(rv.error);
-  }
-  return rv.addresses ?? [];
-};
-
-// A label replaces the saved one; none keeps it and marks the address used
-export const rememberAddress = (
-  coin: string,
-  address: string,
-  label?: string,
-) => {
-  const rv = NitroBSX.rememberAddress(coin, address, label) as MbsxResult<{}>;
-  if (rv.error) {
-    throw new Error(rv.error);
-  }
-};
-
-export const forgetAddress = (coin: string, address: string) => {
-  const rv = NitroBSX.forgetAddress(coin, address) as MbsxResult<{}>;
-  if (rv.error) {
-    throw new Error(rv.error);
-  }
-};
-
 export const removeSwap = (swapId: string) => {
   const rv = NitroBSX.removeSwap(swapId) as MbsxResult<{}>;
   if (rv.error) {
@@ -1533,9 +1453,6 @@ export const describeRemoval = (
   return refused === 0 ? count : `${count}, ${refused} still active`;
 };
 
-export const getSettings = (): MbsxSettings | null =>
-  isRunning() ? (NitroBSX.getSettings() as MbsxSettings) : null;
-
 export const getCoinPrices = (): MbsxCoinPrices | null => {
   if (!isRunning()) {
     return null;
@@ -1564,9 +1481,6 @@ export const getInfo = (): MbsxInfo | null => {
 };
 
 export const getMemStats = () => NitroBSX.getMemStats();
-
-export const setSettings = (settings: Partial<MbsxSettings>) =>
-  NitroBSX.setSettings(settings) as MbsxResult<{}>;
 
 // Regtest only: clears swap and chain data but keeps settings, so a new test
 // can run against a new chain without restarting the app.

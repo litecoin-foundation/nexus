@@ -16,7 +16,6 @@ import {
 import {ScreenSizeContext} from '../../context/screenSize';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {setLastCoin} from '../../reducers/basicswapAddresses';
-import {useSavedAddresses} from '../../components/BasicSwap/useSavedAddresses';
 import {
   getSwapFundingOutputs,
   addressErrorText,
@@ -132,8 +131,6 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
     if (currentFee !== null) setReceiveFeeBps(currentFee);
   }, [currentFee, sendCoin, receiveCoin]);
   const dispatch = useAppDispatch();
-  const [savedAddresses] = useSavedAddresses(coinTo);
-  const [savedBuyAddresses] = useSavedAddresses(buyCoin);
 
   // Returning from review preserves edits. Only a successful request or
   // deposit consumes this form.
@@ -148,30 +145,16 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
   // Scan pops back onto this screen with the result in params.
   const scanned = route.params?.scanData;
   const scanFor = useRef<'to' | 'buy'>('to');
-  const addressFilledFor = useRef('');
   useEffect(() => {
     if (scanned) {
       if (scanFor.current === 'buy') {
         setBuyAddress(plainAddress(scanned));
       } else {
         setAddressTo(plainAddress(scanned));
-        addressFilledFor.current = coinTo;
       }
       navigation.setParams({scanData: undefined});
     }
-  }, [scanned, coinTo, navigation]);
-
-  useEffect(() => {
-    if (payIn || !coinTo || addressFilledFor.current === coinTo) {
-      return;
-    }
-    const last = savedAddresses[0]?.address;
-    if (!last) {
-      return;
-    }
-    addressFilledFor.current = coinTo;
-    setAddressTo(last);
-  }, [coinTo, payIn, savedAddresses]);
+  }, [scanned, navigation]);
 
   // A saved selection can belong to a previous version or a disabled coin.
   useEffect(() => {
@@ -184,7 +167,6 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
     if (coinTo && !offeredCoins.includes(coinTo)) {
       setCoinTo('');
       setAddressTo('');
-      addressFilledFor.current = '';
       resetAmounts();
     }
     if (buyCoin !== HOST_COIN && !offeredCoins.includes(buyCoin)) {
@@ -223,7 +205,6 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
     const nextCoin = external ? send : receive;
     if (external !== payIn || nextCoin !== coinTo) {
       setAddressTo('');
-      addressFilledFor.current = '';
     }
     if (external !== payIn || receive !== receiveCoin) setBuyAddress('');
     setPayIn(external);
@@ -263,12 +244,6 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
       returnScreen: 'CreateSwap',
     });
   };
-
-  const manageAddresses = (coin: string) =>
-    navigation.navigate('NexusSwapStack', {
-      screen: 'CoinAddresses',
-      params: {coin},
-    });
 
   const fillHalf = () => {
     if (balances)
@@ -398,15 +373,10 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
             coin={coinTo}
             refund={payIn}
             address={addressTo}
-            saved={savedAddresses}
-            onChange={value => {
-              addressFilledFor.current = coinTo;
-              setAddressTo(value);
-            }}
+            onChange={setAddressTo}
             error={
               addressInvalid ? addressErrorText(coinTo, addressTo) : undefined
             }
-            onManage={() => manageAddresses(coinTo)}
             onScan={() => scanAddress('to')}
           />
         ) : null}
@@ -415,14 +385,12 @@ const CreateSwap: React.FC<Props> = ({navigation, route}) => {
             buy
             coin={buyCoin}
             address={buyAddress}
-            saved={savedBuyAddresses}
             onChange={setBuyAddress}
             error={
               receiverInvalid
                 ? addressErrorText(buyCoin, buyAddress)
                 : undefined
             }
-            onManage={() => manageAddresses(buyCoin)}
             onScan={() => scanAddress('buy')}
           />
         ) : null}

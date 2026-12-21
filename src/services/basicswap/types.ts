@@ -169,12 +169,6 @@ export type SwapDetails = SwapSummary &
     error?: string;
   };
 
-export type MbsxSettings = {
-  bridge_pubkey: string;
-  bridge_host: string;
-  bridge_port: number;
-};
-
 // getInfo is declared as AnyMap in the spec, which cannot describe a record.
 export type MbsxDepositScan = {
   state: 'scanning' | 'searching' | 'catching_up' | 'checking';
