@@ -4,11 +4,9 @@ import React, {
   useEffect,
   useMemo,
   useRef,
-  useState,
 } from 'react';
 import {
   Image,
-  InteractionManager,
   Keyboard,
   Platform,
   StyleSheet,
@@ -36,20 +34,22 @@ import {
   BackdropFilter,
   Canvas,
   Group,
-  Image as SkiaImage,
   ImageFilter,
   LinearGradient as SkiaLinearGradient,
   Picture,
   Rect,
   RoundedRect,
   Skia,
-  TileMode,
-  makeImageFromView,
   vec,
-} from '@shopify/react-native-skia';
-import type {SkImage} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 
-import {glassModalShader, makeGlassModalFilter} from './glassModalShader';
+import {useModalSnapshot} from './useModalSnapshot';
+import {
+  glassModalShader,
+  makeGlassModalBlur,
+  makeGlassModalFilter,
+} from './glassModalShader';
+import {WalletCanvasesContext} from '../glassChromeFeeds';
 import {SWIPE_CARDS_ANIM_DURATION} from './PlasmaModal';
 import GlassTxDetailContent from './GlassTxDetailContent';
 import {SHEET_BACKGROUND} from '../GlassTxRows';
@@ -62,18 +62,11 @@ import {
 import {IDisplayedTx} from '../../reducers/transaction';
 import {ScreenSizeContext} from '../../context/screenSize';
 
-// The tx detail sheet is real liquid glass: a full-screen canvas re-renders
-// the content behind the card (a one-shot page snapshot as base, with the
-// transaction rows drawn live over it), and a BackdropFilter refracts it with
-// the sheet's box uniform driven per-frame by the open/drag animations. The
-// live page keeps showing, dimmed, outside the card — the canvas is
-// transparent there except for the dim layer.
+// The live rows cover the wallet's invisible native list. The top-half
+// snapshot is sampled inside the glass only, so the actual page stays live.
 const GLASS_DARKEN = 1.0;
 const GLASS_BLUR_SIGMA = 14.9;
 const DIM_COLOR = 'rgba(0, 0, 0, 0.25)';
-// Backing ring around the card: refraction pulls samples inward, so outside
-// reads are only the rim anti-aliasing and the blur footprint.
-const RING_OUTSET = 24;
 // Bottom-aligned cumulative blur layers for the progressive fade. Layer k
 // switches on at depth sqrt(k/N) of the strip, so the cumulative blur ramps
 // in quadratically — zero slope at the start (the strip's top has genuinely
@@ -213,16 +206,23 @@ function GlassTxDetailModal(props: Props) {
   const cornerRadius = Math.min(SCREEN_HEIGHT * 0.055, 48);
   const offscreenTy = SCREEN_HEIGHT - cardTop;
 
-  const [snapshot, setSnapshot] = useState<SkImage | null>(null);
-  const snapshotRef = useRef<SkImage | null>(null);
-  const [isMounted, setMounted] = useState(false);
+  const canvases = useContext(WalletCanvasesContext);
+  const drawsRows = !!(
+    mainSheetsTranslationY &&
+    txListScrollY &&
+    listHeaderOffset
+  );
+
+  // Search is native and shares the wallet navigator, but must never
+  // sample the wallet underneath it.
+  const {snapshot, snapshotBounds, isMounted, release} = useModalSnapshot(
+    isOpened,
+    contentViewRef,
+    drawsRows ? canvases?.backdrop : undefined,
+  );
   useEffect(() => {
     onPresented?.(isMounted);
   }, [isMounted, onPresented]);
-  const revealed = useRef(false);
-  const animTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  );
   const swipeTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -233,8 +233,6 @@ function GlassTxDetailModal(props: Props) {
   const swapFallback = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
-  const captureTask = useRef<{cancel: () => void} | undefined>(undefined);
-  const captureRaf = useRef<number | undefined>(undefined);
 
   // Card slide (shared by the shader box, the clips and the RN card).
   const ty = useSharedValue(offscreenTy);
@@ -280,53 +278,23 @@ function GlassTxDetailModal(props: Props) {
   const nativeScrollGesture = useMemo(() => Gesture.Native(), []);
 
   useEffect(() => {
-    let cancelled = false;
+    if (!isMounted) {
+      return;
+    }
     if (isOpened) {
-      clearTimeout(animTimeout.current);
-      if (isMounted) {
-        // Reopened while the close animation or its finalizer was pending.
-        // The overlay is still mounted, so a fresh capture would include our
-        // own dim layer — reuse the existing snapshot and re-arm the reveal
-        // (which springs ty back from wherever the close left it). The
-        // ScrollView kept its offset, so contentScrollY stays untouched.
-        revealed.current = false;
-        contentX.value = 0;
-        contentSwap.value = 1;
-      } else {
-        // Defer until the native view tree is attached — calling
-        // makeImageFromView during a mount burst throws an uncatchable native
-        // "Could not find view with tag" crash — and capture BEFORE mounting
-        // the overlay so the glass refracts the real screen, not our own dim
-        // layer.
-        captureTask.current = InteractionManager.runAfterInteractions(() => {
-          captureRaf.current = requestAnimationFrame(async () => {
-            if (cancelled) {
-              return;
-            }
-            try {
-              const img = await makeImageFromView(contentViewRef);
-              if (cancelled) {
-                img?.dispose?.();
-                return;
-              }
-              snapshotRef.current = img;
-              setSnapshot(prev => {
-                if (prev && prev !== img) {
-                  prev.dispose?.();
-                }
-                return img;
-              });
-            } catch {
-              if (cancelled) {
-                return;
-              }
-              setSnapshot(null);
-            }
-            setMounted(true);
-          });
-        });
-      }
-    } else if (isMounted) {
+      // Start with the snapshot ready. On an interrupted close, pick up
+      // at the current position without resetting the scroller.
+      contentX.value = 0;
+      contentSwap.value = 1;
+      ty.value = withSpring(0, {
+        duration: 520,
+        dampingRatio: 0.85,
+        mass: 0.5,
+        reduceMotion: ReduceMotion.Never,
+      });
+      contentIntro.value = 0;
+      contentIntro.value = withDelay(100, withTiming(1, {duration: 320}));
+    } else {
       // A close mid-handover must not leave the gate down for the next open.
       clearTimeout(swipeTimeout.current);
       clearTimeout(swapFallback.current);
@@ -339,61 +307,25 @@ function GlassTxDetailModal(props: Props) {
         (CLOSE_ANIM_MS * Math.max(0, offscreenTy - ty.value)) / offscreenTy,
       );
       ty.value = withTiming(offscreenTy, {duration: closeMs});
-      animTimeout.current = setTimeout(() => {
-        setMounted(false);
-        snapshotRef.current = null;
-        setSnapshot(prev => {
-          prev?.dispose?.();
-          return null;
-        });
-        revealed.current = false;
+      const timer = setTimeout(() => {
+        release();
         contentX.value = 0;
         contentSwap.value = 1;
         contentScrollY.value = 0;
         kbShift.value = 0;
       }, closeMs + 50);
-    }
-    return () => {
-      cancelled = true;
-      captureTask.current?.cancel();
-      if (captureRaf.current !== undefined) {
-        cancelAnimationFrame(captureRaf.current);
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpened]);
-
-  // Reveal only once mounted with the snapshot in hand, so the first visible
-  // frame already refracts. No hard reset of ty here: after a completed close
-  // it already rests offscreen, and after an interrupted close the spring
-  // picks up from the card's current position.
-  useEffect(() => {
-    if (isOpened && isMounted && !revealed.current) {
-      revealed.current = true;
-      // Slightly under-damped so the glass settles with a soft liquid
-      // overshoot; the refraction tracks the box uniform through it.
-      ty.value = withSpring(0, {
-        duration: 520,
-        dampingRatio: 0.85,
-        mass: 0.5,
-        reduceMotion: ReduceMotion.Never,
-      });
-      contentIntro.value = 0;
-      contentIntro.value = withDelay(100, withTiming(1, {duration: 320}));
+      return () => clearTimeout(timer);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpened, isMounted]);
+  }, [isOpened, isMounted, release]);
 
   useEffect(() => {
     return () => {
-      clearTimeout(animTimeout.current);
       clearTimeout(swipeTimeout.current);
       clearTimeout(swapFallback.current);
       if (swapRaf.current !== undefined) {
         cancelAnimationFrame(swapRaf.current);
       }
-      snapshotRef.current?.dispose?.();
-      snapshotRef.current = null;
     };
   }, []);
 
@@ -438,12 +370,6 @@ function GlassTxDetailModal(props: Props) {
   // the overlay's mappers exist either way. Disabled, its clip is empty and
   // nothing they feed is ever drawn.
   const idleOffset = useSharedValue(0);
-  const drawsRows = !!(
-    mainSheetsTranslationY &&
-    txListScrollY &&
-    listHeaderOffset
-  );
-
   const rows = useGlassTxRowOverlay({
     mainSheetsTranslationY: mainSheetsTranslationY ?? idleOffset,
     txListScrollY: txListScrollY ?? idleOffset,
@@ -458,12 +384,16 @@ function GlassTxDetailModal(props: Props) {
   );
   const blurChild = useMemo(
     () =>
-      Skia.ImageFilter.MakeBlur(
+      makeGlassModalBlur(
+        snapshot,
+        snapshotBounds,
+        SCREEN_WIDTH,
+        SCREEN_HEIGHT,
+        SHEET_BACKGROUND,
         GLASS_BLUR_SIGMA,
-        GLASS_BLUR_SIGMA,
-        TileMode.Clamp,
+        drawsRows,
       ),
-    [],
+    [snapshot, snapshotBounds, SCREEN_WIDTH, SCREEN_HEIGHT, drawsRows],
   );
 
   // The card's animated top edge in canvas coordinates — the single source
@@ -482,15 +412,6 @@ function GlassTxDetailModal(props: Props) {
       [sideMargin, cardY.value, cardWidth, cardHeight],
       cornerRadius,
       GLASS_DARKEN,
-    ),
-  );
-
-  const ringClip = useDerivedValue(() =>
-    Skia.XYWHRect(
-      sideMargin - RING_OUTSET,
-      cardY.value - RING_OUTSET,
-      cardWidth + 2 * RING_OUTSET,
-      cardHeight + 2 * RING_OUTSET,
     ),
   );
 
@@ -857,41 +778,9 @@ function GlassTxDetailModal(props: Props) {
 
   return (
     <View style={styles.overlay}>
-      {/* Composite backdrop + glass. Layers: snapshot base (clipped to the
-          card + sampling ring), the live rows over the whole list band, the
-          glass filter (unclipped — a clip would not rebase fragCoord and the
-          shader's cheap-exit already skips off-card pixels), then the dim
-          over the real page outside the card's rounded rect. */}
+      {/* The source image and its fallback belong only to the blur filter.
+          Never paint a rectangular sampling margin over the live screen. */}
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Group clip={ringClip}>
-          {snapshot ? (
-            <SkiaImage
-              image={snapshot}
-              x={0}
-              y={0}
-              width={SCREEN_WIDTH}
-              height={SCREEN_HEIGHT}
-              fit="fill"
-            />
-          ) : (
-            <Rect
-              x={0}
-              y={0}
-              width={SCREEN_WIDTH}
-              height={SCREEN_HEIGHT}
-              color={SHEET_BACKGROUND}
-            />
-          )}
-          <Group clip={rows.clip}>
-            <Rect
-              x={0}
-              y={0}
-              width={SCREEN_WIDTH}
-              height={SCREEN_HEIGHT}
-              color={SHEET_BACKGROUND}
-            />
-          </Group>
-        </Group>
         <Group clip={rows.clip}>
           {rows.picture ? (
             <Group transform={rows.transform}>

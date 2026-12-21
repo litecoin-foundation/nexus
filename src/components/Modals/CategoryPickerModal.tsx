@@ -1,18 +1,10 @@
-import React, {
-  useEffect,
-  useContext,
-  useMemo,
-  useState,
-  useRef,
-  useCallback,
-} from 'react';
+import React, {useEffect, useContext, useMemo, useCallback} from 'react';
 import {
   View,
   StyleSheet,
   FlatList,
   TouchableOpacity,
   Image,
-  InteractionManager,
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -25,18 +17,17 @@ import Animated, {
 import {
   Canvas,
   BackdropFilter,
-  Group,
   ImageFilter,
-  Image as SkiaImage,
-  Rect,
   RoundedRect,
   Skia,
-  TileMode,
-  makeImageFromView,
-} from '@shopify/react-native-skia';
-import type {SkImage} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 
-import {glassModalShader, makeGlassModalFilter} from './glassModalShader';
+import {useModalSnapshot} from './useModalSnapshot';
+import {
+  glassModalShader,
+  makeGlassModalBlur,
+  makeGlassModalFilter,
+} from './glassModalShader';
 import TranslateText from '../TranslateText';
 import {getShopListTop, getShopRowLayout} from '../GiftCardShop/GlassShopRows';
 import {ROW_BORDER, SHEET_BACKGROUND} from '../GlassTxRows';
@@ -64,9 +55,6 @@ interface Props {
 }
 
 const GLASS_BLUR_SIGMA = 12;
-// NOTE: The snapshot only covers the panel plus the ring its blur and refraction
-// sample from. Everywhere else the live page shows through untouched.
-const RING_OUTSET = 24;
 
 interface GlassModalProps {
   isOpened: boolean;
@@ -102,84 +90,17 @@ function LiquidGlassCategoryPicker({
   );
   const cornerRadius = SCREEN_HEIGHT * 0.022;
 
-  const [capturedImage, setCapturedImage] = useState<SkImage | null>(null);
-  const capturedRef = useRef<SkImage | null>(null);
+  const {snapshot, isMounted, release} = useModalSnapshot(isOpened, captureRef);
 
   const scale = useSharedValue(0.9);
   const modalOpacity = useSharedValue(0);
   const contentOpacity = useSharedValue(0);
 
-  const [isVisible, setVisible] = useState(false);
-  const animTimeout = useRef<NodeJS.Timeout | undefined>(undefined);
-  const captureTask = useRef<{cancel: () => void} | undefined>(undefined);
-  const captureRaf = useRef<number | undefined>(undefined);
-
   useEffect(() => {
-    return () => {
-      clearTimeout(animTimeout.current);
-      capturedRef.current?.dispose?.();
-      capturedRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (isOpened) {
-      clearTimeout(animTimeout.current);
-      if (!isVisible) {
-        captureTask.current = InteractionManager.runAfterInteractions(() => {
-          captureRaf.current = requestAnimationFrame(async () => {
-            if (cancelled) {
-              return;
-            }
-            let img: SkImage | null = null;
-            if (captureRef?.current) {
-              try {
-                img = await makeImageFromView(captureRef);
-              } catch {
-                img = null;
-              }
-            }
-            if (cancelled) {
-              img?.dispose?.();
-              return;
-            }
-            capturedRef.current = img;
-            setCapturedImage(prev => {
-              if (prev && prev !== img) {
-                prev.dispose?.();
-              }
-              return img;
-            });
-            setVisible(true);
-          });
-        });
-      }
-    } else if (isVisible) {
-      scale.value = withTiming(0.92, {duration: 180});
-      modalOpacity.value = withTiming(0, {duration: 180});
-      contentOpacity.value = withTiming(0, {duration: 140});
-      animTimeout.current = setTimeout(() => {
-        setVisible(false);
-        capturedRef.current = null;
-        setCapturedImage(prev => {
-          prev?.dispose?.();
-          return null;
-        });
-      }, 230);
+    if (!isMounted) {
+      return;
     }
-    return () => {
-      cancelled = true;
-      captureTask.current?.cancel();
-      if (captureRaf.current !== undefined) {
-        cancelAnimationFrame(captureRaf.current);
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpened]);
-
-  useEffect(() => {
-    if (isOpened && isVisible) {
+    if (isOpened) {
       scale.value = withSpring(1, {
         duration: 450,
         dampingRatio: 0.8,
@@ -187,9 +108,14 @@ function LiquidGlassCategoryPicker({
       });
       modalOpacity.value = withTiming(1, {duration: 180});
       contentOpacity.value = withTiming(1, {duration: 280});
+    } else {
+      scale.value = withTiming(0.92, {duration: 180});
+      modalOpacity.value = withTiming(0, {duration: 180});
+      contentOpacity.value = withTiming(0, {duration: 140});
+      const timer = setTimeout(release, 230);
+      return () => clearTimeout(timer);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpened, isVisible]);
+  }, [isOpened, isMounted, release, scale, modalOpacity, contentOpacity]);
 
   // milky frosted sheet, scaling out of its top-right anchor
   const shaderBuilder = useMemo(
@@ -198,12 +124,15 @@ function LiquidGlassCategoryPicker({
   );
   const glassBlurChild = useMemo(
     () =>
-      Skia.ImageFilter.MakeBlur(
+      makeGlassModalBlur(
+        snapshot,
+        undefined,
+        SCREEN_WIDTH,
+        SCREEN_HEIGHT,
+        SHEET_BACKGROUND,
         GLASS_BLUR_SIGMA,
-        GLASS_BLUR_SIGMA,
-        TileMode.Clamp,
       ),
-    [],
+    [snapshot, SCREEN_WIDTH, SCREEN_HEIGHT],
   );
   const glassFilter = useDerivedValue(() => {
     const s = scale.value;
@@ -217,17 +146,6 @@ function LiquidGlassCategoryPicker({
       1.0,
     );
   });
-
-  const ringClip = useMemo(
-    () =>
-      Skia.XYWHRect(
-        panelLeft - RING_OUTSET,
-        panelTop - RING_OUTSET,
-        panelWidth + 2 * RING_OUTSET,
-        panelHeight + 2 * RING_OUTSET,
-      ),
-    [panelLeft, panelTop, panelWidth, panelHeight],
-  );
 
   const animatedCanvasStyle = useAnimatedStyle(() => ({
     opacity: modalOpacity.value,
@@ -278,7 +196,7 @@ function LiquidGlassCategoryPicker({
     [],
   );
 
-  if (!isVisible) {
+  if (!isMounted) {
     return null;
   }
 
@@ -296,26 +214,6 @@ function LiquidGlassCategoryPicker({
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, animatedCanvasStyle]}>
         <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Group clip={ringClip}>
-            {capturedImage ? (
-              <SkiaImage
-                image={capturedImage}
-                x={0}
-                y={0}
-                width={SCREEN_WIDTH}
-                height={SCREEN_HEIGHT}
-                fit="cover"
-              />
-            ) : (
-              <Rect
-                x={0}
-                y={0}
-                width={SCREEN_WIDTH}
-                height={SCREEN_HEIGHT}
-                color={SHEET_BACKGROUND}
-              />
-            )}
-          </Group>
           <BackdropFilter filter={<ImageFilter filter={glassFilter} />} />
           <RoundedRect
             x={panelLeft + 0.5}

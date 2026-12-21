@@ -12,7 +12,7 @@ import {
   Skia,
   TileMode,
   vec,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 
 import {glassTabShader, makeGlassTabFilter} from './glassTabShader';
 import {
@@ -63,18 +63,20 @@ const GlassHeaderSurface: React.FC<Props> = props => {
 
   const pills = useMemo(() => [rects.back, rects.dropdown], [rects]);
 
-  const glassFilter = useDerivedValue(() =>
-    makeGlassTabFilter(
-      shaderBuilder,
-      blurChild,
-      pills.map(pill => [pill.x, pill.y, pill.width, pill.height]),
-      radius,
-      HEADER_GLASS_DARKEN,
-    ),
+  const glassFilter = useMemo(
+    () =>
+      makeGlassTabFilter(
+        shaderBuilder,
+        blurChild,
+        pills.map(pill => [pill.x, pill.y, pill.width, pill.height]),
+        radius,
+        HEADER_GLASS_DARKEN,
+      ),
+    [shaderBuilder, blurChild, pills, radius],
   );
 
-  const pillsClip = useDerivedValue(() => {
-    const path = Skia.Path.Make();
+  const pillsClip = useMemo(() => {
+    const path = Skia.PathBuilder.Make();
     for (const pill of pills) {
       path.addRRect(
         Skia.RRectXY(
@@ -84,8 +86,8 @@ const GlassHeaderSurface: React.FC<Props> = props => {
         ),
       );
     }
-    return path;
-  });
+    return path.detach();
+  }, [pills, radius]);
 
   const gradientEnd = useDerivedValue(() => vec(0, cardHeight.value));
 

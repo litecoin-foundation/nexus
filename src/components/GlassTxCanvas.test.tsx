@@ -1,8 +1,10 @@
 import React from 'react';
-import type {SharedValue} from 'react-native-reanimated';
+import {useAnimatedReaction, type SharedValue} from 'react-native-reanimated';
 import {render, renderHook} from '@testing-library/react-native';
-import {BackdropFilter, Blur, Picture, Rect} from '@shopify/react-native-skia';
+import {BackdropFilter, Blur, Picture, Rect, Skia} from 'react-native-skia';
+import {useSkiaList} from './SkiaList';
 import GlassTxCanvas from './GlassTxCanvas';
+import ProgressiveEdgeBlur from './ProgressiveEdgeBlur';
 import {getTabBarBandHeight} from './glassTabBarLayout';
 import {MainTabSlideContext, type TabSlide} from '../navigation/mainTabs';
 import {ScreenSizeContext} from '../context/screenSize';
@@ -16,10 +18,11 @@ import {makeGlassTabBarFilter} from './glassTabBarShader';
 // native drawing primitives and the other tabs' resources.
 jest.mock('react-native-reanimated', () => ({
   ...require('react-native-reanimated/mock'),
+  useAnimatedReaction: jest.fn(),
   interpolate: (n: number, [lo, hi]: number[], [from, to]: number[]) =>
     from + (to - from) * Math.max(0, Math.min(1, (n - lo) / (hi - lo))),
 }));
-jest.mock('@shopify/react-native-skia', () => ({
+jest.mock('react-native-skia', () => ({
   Canvas: 'Canvas',
   Group: 'Group',
   Picture: 'Picture',
@@ -39,18 +42,26 @@ jest.mock('@shopify/react-native-skia', () => ({
       width,
       height,
     }),
-    PictureRecorder: () => {
-      const canvas = {drawRRect: jest.fn()};
+    Picture: {MakeEmpty: () => ({})},
+    PictureRecorder: jest.fn(() => {
+      let canvas: {drawRRect: jest.Mock};
       return {
-        beginRecording: () => canvas,
+        beginRecording: () => {
+          canvas = {drawRRect: jest.fn()};
+          return canvas;
+        },
         finishRecordingAsPicture: () => canvas,
       };
-    },
+    }),
     Paint: () => ({setColor: jest.fn(), setAntiAlias: jest.fn()}),
     Color: (color: string) => color,
     RRectXY: (rect: object) => rect,
     RuntimeShaderBuilder: () => ({}),
-    ImageFilter: {MakeBlur: jest.fn(), MakeEmpty: () => 'empty'},
+    ImageFilter: {
+      MakeBlur: jest.fn(),
+      MakeEmpty: () => 'empty',
+      MakeOffset: jest.fn(),
+    },
   },
 }));
 jest.mock('./capsuleShadowImage', () => ({getCapsuleShadowImage: () => null}));
@@ -91,9 +102,6 @@ jest.mock('../animations/useNewMainAnims', () => ({
 }));
 jest.mock('./glassTabBarShader', () => ({
   makeGlassTabBarFilter: jest.fn(),
-}));
-jest.mock('./glassChromeFeeds', () => ({
-  useGlassRowsLayerPublisher: jest.fn(),
 }));
 
 const rows: SwapFormRow[] = [
@@ -143,6 +151,47 @@ const props = {
   txListScrollY: zero,
   shopScrollY: zero,
 } satisfies React.ComponentProps<typeof GlassTxCanvas>;
+
+it('replays the recorded window while scrolling and skips unseen rows on long jumps', () => {
+  const scrollY = shared(0);
+  let scroll: () => void;
+  jest.mocked(useAnimatedReaction).mockImplementationOnce((prepare, react) => {
+    scroll = () => react(prepare(), null);
+  });
+  const drawItem = jest.fn();
+  const keyExtractor = jest.fn(String);
+  jest.mocked(Skia.PictureRecorder).mockClear();
+  const {result} = renderHook(() =>
+    useSkiaList({
+      data: Array.from({length: 1000}, (_, i) => i),
+      context: null,
+      scrollY,
+      headerOffset: zero,
+      viewportHeight: 300,
+      overscan: 200,
+      cacheLimit: 12,
+      enabled: true,
+      keyExtractor,
+      measureItem: () => 50,
+      buildItem: item => item,
+      drawItem,
+    }),
+  );
+  const first = result.current.picture.value;
+  drawItem.mockClear();
+  scrollY.value = 90;
+  scroll!();
+  expect(result.current.picture.value).toBe(first);
+  expect(drawItem).not.toHaveBeenCalled();
+
+  keyExtractor.mockClear();
+  scrollY.value = 40000;
+  scroll!();
+  expect(result.current.picture.value).not.toBe(first);
+  expect(drawItem.mock.calls.map(call => call[1])).toContain(800);
+  expect(keyExtractor.mock.calls.length).toBeLessThan(100);
+  expect(Skia.PictureRecorder).toHaveBeenCalledTimes(1);
+});
 
 it('draws the same unfiltered swap picture in the plain scene and all three frost levels before refraction', () => {
   const form = makeForm();
@@ -210,6 +259,17 @@ it('fades the recorded content with the native form without adding another blur 
   const pictureGroup = root.findAllByType(Picture)[0].parent!.parent!;
   const rects = pictureGroup.findAllByType(Rect);
   expect(rects[rects.length - 1].props.opacity.value).toBe(0.75);
+});
+
+it('clips all frost passes and skips refraction when the tab bar is hidden', () => {
+  const form = makeForm();
+  jest.mocked(makeGlassTabBarFilter).mockClear();
+  const {root} = render(
+    <GlassTxCanvas {...props} swapForm={form} hideProgress={shared(1)} />,
+  );
+  const frost = root.findByType(ProgressiveEdgeBlur).parent!.parent!;
+  expect(frost.props.clip.value.height).toBe(0);
+  expect(makeGlassTabBarFilter).not.toHaveBeenCalled();
 });
 
 it('clears the previous recording and exposes native controls when editing', () => {
@@ -320,5 +380,29 @@ it('moves and fades Wallet rows before the route pops, then clips them under the
   ).toBeCloseTo(0.5);
   view.rerender(canvas(0.7));
   expect(walletGroup().props.clip.value.height).toBe(0);
+  jest.mocked(useGlassTxRowContext).mockReturnValue(null);
+});
+
+it('fades and then clips the entire wallet picture during a card swap', () => {
+  jest.mocked(useGlassTxRowContext).mockReturnValue({} as any);
+  const canvas = (opacity: number) => (
+    <GlassTxCanvas
+      {...props}
+      showWallet
+      showTxList
+      cardSwapOpacity={shared(opacity)}
+    />
+  );
+  const view = render(canvas(0.25));
+  const groups = () =>
+    view.root.findAllByType(Picture).map(picture => picture.parent!.parent!);
+  expect(groups()).toHaveLength(4);
+  for (const group of groups()) {
+    expect(group.findAllByType(Rect).at(-1)!.props.opacity.value).toBe(0.75);
+  }
+  view.rerender(canvas(0));
+  for (const group of groups()) {
+    expect(group.parent!.props.clip.value.height).toBe(0);
+  }
   jest.mocked(useGlassTxRowContext).mockReturnValue(null);
 });

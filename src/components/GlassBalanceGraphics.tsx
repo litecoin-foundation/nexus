@@ -3,18 +3,18 @@ import {Image} from 'react-native';
 import {
   Circle,
   Group,
+  Paint,
   Paragraph,
   Path,
   RoundedRect,
   Skia,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import type {
   SkParagraph,
   SkTextStyle,
-  SkTypeface,
   SkTypefaceFontProvider,
   TextAlign,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import {SharedValue} from 'react-native-reanimated';
 import {useTranslation} from 'react-i18next';
 import {useSelector} from 'react-redux';
@@ -32,31 +32,25 @@ const SATOSHI_FONT_MODULES = [
 let cachedFontMgr: SkTypefaceFontProvider | null = null;
 let cachedFontMgrLoad: Promise<SkTypefaceFontProvider | null> | null = null;
 
-const loadCachedFontMgr = () => {
+export const preloadSatoshiFontMgr = () => {
   cachedFontMgrLoad ??= Promise.all(
-    SATOSHI_FONT_MODULES.map(fontModule =>
-      Skia.Data.fromURI(Image.resolveAssetSource(fontModule).uri).then(data =>
-        Skia.Typeface.MakeFreeTypeFaceFromData(data),
-      ),
-    ),
+    SATOSHI_FONT_MODULES.map(async fontModule => {
+      const data = await Skia.Data.fromURI(
+        Image.resolveAssetSource(fontModule).uri,
+      );
+      return Skia.Typeface.MakeFromData(data);
+    }),
   )
     .then(typefaces => {
-      const loaded = typefaces.filter(
-        (typeface): typeface is SkTypeface => typeface !== null,
-      );
-      if (loaded.length !== SATOSHI_FONT_MODULES.length) {
-        // failed decode, retry on the next mount
-        cachedFontMgrLoad = null;
-        return null;
-      }
       const fontMgr = Skia.TypefaceFontProvider.Make();
-      loaded.forEach(typeface => {
+      typefaces.forEach(typeface => {
         fontMgr.registerFont(typeface, FONT_FAMILY);
       });
       cachedFontMgr = fontMgr;
       return fontMgr;
     })
     .catch(() => {
+      // v3 rejects failed loads and throws on decode. Retry on the next mount.
       cachedFontMgrLoad = null;
       return null;
     });
@@ -70,7 +64,7 @@ export const useSatoshiFontMgr = (): SkTypefaceFontProvider | null => {
       return;
     }
     let alive = true;
-    loadCachedFontMgr().then(loaded => {
+    preloadSatoshiFontMgr().then(loaded => {
       if (alive && loaded) {
         setFontMgr(loaded);
       }
@@ -283,31 +277,18 @@ export const useGlassBalanceGraphics = (props: BalanceGraphicsProps) => {
 
     const isNegative = Math.sign(percentValue) === -1;
     const indicatorCx = rowStart + fiatWidth + gap + indicatorSize / 2;
-    const triangle = Skia.Path.Make();
-    const triangleHalfWidth = indicatorSize * 0.29;
-    const triangleHalfHeight = indicatorSize * 0.24;
-    if (isNegative) {
-      triangle.moveTo(indicatorCx, fiatRowCenterY + triangleHalfHeight);
-      triangle.lineTo(
-        indicatorCx - triangleHalfWidth,
-        fiatRowCenterY - triangleHalfHeight,
-      );
-      triangle.lineTo(
-        indicatorCx + triangleHalfWidth,
-        fiatRowCenterY - triangleHalfHeight,
-      );
-    } else {
-      triangle.moveTo(indicatorCx, fiatRowCenterY - triangleHalfHeight);
-      triangle.lineTo(
-        indicatorCx - triangleHalfWidth,
-        fiatRowCenterY + triangleHalfHeight,
-      );
-      triangle.lineTo(
-        indicatorCx + triangleHalfWidth,
-        fiatRowCenterY + triangleHalfHeight,
-      );
-    }
-    triangle.close();
+    const dx = indicatorSize * 0.29;
+    const dy = indicatorSize * 0.24 * (isNegative ? -1 : 1);
+    const triangle = percentParagraph
+      ? Skia.Path.Polygon(
+          [
+            {x: indicatorCx, y: fiatRowCenterY - dy},
+            {x: indicatorCx - dx, y: fiatRowCenterY + dy},
+            {x: indicatorCx + dx, y: fiatRowCenterY + dy},
+          ],
+          true,
+        )
+      : null;
 
     return (
       <Group>
@@ -317,7 +298,7 @@ export const useGlassBalanceGraphics = (props: BalanceGraphicsProps) => {
           y={fiatRowCenterY - fiatParagraph.getHeight() / 2}
           width={fiatWidth + 2}
         />
-        {percentParagraph ? (
+        {percentParagraph && triangle ? (
           <>
             <Circle
               cx={indicatorCx}
@@ -387,44 +368,48 @@ export const useGlassDatePickerGraphics = (props: DatePickerGraphicsProps) => {
     const centerY = top + rowHeight / 2;
     const slots = getDatePickerSlots(screenWidth, screenHeight);
 
+    // Paragraphs paint with their own alpha. Fade the labels and pill as
+    // one layer, clipped first to the row with room for antialiased edges.
     return (
-      <Group opacity={opacity}>
-        {slots.map(slot => {
-          const active = currentGraphPeriod === slot.value;
-          const label = t(slot.value.toLowerCase()).toUpperCase();
-          const color = active ? '#2E2E2E' : '#ffffff';
-          // Shrink long translations to fit inside the pill.
-          const paragraph = buildFittedParagraph(
-            fontMgr,
-            label,
-            baseFontSize,
-            700,
-            color,
-            measureWidth,
-            slot.width - screenWidth * 0.04,
-          );
-          const labelWidth = paragraph.getLongestLine();
-          return (
-            <Group key={slot.value}>
-              {active ? (
-                <RoundedRect
-                  x={slot.left}
-                  y={top}
-                  width={slot.width}
-                  height={rowHeight}
-                  r={rowHeight / 2}
-                  color="#ffffff"
+      <Group clip={Skia.XYWHRect(0, top - 2, screenWidth, rowHeight + 4)}>
+        <Group layer={<Paint opacity={opacity} />}>
+          {slots.map(slot => {
+            const active = currentGraphPeriod === slot.value;
+            const label = t(slot.value.toLowerCase()).toUpperCase();
+            const color = active ? '#2E2E2E' : '#ffffff';
+            // Shrink long translations to fit inside the pill.
+            const paragraph = buildFittedParagraph(
+              fontMgr,
+              label,
+              baseFontSize,
+              700,
+              color,
+              measureWidth,
+              slot.width - screenWidth * 0.04,
+            );
+            const labelWidth = paragraph.getLongestLine();
+            return (
+              <Group key={slot.value}>
+                {active ? (
+                  <RoundedRect
+                    x={slot.left}
+                    y={top}
+                    width={slot.width}
+                    height={rowHeight}
+                    r={rowHeight / 2}
+                    color="#ffffff"
+                  />
+                ) : null}
+                <Paragraph
+                  paragraph={paragraph}
+                  x={slot.left + (slot.width - labelWidth) / 2}
+                  y={centerY - paragraph.getHeight() / 2}
+                  width={labelWidth + 2}
                 />
-              ) : null}
-              <Paragraph
-                paragraph={paragraph}
-                x={slot.left + (slot.width - labelWidth) / 2}
-                y={centerY - paragraph.getHeight() / 2}
-                width={labelWidth + 2}
-              />
-            </Group>
-          );
-        })}
+              </Group>
+            );
+          })}
+        </Group>
       </Group>
     );
   }, [fontMgr, screenWidth, screenHeight, top, opacity, currentGraphPeriod, t]);

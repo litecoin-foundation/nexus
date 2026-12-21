@@ -1,12 +1,12 @@
 import {useEffect, useState} from 'react';
 import {Image as RNImage} from 'react-native';
-import {Skia} from '@shopify/react-native-skia';
-import type {SkImage, SkSVG} from '@shopify/react-native-skia';
+import {Skia} from 'react-native-skia';
+import type {SkImage, SkSVG} from 'react-native-skia';
 
 import {bundledIconForKey, svgViewBoxSize} from './brandIcons';
 
 // brand logos are remote URIs or our own bundled icons, keyed by shopLogoKey;
-// decode each once for the app's life and hand the skia list a stable record
+// cache each once for the app's life and hand the skia list a stable record
 // so its row cache only resets per batch
 
 // a raster image, or an svg drawn as vectors with the size it has before
@@ -37,9 +37,6 @@ const flushSoon = () => {
 
 const svgLogo = (markup: string): ShopLogo | null => {
   const svg = Skia.SVG.MakeFromString(markup);
-  if (!svg) {
-    return null;
-  }
   let width = svg.width();
   let height = svg.height();
   if (!(width > 0 && height > 0)) {
@@ -59,8 +56,10 @@ const loadLogo = async (key: string): Promise<ShopLogo | null> => {
   // a bundled raster icon resolves to the packager in dev and the app bundle
   // in release, at the device's @2x / @3x scale
   const uri = bundled ? RNImage.resolveAssetSource(bundled.module).uri : key;
-  const image = Skia.Image.MakeImageFromEncoded(await Skia.Data.fromURI(uri));
-  return image ? {kind: 'image', image} : null;
+  // The cache holds the entire catalog. Keep compressed bytes here so Skia
+  // can decode visible logos on demand and evict their pixels under pressure.
+  const image = Skia.Image.MakeFromEncoded(await Skia.Data.fromURI(uri));
+  return {kind: 'image', image};
 };
 
 const decodeLogo = (key: string) => {
@@ -73,7 +72,10 @@ const decodeLogo = (key: string) => {
     .then(logo => {
       pending.delete(key);
       decoded.set(key, logo);
-      flushSoon();
+      // Failed decodes leave the existing fallback initial unchanged.
+      if (logo) {
+        flushSoon();
+      }
     });
 };
 
@@ -82,7 +84,7 @@ const snapshot = (keys: string[]): ShopLogoImages => {
   const out: ShopLogoImages = {};
   for (const key of keys) {
     const logo = decoded.get(key);
-    if (logo !== undefined) {
+    if (logo) {
       out[key] = logo;
       any = true;
     }

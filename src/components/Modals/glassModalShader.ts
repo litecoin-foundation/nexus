@@ -1,8 +1,10 @@
-import {processUniforms, Skia, TileMode} from '@shopify/react-native-skia';
+import {FilterMode, MipmapMode, Skia, TileMode} from 'react-native-skia';
 import type {
+  SkImage,
   SkImageFilter,
+  SkRect,
   SkRuntimeShaderBuilder,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 
 // Single-box liquid glass for the transaction detail sheet. Same pipeline as
 // glassTabShader, tuned thicker and milkier for a large frosted panel: the
@@ -12,8 +14,9 @@ export const glassModalShader = Skia.RuntimeEffect.Make(`
 uniform vec4 box;
 uniform float cornerR;
 uniform float darken;
-uniform shader image;
 uniform shader blurredImage;
+
+const float thickness = 8.0;
 
 float sdRoundedBox(in vec2 p, in vec2 b, in vec4 r) {
   r.xy = (p.x > 0.0) ? r.xy : r.zw;
@@ -51,6 +54,10 @@ float height(float sd, float thickness) {
   return sqrt(thickness * thickness - x * x);
 }
 
+vec4 frost(vec3 rgb) {
+  return vec4(mix(rgb, vec3(0.95, 0.953, 0.958), 0.55) * darken, 1.0);
+}
+
 vec4 calculateLiquidGlass(float sd, vec2 g, vec2 fragCoord) {
   // Shallow Apple-sheet glass: a narrow bevel with a gentle bend. depth is
   // the virtual distance to the content plane — keeping it small bounds the
@@ -58,7 +65,6 @@ vec4 calculateLiquidGlass(float sd, vec2 g, vec2 fragCoord) {
   // bends nearby content instead of dragging in far-away pixels. The body is
   // a perfectly uniform grey frost: no falloffs, rings or sheens that could
   // band a few pixels inside the edge.
-  float thickness = 8.0;
   float ior       = 1.5;
   float caPixels  = 3.0;
   float depth     = 12.0;
@@ -76,21 +82,13 @@ vec4 calculateLiquidGlass(float sd, vec2 g, vec2 fragCoord) {
   float rv = blurredImage.eval(base_coord - offsetPx).r;
   float gv = blurredImage.eval(base_coord).g;
   float bv = blurredImage.eval(base_coord + offsetPx).b;
-  vec4 refract_color = vec4(rv, gv, bv, 1.0);
-
-  // Near-white frost with just a whisper of cool grey.
-  vec4 glass_color = mix(refract_color, vec4(0.95, 0.953, 0.958, 1.0), 0.55);
-
-  // 1.0 = clear glass, lower = darker glass.
-  glass_color.rgb *= darken;
-
-  return glass_color;
+  return frost(vec3(rv, gv, bv));
 }
 
 vec4 render(vec2 xy) {
   float d = sdf(xy);
   if (d > 0.0) {
-    return image.eval(xy);
+    return vec4(0.0);
   } else {
     vec2 g = calculateGradient(xy);
     return calculateLiquidGlass(d, g, xy);
@@ -102,7 +100,11 @@ vec4 main(vec2 fragCoord) {
   // sheet and only supersample the anti-aliased rim.
   float dc = sdf(fragCoord);
   if (dc > 1.5) {
-    return image.eval(fragCoord);
+    return vec4(0.0);
+  }
+  // Past the bevel the normal is (0, 0, 1). All channels sample one point.
+  if (dc <= -thickness) {
+    return frost(blurredImage.eval(fragCoord).rgb);
   }
   if (dc < -1.5) {
     vec2 g = calculateGradient(fragCoord);
@@ -120,7 +122,43 @@ vec4 main(vec2 fragCoord) {
   }
   return finalColor;
 }
-`)!;
+`);
+
+// The snapshot is a filter input, never a visible layer. The wallet canvas
+// covers only the upper part of the screen. The sheet fills the rest, then
+// Skia's implicit backdrop (null) supplies the live rows and heading on top.
+export const makeGlassModalBlur = (
+  snapshot: SkImage | null,
+  bounds: SkRect | undefined,
+  width: number,
+  height: number,
+  sheetColor: string,
+  sigma: number,
+  drawsRows = false,
+) => {
+  const screen = Skia.XYWHRect(0, 0, width, height);
+  const layers: (SkImageFilter | null)[] = [
+    Skia.ImageFilter.MakeShader(Skia.Shader.MakeColor(Skia.Color(sheetColor))),
+  ];
+  if (snapshot) {
+    layers.push(
+      Skia.ImageFilter.MakeImage(
+        snapshot,
+        null,
+        bounds ?? screen,
+        FilterMode.Linear,
+        MipmapMode.None,
+      ),
+    );
+  }
+  if (drawsRows) layers.push(null);
+  return Skia.ImageFilter.MakeBlur(
+    sigma,
+    sigma,
+    TileMode.Clamp,
+    Skia.ImageFilter.MakeMerge(layers, screen),
+  );
+};
 
 // bound the shader + blur passes to the card instead of the whole layer.
 const CROP_PAD = 160;
@@ -134,15 +172,9 @@ export const makeGlassModalFilter = (
   darken: number,
 ): SkImageFilter => {
   'worklet';
-  processUniforms(
-    glassModalShader,
-    {
-      box,
-      cornerR,
-      darken,
-    },
-    builder,
-  );
+  builder.setUniform('box', box);
+  builder.setUniform('cornerR', [cornerR]);
+  builder.setUniform('darken', [darken]);
   const crop = Skia.XYWHRect(
     box[0] - CROP_PAD,
     box[1] - CROP_PAD,
@@ -159,6 +191,6 @@ export const makeGlassModalFilter = (
       // clamp so a sample just past the pad replicates edge pixels instead
       // of fading to transparent
       [Skia.ImageFilter.MakeCrop(crop, TileMode.Clamp, blurChild)],
-    )!,
-  )!;
+    ),
+  );
 };

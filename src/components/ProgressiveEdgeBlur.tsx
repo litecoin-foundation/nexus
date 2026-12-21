@@ -9,7 +9,7 @@ import {
   Rect,
   Skia,
   vec,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 
 // Adapted from react-native-edge-fade's native blur pipeline (MIT): render
 // independent Gaussian levels, then mask each result after it has been blurred.

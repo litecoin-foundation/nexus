@@ -29,8 +29,8 @@ import {
   StrokeJoin,
   useImage,
   vec,
-} from '@shopify/react-native-skia';
-import type {SkImage, SkPath} from '@shopify/react-native-skia';
+} from 'react-native-skia';
+import type {SkImage, SkPath} from 'react-native-skia';
 
 import {basicswapMarkPath} from '../assets/icons/basicswapLogo';
 import GlassTxCanvas from './GlassTxCanvas';
@@ -97,22 +97,21 @@ const buildWalletPaths = (cx: number, cy: number, s: number) => {
   );
   const claspCx = cx + bodyW * 0.26;
   const claspR = s * 0.09;
-  const filled = Skia.Path.Make();
-  filled.addRRect(rrect);
-  filled.addCircle(claspCx, cy, claspR);
-  filled.setFillType(FillType.EvenOdd);
-  const outline = Skia.Path.Make();
-  outline.addRRect(rrect);
-  outline.addCircle(claspCx, cy, claspR);
-  return {filled, outline};
+  // A stroke ignores the fill rule, so both states can share the geometry.
+  const wallet = Skia.PathBuilder.Make()
+    .addRRect(rrect)
+    .addCircle(claspCx, cy, claspR)
+    .setFillType(FillType.EvenOdd)
+    .detach();
+  return {filled: wallet, outline: wallet};
 };
 
 // BasicSwap's mark is a filled shape with lines about 5.5% of the icon, so it is
 // filled, thickened by a stroke round its edge to the stroked icons' 8.5% line,
 // and keeps that weight when selected.
 const buildSwapPaths = (cx: number, cy: number, size: number) => {
-  const mark = Skia.Path.MakeFromSVGString(basicswapMarkPath)!;
-  const bounds = mark.computeTightBounds();
+  const source = Skia.Path.MakeFromSVGString(basicswapMarkPath);
+  const bounds = source.computeTightBounds();
   const scale = (size * 20) / 24 / bounds.height;
   const transform = Skia.Matrix();
   transform.translate(
@@ -121,7 +120,7 @@ const buildSwapPaths = (cx: number, cy: number, size: number) => {
   );
   transform.scale(scale, scale);
   transform.translate(-bounds.x, -bounds.y);
-  mark.transform(transform);
+  const mark = Skia.PathBuilder.Make().addPath(source, transform).detach();
   const edge = Skia.Path.Stroke(mark, {
     width: size * 0.03,
     cap: StrokeCap.Round,
@@ -477,10 +476,8 @@ const LiquidGlassTabBar: React.FC<Props> = props => {
 
   const thumbX = useDerivedValue(() => thumbCenter.value - thumbWidth / 2);
 
-  // Published into GlassTxCanvas rather than drawn in a <Canvas> of its own:
-  // a second canvas costs a per-frame setJsiProperty hand-off on the UI thread
-  // whatever it draws, and this one is a rim, a pill and three icons.
-  // Bar-local coords; GlassTxCanvas applies the capsule transform.
+  // Share a single surface with the refracted rows. GlassTxCanvas applies
+  // the capsule transform to the rim, thumb and icons together.
   const barChrome = useMemo(
     () => (
       <>

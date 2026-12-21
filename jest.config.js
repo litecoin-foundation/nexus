@@ -1,12 +1,15 @@
 module.exports = {
   preset: 'react-native',
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
-  setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+  setupFilesAfterEnv: [
+    'react-native-webgpu/jestSetup.js',
+    '<rootDir>/jest.setup.js',
+  ],
   transform: {
     '^.+\\.(js|jsx|ts|tsx)$': 'babel-jest',
   },
   transformIgnorePatterns: [
-    'node_modules/(?!(react-native|@react-native|react-redux|@reduxjs/toolkit|immer|@shopify/flash-list|@shopify/react-native-skia|react-native-.*|@react-navigation|react-i18next|i18next|expo-.*|@expo|lottie-react-native|@bitcoinerlab|@craftzdog|@dr.pogodin|@flexa|@noble|@notifee|@react-native-async-storage|@react-native-clipboard|@react-native-community|@react-native-segmented-control|@shopify|react-native-.*)/)',
+    'node_modules/(?!(react-native|@react-native|react-redux|@reduxjs/toolkit|immer|@shopify/flash-list|react-native-.*|@react-navigation|react-i18next|i18next|expo-.*|@expo|lottie-react-native|@bitcoinerlab|@craftzdog|@dr.pogodin|@flexa|@noble|@notifee|@react-native-async-storage|@react-native-clipboard|@react-native-community|@react-native-segmented-control|@shopify)/)',
   ],
   modulePathIgnorePatterns: [
     '<rootDir>/android/',

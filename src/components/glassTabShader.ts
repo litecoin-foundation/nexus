@@ -1,8 +1,5 @@
-import {processUniforms, Skia, TileMode} from '@shopify/react-native-skia';
-import type {
-  SkImageFilter,
-  SkRuntimeShaderBuilder,
-} from '@shopify/react-native-skia';
+import {Skia, TileMode} from 'react-native-skia';
+import type {SkImageFilter, SkRuntimeShaderBuilder} from 'react-native-skia';
 
 // Multi-box liquid glass filter for the main screen.
 export const glassTabShader = Skia.RuntimeEffect.Make(`
@@ -16,18 +13,14 @@ uniform float splitProgress;
 uniform shader image;
 uniform shader blurredImage;
 
-float sdRoundedBox(in vec2 p, in vec2 b, in vec4 r) {
-  r.xy = (p.x > 0.0) ? r.xy : r.zw;
-  r.x  = (p.y > 0.0) ? r.x  : r.y;
-  vec2 q = abs(p) - b + r.x;
-  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r.x;
-}
+const float thickness = 9.0;
 
 float sdButton(vec2 xy, vec4 box) {
   vec2 center = box.xy + box.zw * 0.5;
   vec2 halfSize = max(box.zw * 0.5, vec2(0.001));
   float radius = min(cornerR, min(halfSize.x, halfSize.y));
-  return sdRoundedBox(xy - center, halfSize, vec4(radius));
+  vec2 q = abs(xy - center) - halfSize + radius;
+  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - radius;
 }
 
 // Polynomial smooth union from the reference implementation. It gives the
@@ -88,16 +81,21 @@ float height(float sd, float thickness) {
   return sqrt(thickness * thickness - x * x);
 }
 
-vec4 calculateLiquidGlass(float sd, vec2 g, vec2 fragCoord) {
+vec4 tint(vec4 color, float sd) {
+  color = mix(color, vec4(1.0), 0.10);
+  float edgeDist = clamp(-sd / 14.0, 0.0, 1.0);
+  color.rgb *= mix(0.88, 1.0, smoothstep(0.0, 1.0, edgeDist));
+  color.rgb *= darken;
+  return color;
+}
+
+vec4 calculateLiquidGlass(float sd, vec2 fragCoord) {
   // Chromatic aberration is in pixel units so the fringe doesn't scale
   // with the canvas size.
-  float thickness       = 9.0;
   float transmission    = 0.9;
   float ior             = 1.5;
   float caPixels        = 7.5;
-  float distortionScale = 1.0;
-
-  vec3 normal   = getNormal(sd, g * distortionScale, thickness);
+  vec3 normal   = getNormal(sd, calculateGradient(fragCoord), thickness);
   vec3 incident = vec3(0.0, 0.0, -1.0);
 
   float fresnel = pow(1.0 - abs(dot(incident, normal)), 3.0);
@@ -122,26 +120,15 @@ vec4 calculateLiquidGlass(float sd, vec2 g, vec2 fragCoord) {
   vec4 glass_color = mix(refract_color, reflect_color,
                          fresnel * (1.0 - transmission));
 
-  // Slight white lift on the glass body.
-  glass_color = mix(glass_color, vec4(1.0, 1.0, 1.0, 1.0), 0.10);
-
-  float shadowWidth = 14.0;
-  float edgeDist = clamp(-sd / shadowWidth, 0.0, 1.0);
-  glass_color.rgb *= mix(0.88, 1.0, smoothstep(0.0, 1.0, edgeDist));
-
-  // 1.0 = clear glass, lower = darker glass.
-  glass_color.rgb *= darken;
-
-  return glass_color;
+  return tint(glass_color, sd);
 }
 
 vec4 render(vec2 xy) {
   float d = sdf(xy);
-  vec2  g = calculateGradient(xy);
   if (d > 0.0) {
     return image.eval(xy);
   } else {
-    return calculateLiquidGlass(d, g, xy);
+    return calculateLiquidGlass(d, xy);
   }
 }
 
@@ -152,9 +139,13 @@ vec4 main(vec2 fragCoord) {
   if (dc > 1.5) {
     return image.eval(fragCoord);
   }
+  // The flat interior has a vertical normal and zero Fresnel reflection.
+  // Skip four distance probes and sample all three channels together.
+  if (dc <= -thickness) {
+    return tint(vec4(blurredImage.eval(fragCoord).rgb, 1.0), dc);
+  }
   if (dc < -1.5) {
-    vec2 g = calculateGradient(fragCoord);
-    return calculateLiquidGlass(dc, g, fragCoord);
+    return calculateLiquidGlass(dc, fragCoord);
   }
   const int samples = 4;
   float sampleStrength = 1.0 / float(samples * samples);
@@ -168,7 +159,7 @@ vec4 main(vec2 fragCoord) {
   }
   return finalColor;
 }
-`)!;
+`);
 
 const CROP_PAD = 120;
 
@@ -182,22 +173,15 @@ export const makeGlassTabFilter = (
   splitProgress = -1,
 ): SkImageFilter => {
   'worklet';
-  processUniforms(
-    glassTabShader,
-    {
-      // Every slot must be filled — a missing uniform is a runtime error, not
-      // a default. Unused ones repeat b0, and a box unioned with itself adds
-      // nothing to the SDF, so a caller passes only the boxes it has.
-      b0: boxes[0],
-      b1: boxes[1] ?? boxes[0],
-      b2: boxes[2] ?? boxes[0],
-      b3: boxes[3] ?? boxes[0],
-      cornerR,
-      darken,
-      splitProgress,
-    },
-    builder,
-  );
+  // Pass the four existing arrays directly to the builder. Unused slots
+  // repeat b0 because a box unioned with itself adds nothing to the SDF.
+  builder.setUniform('b0', boxes[0]);
+  builder.setUniform('b1', boxes[1] ?? boxes[0]);
+  builder.setUniform('b2', boxes[2] ?? boxes[0]);
+  builder.setUniform('b3', boxes[3] ?? boxes[0]);
+  builder.setUniform('cornerR', [cornerR]);
+  builder.setUniform('darken', [darken]);
+  builder.setUniform('splitProgress', [splitProgress]);
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -224,6 +208,6 @@ export const makeGlassTabFilter = (
       // clamp so a sample just past the pad replicates edge pixels instead
       // of fading to transparent
       [Skia.ImageFilter.MakeCrop(crop, TileMode.Clamp, blurChild)],
-    )!,
-  )!;
+    ),
+  );
 };

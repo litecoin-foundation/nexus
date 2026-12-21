@@ -2,9 +2,9 @@
 // Copyright (c) Samuel Scheit
 // MIT License
 
-import { useCallback, useEffect, useMemo } from 'react';
-import {Skia} from '@shopify/react-native-skia';
-import type {SkCanvas, SkPicture} from '@shopify/react-native-skia';
+import {useCallback, useEffect, useMemo} from 'react';
+import {Skia} from 'react-native-skia';
+import type {SkCanvas, SkPicture} from 'react-native-skia';
 import {
   runOnUI,
   useAnimatedReaction,
@@ -67,9 +67,7 @@ const DEFAULT_CACHE_LIMIT = 120;
 
 export const emptyPicture = () => {
   'worklet';
-  const recorder = Skia.PictureRecorder();
-  recorder.beginRecording();
-  return recorder.finishRecordingAsPicture();
+  return Skia.Picture.MakeEmpty();
 };
 
 export const useSkiaList = <T, B, C>(
@@ -91,6 +89,7 @@ export const useSkiaList = <T, B, C>(
     cacheLimit = DEFAULT_CACHE_LIMIT,
   } = params;
 
+  const recorder = useMemo(() => Skia.PictureRecorder(), []);
   const picture = useSharedValue<SkPicture>(useMemo(emptyPicture, []));
   const contentHeight = useSharedValue(0);
 
@@ -110,9 +109,6 @@ export const useSkiaList = <T, B, C>(
   const built = useSharedValue<Record<string, B>>({});
   const builtOrder = useSharedValue<string[]>([]);
 
-  // The incremental cursor. firstY is the content-space top of firstIndex.
-  const firstIndex = useSharedValue(0);
-  const firstY = useSharedValue(0);
   // Range covered by the current picture; -1 forces the first record.
   const drawnFrom = useSharedValue(-1);
   const drawnTo = useSharedValue(-1);
@@ -140,14 +136,7 @@ export const useSkiaList = <T, B, C>(
     heights.value = nextHeights;
     tops.value = nextTops;
     contentHeight.value = y;
-  }, [
-    items,
-    ctx,
-    heights,
-    tops,
-    contentHeight,
-    measureItem,
-  ]);
+  }, [items, ctx, heights, tops, contentHeight, measureItem]);
 
   const getBuilt = useCallback(
     (item: T, index: number, key: string) => {
@@ -169,7 +158,7 @@ export const useSkiaList = <T, B, C>(
   // through a large wallet would otherwise retain every paragraph it ever
   // shaped.
   const evict = useCallback(
-    (from: number, to: number) => {
+    (from: number, to: number, prevFrom: number, prevTo: number) => {
       'worklet';
       const order = builtOrder.value;
       if (order.length <= cacheLimit) {
@@ -180,6 +169,13 @@ export const useSkiaList = <T, B, C>(
       const keep: Record<string, true> = {};
       for (let i = from; i <= to; i++) {
         keep[keyExtractor(list[i], i)] = true;
+      }
+      // Only the previous and current windows need to survive. A large
+      // jump must not walk every skipped row just to protect two pictures.
+      for (let i = prevFrom; i >= 0 && i <= prevTo; i++) {
+        if (i < from || i > to) {
+          keep[keyExtractor(list[i], i)] = true;
+        }
       }
       const kept: string[] = [];
       for (let i = 0; i < order.length; i++) {
@@ -212,12 +208,38 @@ export const useSkiaList = <T, B, C>(
     [picture, retired],
   );
 
+  const rowAt = useCallback(
+    (contentY: number) => {
+      'worklet';
+      const rowTops = tops.value;
+      const rowHeights = heights.value;
+      let lo = 0;
+      let hi = rowTops.length - 1;
+      let found = rowTops.length - 1;
+      while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (rowTops[mid] + rowHeights[mid] > contentY) {
+          found = mid;
+          hi = mid - 1;
+        } else {
+          lo = mid + 1;
+        }
+      }
+      return found;
+    },
+    [tops, heights],
+  );
+
   const redrawItems = useCallback(() => {
     'worklet';
     const list = items.value;
     const rowHeights = heights.value;
 
-    if (!active.value || list.length === 0 || rowHeights.length !== list.length) {
+    if (
+      !active.value ||
+      list.length === 0 ||
+      rowHeights.length !== list.length
+    ) {
       if (pictureHasRows.value) {
         drawnFrom.value = -1;
         drawnTo.value = -1;
@@ -227,60 +249,39 @@ export const useSkiaList = <T, B, C>(
       return;
     }
 
-    const top = scrollY.value - headerOffset.value - overscan;
-    const bottom = top + viewport.value + overscan * 2;
-
-    // Walk the cursor back over rows that came into view above, then forward
-    // over rows that left below it. Both loops run at most as many steps as
-    // rows crossed since the last call, which for a scroll is zero or one.
-    let index = firstIndex.value;
-    let y = firstY.value;
-    if (index >= list.length) {
-      index = list.length - 1;
-      y = tops.value[index];
-    }
-    while (index > 0 && y > top) {
-      index -= 1;
-      y -= rowHeights[index];
-    }
-    while (index < list.length - 1 && y + rowHeights[index] < top) {
-      y += rowHeights[index];
-      index += 1;
-    }
-    firstIndex.value = index;
-    firstY.value = y;
-
-    let last = index;
-    let lastY = y + rowHeights[index];
-    while (last < list.length - 1 && lastY < bottom) {
-      last += 1;
-      lastY += rowHeights[last];
-    }
-
-    if (index === drawnFrom.value && last === drawnTo.value) {
+    // Scroll by transforming the existing picture until half the overscan
+    // is consumed. Most frames need no row search, shaping or recording.
+    const top = scrollY.value - headerOffset.value;
+    const bottom = top + viewport.value;
+    const from = drawnFrom.value;
+    const to = drawnTo.value;
+    const rowTops = tops.value;
+    const buffer = overscan / 2;
+    if (
+      from >= 0 &&
+      (from === 0 || top - buffer >= rowTops[from]) &&
+      (to === list.length - 1 ||
+        bottom + buffer <= rowTops[to] + rowHeights[to])
+    ) {
       return;
     }
-    // The picture being replaced stays alive one more generation (see publish),
-    // so its rows have to survive this eviction too.
-    const heldFrom = drawnFrom.value === -1 ? index : drawnFrom.value;
-    const heldTo = drawnTo.value === -1 ? last : drawnTo.value;
+
+    const index = rowAt(top - overscan);
+    const last = rowAt(bottom + overscan);
     drawnFrom.value = index;
     drawnTo.value = last;
 
     const context_ = ctx.value;
-    const recorder = Skia.PictureRecorder();
     const canvas = recorder.beginRecording();
-    let rowY = y;
     for (let i = index; i <= last; i++) {
       const item = list[i];
       const key = keyExtractor(item, i);
-      drawItem(canvas, item, getBuilt(item, i, key), i, rowY, context_);
-      rowY += rowHeights[i];
+      drawItem(canvas, item, getBuilt(item, i, key), i, rowTops[i], context_);
     }
     pictureHasRows.value = true;
     publish(recorder.finishRecordingAsPicture());
 
-    evict(Math.min(index, heldFrom), Math.max(last, heldTo));
+    evict(index, last, from, to);
   }, [
     items,
     heights,
@@ -289,8 +290,8 @@ export const useSkiaList = <T, B, C>(
     scrollY,
     headerOffset,
     viewport,
-    firstIndex,
-    firstY,
+    recorder,
+    rowAt,
     drawnFrom,
     drawnTo,
     pictureHasRows,
@@ -314,8 +315,6 @@ export const useSkiaList = <T, B, C>(
       builtOrder.value = [];
       items.value = nextItems;
       ctx.value = nextContext;
-      firstIndex.value = 0;
-      firstY.value = 0;
       drawnFrom.value = -1;
       drawnTo.value = -1;
       measureAll();
@@ -326,8 +325,6 @@ export const useSkiaList = <T, B, C>(
       builtOrder,
       items,
       ctx,
-      firstIndex,
-      firstY,
       drawnFrom,
       drawnTo,
       measureAll,
@@ -357,27 +354,6 @@ export const useSkiaList = <T, B, C>(
       redrawItems();
     },
     [redrawItems],
-  );
-
-  const rowAt = useCallback(
-    (contentY: number) => {
-      'worklet';
-      const rowTops = tops.value;
-      let lo = 0;
-      let hi = rowTops.length - 1;
-      let found = rowTops.length - 1;
-      while (lo <= hi) {
-        const mid = Math.floor((lo + hi) / 2);
-        if (rowTops[mid] + heights.value[mid] > contentY) {
-          found = mid;
-          hi = mid - 1;
-        } else {
-          lo = mid + 1;
-        }
-      }
-      return found;
-    },
-    [tops, heights],
   );
 
   const rowBounds = useCallback(

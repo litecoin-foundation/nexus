@@ -13,7 +13,7 @@ import {
   rrect,
   useImage,
   vec,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import React, {useEffect, useContext, useMemo} from 'react';
 import {ImageSourcePropType, Pressable, StyleSheet} from 'react-native';
 import {

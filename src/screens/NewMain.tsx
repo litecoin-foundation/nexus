@@ -39,13 +39,13 @@ import MainIntroOverlay, {
 import GlassTabSelector from '../components/GlassTabSelector';
 import Receive from '../components/Cards/Receive';
 import Send from '../components/Cards/Send';
+import {useSendCardLink} from '../components/Cards/useSendCardLink';
 import Buy from '../components/Cards/Buy';
 import Sell from '../components/Cards/Sell';
 import PlasmaModal from './../components/Modals/PlasmaModal';
 import GlassTxDetailModal from './../components/Modals/GlassTxDetailModal';
-import GlassBottomSheet, {
-  CARD_SWAP_DELAY,
-} from '../components/GlassBottomSheet';
+import GlassBottomSheet from '../components/GlassBottomSheet';
+import {useWalletCardSwap} from '../animations/useWalletCardSwap';
 import {
   DRAG_STRIP_HEIGHT_RATIO,
   GlassTxRowModels,
@@ -71,7 +71,7 @@ import LoadingIndicator from '../components/LoadingIndicator';
 import {useAppDispatch, useAppSelector} from '../store/hooks';
 import {sendOnchainPayment, txDetailSelector} from '../reducers/transaction';
 import {flattenGroupedTransactions} from '../utils/groupTransactions';
-import {unsetDeeplink, decodeAppDeeplink} from '../reducers/deeplinks';
+import {decodeAppDeeplink} from '../reducers/deeplinks';
 import {setOpenedNotification} from '../reducers/settings';
 import {sleep} from '../utils/poll';
 import {validate as validateLtcAddress} from '../utils/validate';
@@ -85,10 +85,6 @@ import {
 } from '../animations/useNewMainAnims';
 import {useMainLayout} from '../animations/useMainLayout';
 import {MainStackParamList} from '../navigation/types';
-
-interface URIHandlerRef {
-  handleURI: (data: string) => void;
-}
 
 interface Props {
   navigation: any;
@@ -130,7 +126,7 @@ const TxListComponent: React.FC<TxListComponentProps> = memo(props => {
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
   const insets = useSafeAreaInsets();
 
-  const {onDragUpdate, onEndTrigger} = makeSheetSnapHandlers({
+  const {onDragStart, onDragUpdate, onEndTrigger} = makeSheetSnapHandlers({
     mainSheetsTranslationY,
     mainSheetsTranslationYStart,
     folded: isBottomSheetFolded,
@@ -139,6 +135,7 @@ const TxListComponent: React.FC<TxListComponentProps> = memo(props => {
     topInset: insets.top,
   });
   const titleDragGesture = Gesture.Pan()
+    .onStart(onDragStart)
     .onUpdate(e => {
       'worklet';
       onDragUpdate(e.translationY);
@@ -289,8 +286,7 @@ const NewMain: React.FC<Props> = props => {
   const tabBarActivity = useSharedValue(0);
   const txListScrollY = useSharedValue(0);
   const txListHeaderOffset = useSharedValue(0);
-  // card swap fade, shared by the native cards and the canvas underlay
-  const cardSwapOpacity = useSharedValue(0);
+  const {displayedTab, cardSwapOpacity} = useWalletCardSwap(activeTab);
   const tabBarIdleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const contentTouchStart = useRef({x: 0, y: 0});
 
@@ -323,22 +319,13 @@ const NewMain: React.FC<Props> = props => {
     [],
   );
 
-  // skia rows sit above the sheet, so returning rows wait out the card fade;
-  // hiding is derived so the tap's own render does it
-  const [walletRowsReady, setWalletRowsReady] = useState(activeTab === 0);
-  const showTxRows = walletRowsReady && activeTab === 0;
+  const showTxRows = displayedTab === 0;
   useEffect(() => {
-    if (activeTab !== 0) {
-      // clear the scroll now, a remount effect would land after the first
-      // frame had already drawn from it
+    // Reset only once the old list has faded away.
+    if (!showTxRows) {
       txListScrollY.value = 0;
     }
-    const timeout = setTimeout(
-      () => setWalletRowsReady(activeTab === 0),
-      CARD_SWAP_DELAY,
-    );
-    return () => clearTimeout(timeout);
-  }, [activeTab, txListScrollY]);
+  }, [showTxRows, txListScrollY]);
 
   const [isBottomSheetFolded, setBottomSheetFolded] = useState(true);
   // sheet cards unfold over the sheet
@@ -515,8 +502,6 @@ const NewMain: React.FC<Props> = props => {
     payment(flexaAssetAccounts, paymentCallback);
   }, [flexaAssetAccounts, paymentCallback]);
 
-  const sendCardRef = useRef<URIHandlerRef>(null);
-
   const setTransactionIndex = useCallback(
     (newTxIndex: number) => {
       selectTransaction(transactions[newTxIndex]);
@@ -592,18 +577,11 @@ const NewMain: React.FC<Props> = props => {
     }
   }, [deeplinkSet, uri, navigation]);
 
-  useEffect(() => {
-    const callHandleURI = async () => {
-      // Wait for Send to mount before forwarding the URI.
-      await sleep(500);
-      sendCardRef.current?.handleURI(uri);
-    };
-
-    if (activeTab === 4 && deeplinkSet && uri.startsWith('litecoin:')) {
-      callHandleURI();
-      dispatch(unsetDeeplink());
-    }
-  }, [activeTab, uri, deeplinkSet, dispatch]);
+  const sendCardRef = useSendCardLink({
+    uri: deeplinkSet ? uri : '',
+    requested: activeTab === 4,
+    displayed: displayedTab === 4,
+  });
 
   // the navigator's header for this route stays blank; the wallet's own
   // header is <MainHeader /> below
@@ -731,7 +709,8 @@ const NewMain: React.FC<Props> = props => {
         cardOpacity={cardSwapOpacity}
         folded={isBottomSheetFolded}
         foldUnfold={foldUnfoldBottomSheet}
-        activeTab={activeTab}
+        activeTab={displayedTab}
+        requestedTab={activeTab}
         buyViewComponent={
           <Buy navigation={navigation} containerHeight={cardHeight} />
         }
@@ -756,6 +735,8 @@ const NewMain: React.FC<Props> = props => {
       isBottomSheetFolded,
       foldUnfoldBottomSheet,
       activeTab,
+      displayedTab,
+      sendCardRef,
       route,
       navigation,
       styles.dragStrip,

@@ -1,7 +1,7 @@
 import {useContext, useEffect, useMemo, useState} from 'react';
 import {Image as RNImage} from 'react-native';
-import {Skia} from '@shopify/react-native-skia';
-import type {SkImage} from '@shopify/react-native-skia';
+import {Skia} from 'react-native-skia';
+import type {SkImage} from 'react-native-skia';
 import {useTranslation} from 'react-i18next';
 
 import {useAppSelector} from '../store/hooks';
@@ -202,7 +202,7 @@ export const makeCachedSkiaIcons = (
     load ??= Promise.all(
       keys.map(key =>
         Skia.Data.fromURI(RNImage.resolveAssetSource(modules[key]).uri).then(
-          data => Skia.Image.MakeImageFromEncoded(data),
+          data => Skia.Image.MakeFromEncodedAsync(data),
         ),
       ),
     )

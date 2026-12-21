@@ -6,7 +6,7 @@ import React, {
   useState,
 } from 'react';
 import type {DerivedValue, SharedValue} from 'react-native-reanimated';
-import type {SkPicture} from '@shopify/react-native-skia';
+import type {CanvasRef, SkPicture} from 'react-native-skia';
 
 import type {GlassTxRowModels} from './GlassTxRows';
 import type {ShopRowModels} from './GiftCardShop/GlassShopRows';
@@ -119,6 +119,13 @@ const SetRowsLayerContext = createContext<
   (layer: GlassRowsLayer | null) => void
 >(() => {});
 
+// The top half lives inside the wallet screen, the rows above the navigator.
+// The unlock overlay needs to see the first presentation of both surfaces.
+export const WalletCanvasesContext = createContext<{
+  backdrop: React.RefObject<CanvasRef | null>;
+  rows: React.RefObject<CanvasRef | null>;
+} | null>(null);
+
 export const GlassChromeProvider: React.FC<{children: React.ReactNode}> = ({
   children,
 }) => {
@@ -127,6 +134,13 @@ export const GlassChromeProvider: React.FC<{children: React.ReactNode}> = ({
   const [swap, setSwap] = useState<GlassSwapFeed | null>(null);
   const [search, setSearch] = useState<GlassSearchFeed | null>(null);
   const [rowsLayer, setRowsLayer] = useState<GlassRowsLayer | null>(null);
+  const canvases = useMemo(
+    () => ({
+      backdrop: React.createRef<CanvasRef>(),
+      rows: React.createRef<CanvasRef>(),
+    }),
+    [],
+  );
   return (
     <SetSwapContext.Provider value={setSwap}>
       <SwapFeedContext.Provider value={swap}>
@@ -138,7 +152,9 @@ export const GlassChromeProvider: React.FC<{children: React.ReactNode}> = ({
                   <ShopFeedContext.Provider value={shop}>
                     <SearchFeedContext.Provider value={search}>
                       <RowsLayerContext.Provider value={rowsLayer}>
-                        {children}
+                        <WalletCanvasesContext.Provider value={canvases}>
+                          {children}
+                        </WalletCanvasesContext.Provider>
                       </RowsLayerContext.Provider>
                     </SearchFeedContext.Provider>
                   </ShopFeedContext.Provider>

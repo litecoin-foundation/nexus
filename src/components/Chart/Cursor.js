@@ -8,7 +8,7 @@ import {
   RoundedRect,
   Text,
   matchFont,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import {
   useSharedValue,
   useDerivedValue,

@@ -15,14 +15,13 @@ import {
   Path,
   Line,
   vec,
-  Skia,
   Group,
   DashPathEffect,
   LinearGradient,
   RoundedRect,
   Text,
   matchFont,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import Animated, {
   useSharedValue,
   withTiming,
@@ -46,6 +45,7 @@ import {
   resetCursor,
   EMPTY_LUT,
 } from './glassChartCursor';
+import {useChartPaths} from './Chart/useChartPaths';
 import {monthSelector} from '../reducers/ticker';
 import {walletBalanceHistorySelector} from '../reducers/transaction';
 import {updateCursorValue, setCursorSelected} from '../reducers/chart';
@@ -53,6 +53,7 @@ import {triggerMediumFeedback, triggerSelectionFeedback} from '../utils/haptic';
 import {ScreenSizeContext} from '../context/screenSize';
 
 const d3 = {shape};
+const EMPTY_DATA = [];
 
 const lesterDown = require('../assets/images/lester-down.png');
 const lesterFlat = require('../assets/images/lester-flat.png');
@@ -70,10 +71,11 @@ const useGlassChartScales = (width, height) => {
   const priceData = useSelector(state => monthSelector(state));
   const balanceData = useSelector(state => walletBalanceHistorySelector(state));
 
-  const data = chartMode === 'balance' ? balanceData || [] : priceData || [];
+  const data =
+    (chartMode === 'balance' ? balanceData : priceData) ?? EMPTY_DATA;
 
   return useMemo(() => {
-    if (data === undefined || data.length === 0) {
+    if (data.length === 0) {
       const defaultScale = scale.scaleLinear().range([0, width]).domain([0, 1]);
       return {data: [], xScale: defaultScale, yScale: defaultScale};
     }
@@ -128,43 +130,8 @@ const useGlassChartModel = (width, height) => {
 export const useGlassChartGraphics = ({width, height, chartTop, opacity}) => {
   const model = useGlassChartModel(width, height);
 
-  const [line, setLine] = useState({line: '', area: ''});
-
-  const animationValue = useSharedValue(0);
-  const gradientOpacity = useSharedValue(0);
-
-  useEffect(() => {
-    setLine({line: model.line, area: model.area});
-  }, [model.line, model.area]);
-
-  useEffect(() => {
-    animationValue.value = 0;
-    gradientOpacity.value = 0;
-    animationValue.value = withTiming(1, {duration: 1000});
-    gradientOpacity.value = withDelay(500, withTiming(1, {duration: 500}));
-  }, [line, animationValue, gradientOpacity]);
-
-  const linePath = useMemo(() => {
-    if (!line.line) {
-      return null;
-    }
-    return Skia.Path.MakeFromSVGString(line.line);
-  }, [line.line]);
-
-  const areaPath = useMemo(() => {
-    if (!line.area) {
-      return null;
-    }
-    return Skia.Path.MakeFromSVGString(line.area);
-  }, [line.area]);
-
-  const animatedDashOffset = useDerivedValue(() => {
-    return 2400 * (1 - animationValue.value);
-  });
-
-  const animatedGradientOpacity = useDerivedValue(() => {
-    return gradientOpacity.value;
-  });
+  const {linePath, areaPath, animatedDashOffset, animatedGradientOpacity} =
+    useChartPaths(model);
 
   return useMemo(
     () => (
@@ -236,13 +203,8 @@ const getPillFont = () =>
     fontWeight: '700',
   }));
 
-// Transparent gesture layer for cursor scrubbing; the graph itself is
-// drawn by the backdrop canvas.
-// The cursor is drawn by LiquidGlassBackdrop's canvas rather than one of its
-// own: every extra <Canvas> costs a per-frame setJsiProperty hand-off on the UI
-// thread whatever it draws, and mounting one per fold also builds a fresh
-// TextureView. chartTop puts it in backdrop coords, matching
-// useGlassChartGraphics.
+// The cursor shares the chart canvas and its coordinates, so folding the
+// chart never needs to mount an extra native view.
 export const useGlassChartCursorGraphics = ({chartTop}) => {
   const chartMode = useSelector(state => state.settings.chartMode);
   const font = getPillFont();
@@ -291,7 +253,14 @@ export const useGlassChartCursorGraphics = ({chartTop}) => {
         </>
       )}
       <Circle cx={0} cy={0} r={6} style="fill" color="#1D67E8" />
-      <Circle cx={0} cy={0} r={6} style="stroke" strokeWidth={4} color="white" />
+      <Circle
+        cx={0}
+        cy={0}
+        r={6}
+        style="stroke"
+        strokeWidth={4}
+        color="white"
+      />
     </Group>
   );
 };

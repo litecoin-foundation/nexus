@@ -3,7 +3,7 @@
 // MIT LICENSE
 // Copyright (c) 2024 Alireza Hadjar
 
-import {useRSXformBuffer, Canvas, Atlas} from '@shopify/react-native-skia';
+import {useRSXformBuffer, Canvas, Atlas} from 'react-native-skia';
 import {forwardRef, useCallback, useEffect, useImperativeHandle} from 'react';
 import {StyleSheet, useWindowDimensions, View} from 'react-native';
 import {

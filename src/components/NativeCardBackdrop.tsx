@@ -1,14 +1,14 @@
-import React, {useCallback, useEffect, useRef} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef} from 'react';
 import {PixelRatio, View} from 'react-native';
 import type {LayoutChangeEvent} from 'react-native';
-import {makeImageFromView} from '@shopify/react-native-skia';
 import {
   runOnJS,
-  runOnUI,
   SharedValue,
   useAnimatedReaction,
 } from 'react-native-reanimated';
+import {useGPU} from 'react-native-skia';
 
+import {captureViewImage} from './captureViewImage';
 import {useNativeCardBackdrop} from './cardUnderlay';
 import {prepareNativeCardBackdrop} from './nativeCardBackdropTexture';
 import type {PreparedCardBackdrop} from './nativeCardBackdropTexture';
@@ -30,10 +30,8 @@ interface Props {
   expandedY: number;
 }
 
-// UIKit's view capture blocks the main thread. Capture only after the sheet
-// AND the card fade have settled, never on mount, close, or drag start. Keep
-// two prepared textures for returning to Send/Receive without another capture
-// on the animation path. These images are inputs to the lens, not visible UI.
+// View capture runs on the UI thread. Wait for both sheet and card to settle
+// and reuse two prepared textures during the Send/Receive transitions.
 const NativeCardBackdrop: React.FC<Props> = ({
   children,
   activeTab,
@@ -46,7 +44,12 @@ const NativeCardBackdrop: React.FC<Props> = ({
   const pixelRatio = PixelRatio.get();
   const view = useRef<View>(null);
   const layout = useRef({width: 0, height: 0});
-  const cache = useRef(new Map<number, PreparedCardBackdrop>());
+  // Textures belong to their GPU device. Discard them if it is replaced.
+  const gpu = useGPU();
+  const cache = useMemo(
+    () => (gpu.isAvailable ? new Map<number, PreparedCardBackdrop>() : null),
+    [gpu],
+  );
   const generation = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ready = useRef(false);
@@ -60,29 +63,14 @@ const NativeCardBackdrop: React.FC<Props> = ({
     }
   }, []);
 
-  const publish = useCallback(
-    (token: number, prepared: PreparedCardBackdrop | null) => {
-      if (!prepared) {
-        return;
-      }
-      if (token !== generation.current) {
-        prepared.image.dispose();
-        return;
-      }
-      cache.current.delete(activeTab);
-      cache.current.set(activeTab, prepared);
-      if (cache.current.size > CACHE_SIZE) {
-        cache.current.delete(cache.current.keys().next().value!);
-      }
-      // Let Skia release evicted textures when existing filters finish.
-      backdrop.value = prepared;
-    },
-    [activeTab, backdrop],
-  );
-
   const scheduleCapture = useCallback(() => {
     cancelCapture();
-    if (!ready.current || activeTab === 0 || requestedTab !== activeTab) {
+    if (
+      !cache ||
+      !ready.current ||
+      activeTab === 0 ||
+      requestedTab !== activeTab
+    ) {
       return;
     }
     const token = generation.current;
@@ -99,24 +87,33 @@ const NativeCardBackdrop: React.FC<Props> = ({
         return;
       }
       try {
-        const image = await makeImageFromView(view);
-        if (!image || token !== generation.current) {
-          image?.dispose();
-          return;
-        }
-        runOnUI(() => {
-          'worklet';
-          // A drag can start while UIKit is finishing the idle capture.
-          const settled = isCardSettled(
-            sheetY.value,
-            expandedY,
-            cardOpacity.value,
+        const capture = await captureViewImage(view, {width, height});
+        try {
+          // A drag can start before the UI reaction reaches JS.
+          if (
+            token !== generation.current ||
+            !isCardSettled(sheetY.value, expandedY, cardOpacity.value)
+          ) {
+            return;
+          }
+          // Graphite shares textures across threads. Record the blur here
+          // and publish the finished texture without a UI worklet round trip.
+          const prepared = prepareNativeCardBackdrop(
+            capture.image,
+            width,
+            height,
+            pixelRatio,
           );
-          const prepared = settled
-            ? prepareNativeCardBackdrop(image, width, height, pixelRatio)
-            : null;
-          runOnJS(publish)(token, prepared);
-        })();
+          cache.delete(activeTab);
+          cache.set(activeTab, prepared);
+          if (cache.size > CACHE_SIZE) {
+            cache.delete(cache.keys().next().value!);
+          }
+          // Let Skia release evicted textures when existing filters finish.
+          backdrop.value = prepared;
+        } finally {
+          capture.dispose();
+        }
       } catch {
         // A failed idle refresh leaves the last prepared frame available.
       }
@@ -129,7 +126,8 @@ const NativeCardBackdrop: React.FC<Props> = ({
     cardOpacity,
     expandedY,
     pixelRatio,
-    publish,
+    cache,
+    backdrop,
   ]);
 
   const onReady = useCallback(
@@ -157,33 +155,30 @@ const NativeCardBackdrop: React.FC<Props> = ({
   );
 
   useEffect(() => {
-    const cached = cache.current.get(activeTab);
+    const cached = cache?.get(activeTab);
     backdrop.value = cached?.pixelRatio === pixelRatio ? cached : null;
     return () => {
-      cancelCapture();
       backdrop.value = null;
     };
-  }, [activeTab, pixelRatio, backdrop, cancelCapture]);
+  }, [activeTab, pixelRatio, backdrop, cache]);
 
   useEffect(() => {
-    if (requestedTab !== activeTab) {
-      ready.current = false;
-      cancelCapture();
-    }
-  }, [requestedTab, activeTab, cancelCapture]);
+    scheduleCapture();
+    return cancelCapture;
+  }, [scheduleCapture, cancelCapture]);
 
   const onLayout = useCallback(
     (event: LayoutChangeEvent) => {
       layout.current = event.nativeEvent.layout;
       const {width, height} = layout.current;
-      const cached = cache.current.get(activeTab);
+      const cached = cache?.get(activeTab);
       if (cached && (cached.width !== width || cached.height !== height)) {
-        cache.current.delete(activeTab);
+        cache?.delete(activeTab);
         backdrop.value = null;
       }
       scheduleCapture();
     },
-    [activeTab, backdrop, scheduleCapture],
+    [activeTab, backdrop, cache, scheduleCapture],
   );
 
   return (

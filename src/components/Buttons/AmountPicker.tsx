@@ -14,7 +14,7 @@ import {
   matchFont,
   Text as SkiaText,
   useFont,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import {defaultButtonSpring} from '../../theme/spring';
 
 import TranslateText from '../../components/TranslateText';

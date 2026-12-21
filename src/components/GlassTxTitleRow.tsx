@@ -1,5 +1,5 @@
 import React, {useContext, useMemo} from 'react';
-import {Group, Image, Paragraph, Rect, Skia} from '@shopify/react-native-skia';
+import {Group, Image, Paragraph, Rect, Skia} from 'react-native-skia';
 import {useTranslation} from 'react-i18next';
 
 import {buildParagraph, useSatoshiFontMgr} from './GlassBalanceGraphics';

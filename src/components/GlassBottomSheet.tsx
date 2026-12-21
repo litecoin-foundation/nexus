@@ -1,4 +1,4 @@
-import React, {useEffect, useState, useContext} from 'react';
+import React, {useEffect, useContext} from 'react';
 import {Platform, StyleSheet, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
@@ -23,7 +23,6 @@ import NativeCardBackdrop from './NativeCardBackdrop';
 
 export const SHEET_FOLD_ANIM_MS = 200;
 export const SHEET_TOP_RADIUS_RATIO = 0.03;
-export const CARD_SWAP_DELAY = 155;
 export const CARD_SWAP_SETTLE_MS = 600;
 
 interface Props {
@@ -40,6 +39,7 @@ interface Props {
   folded: boolean;
   foldUnfold: (isFolded: boolean) => void;
   activeTab: number;
+  requestedTab: number;
 }
 
 interface CardProps {
@@ -68,6 +68,7 @@ const GlassBottomSheet: React.FC<Props> = props => {
     folded,
     foldUnfold,
     activeTab,
+    requestedTab,
   } = props;
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
@@ -79,7 +80,7 @@ const GlassBottomSheet: React.FC<Props> = props => {
     insets.top,
   );
 
-  const {onDragUpdate, onEndTrigger} = makeSheetSnapHandlers({
+  const {onDragStart, onDragUpdate, onEndTrigger} = makeSheetSnapHandlers({
     mainSheetsTranslationY,
     mainSheetsTranslationYStart,
     folded,
@@ -89,6 +90,7 @@ const GlassBottomSheet: React.FC<Props> = props => {
   });
 
   const headerGesture = Gesture.Pan()
+    .onStart(onDragStart)
     .onUpdate(e => {
       'worklet';
       onDragUpdate(e.translationY);
@@ -100,6 +102,7 @@ const GlassBottomSheet: React.FC<Props> = props => {
     basePanGesture.activeOffsetY([-15, 15]);
   }
   const panGesture = basePanGesture
+    .onStart(onDragStart)
     .onUpdate(e => {
       'worklet';
       onDragUpdate(e.translationY);
@@ -113,43 +116,17 @@ const GlassBottomSheet: React.FC<Props> = props => {
   });
 
   useEffect(() => {
-    if (folded) {
-      mainSheetsTranslationY.value = withTiming(FOLD_SHEET_POINT, {
-        duration: SHEET_FOLD_ANIM_MS,
-      });
-      setTimeout(() => {
-        mainSheetsTranslationYStart.value = FOLD_SHEET_POINT;
-      }, SHEET_FOLD_ANIM_MS);
-    } else {
-      mainSheetsTranslationY.value = withTiming(UNFOLD_SHEET_POINT, {
-        duration: SHEET_FOLD_ANIM_MS,
-      });
-      setTimeout(() => {
-        mainSheetsTranslationYStart.value = UNFOLD_SHEET_POINT;
-      }, SHEET_FOLD_ANIM_MS);
-    }
-    /* eslint-disable react-hooks/exhaustive-deps */
-  }, [folded, mainSheetsTranslationY, mainSheetsTranslationYStart]);
+    const target = folded ? FOLD_SHEET_POINT : UNFOLD_SHEET_POINT;
+    mainSheetsTranslationY.value = withTiming(target, {
+      duration: SHEET_FOLD_ANIM_MS,
+    });
+  }, [folded, FOLD_SHEET_POINT, UNFOLD_SHEET_POINT, mainSheetsTranslationY]);
 
   const animatedCardOpacityStyle = useAnimatedStyle(() => {
     return {
       opacity: cardOpacity.value,
     };
   });
-
-  const [delayedActiveTab, setDelayedActiveTab] = useState(activeTab);
-
-  useEffect(() => {
-    if (delayedActiveTab === activeTab) {
-      cardOpacity.value = withTiming(1, {duration: 300});
-      return;
-    }
-    cardOpacity.value = withTiming(0, {duration: 150});
-    const timeout = setTimeout(() => {
-      setDelayedActiveTab(activeTab);
-    }, CARD_SWAP_DELAY);
-    return () => clearTimeout(timeout);
-  }, [activeTab, delayedActiveTab, cardOpacity]);
 
   return (
     <Animated.View style={[styles.bottomSheet, bottomSheetAnimatedStyle]}>
@@ -161,8 +138,8 @@ const GlassBottomSheet: React.FC<Props> = props => {
         </GestureDetector>
         <Animated.View style={animatedCardOpacityStyle}>
           <NativeCardBackdrop
-            activeTab={delayedActiveTab}
-            requestedTab={activeTab}
+            activeTab={activeTab}
+            requestedTab={requestedTab}
             sheetY={mainSheetsTranslationY}
             cardOpacity={cardOpacity}
             expandedY={UNFOLD_SHEET_POINT}>
@@ -172,7 +149,7 @@ const GlassBottomSheet: React.FC<Props> = props => {
               sellView={sellViewComponent}
               sendView={sendViewComponent}
               receiveView={receiveViewComponent}
-              activeTab={delayedActiveTab}
+              activeTab={activeTab}
               panGesture={panGesture}
             />
           </NativeCardBackdrop>

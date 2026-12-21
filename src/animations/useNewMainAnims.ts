@@ -74,6 +74,13 @@ export const makeSheetSnapHandlers = (config: SheetSnapConfig) => {
     foldUnfold(isFolded);
   };
 
+  // A finger can take over mid-animation. The last completed snap point
+  // is then stale, so anchor every new drag to the visible sheet.
+  const onDragStart = () => {
+    'worklet';
+    mainSheetsTranslationYStart.value = mainSheetsTranslationY.value;
+  };
+
   const onDragUpdate = (translationY: number) => {
     'worklet';
     const y = translationY + mainSheetsTranslationYStart.value;
@@ -125,7 +132,7 @@ export const makeSheetSnapHandlers = (config: SheetSnapConfig) => {
     }
   };
 
-  return {onDragUpdate, onEndTrigger};
+  return {onDragStart, onDragUpdate, onEndTrigger};
 };
 
 // Height of the top half: folded it floats above the sheet; unfolded it

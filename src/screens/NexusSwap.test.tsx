@@ -67,7 +67,7 @@ jest.mock('../components/FoldedSkinView', () => ({
   SKIN_GRADIENT_COLORS: ['blue', 'black'],
   SKIN_GRADIENT_LOCATIONS: [0, 1],
 }));
-jest.mock('@shopify/react-native-skia', () => ({
+jest.mock('react-native-skia', () => ({
   Skia: {
     PictureRecorder: () => ({
       beginRecording: () => ({}),

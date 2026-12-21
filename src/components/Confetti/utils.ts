@@ -3,7 +3,7 @@
 // MIT LICENSE
 // Copyright (c) 2024 Alireza Hadjar
 
-import {vec} from '@shopify/react-native-skia';
+import {vec} from 'react-native-skia';
 import {RANDOM_INITIAL_Y_JIGGLE} from './constants';
 
 export const getRandomBoolean = () => {

@@ -1,6 +1,6 @@
 import React, {useContext} from 'react';
 import {Dimensions, StyleSheet, View} from 'react-native';
-import {Canvas, LinearGradient, Rect, vec} from '@shopify/react-native-skia';
+import {Canvas, LinearGradient, Rect, vec} from 'react-native-skia';
 import {v4 as uuidv4} from 'uuid';
 
 import {ScreenSizeContext} from '../../context/screenSize';

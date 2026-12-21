@@ -6,7 +6,7 @@ import {
   RoundedRect,
   Shadow,
   interpolateColors,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import {
   useDerivedValue,
   useSharedValue,

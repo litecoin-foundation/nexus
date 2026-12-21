@@ -4,6 +4,7 @@ import {StackNavigationProp} from '@react-navigation/stack';
 import {WalletState} from 'react-native-nitro-lndltc';
 
 import Auth from '../../components/Auth';
+import {preloadSatoshiFontMgr} from '../../components/GlassBalanceGraphics';
 import {UnlockPhase} from '../../components/PasscodeInput';
 import {requestMainIntro} from '../../components/MainIntroOverlay';
 import ScreenHeader, {
@@ -84,6 +85,8 @@ const AuthScreen: React.FC<Props> = props => {
   useEffect(() => {
     if (unlockPhase === 'waiting') {
       waveStartRef.current = Date.now();
+      // Load the wallet's shared fonts during the wave without delaying unlock.
+      preloadSatoshiFontMgr();
     }
   }, [unlockPhase]);
 

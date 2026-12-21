@@ -8,7 +8,7 @@ import {
   RoundedRect,
   LinearGradient,
   vec,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 
 import TranslateText from '../TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';

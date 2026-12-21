@@ -1,4 +1,4 @@
-import React, {useContext, useEffect, useMemo, useState} from 'react';
+import React, {useContext, useEffect, useMemo} from 'react';
 import {PixelRatio, StyleSheet} from 'react-native';
 import {
   BackdropFilter,
@@ -12,13 +12,12 @@ import {
   Rect,
   Skia,
   TileMode,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import {
   type DerivedValue,
   Easing,
   Extrapolation,
   interpolate,
-  runOnJS,
   SharedValue,
   useDerivedValue,
   useSharedValue,
@@ -64,6 +63,7 @@ import {
 } from './GlassTxTitleRow';
 import {
   useGlassRowsLayerPublisher,
+  WalletCanvasesContext,
   type GlassSwapFeed,
 } from './glassChromeFeeds';
 import {
@@ -157,9 +157,8 @@ interface Props {
   pressScale: SharedValue<number>;
   // 0 resting, 1 hidden; drives the capsule, shadow and frost
   hideProgress: SharedValue<number>;
-  // The bar's rim, thumb and icons, in bar-local coords. Drawn here rather
-  // than in their own <Canvas>: every extra canvas costs a per-frame
-  // setJsiProperty hand-off on the UI thread (~4ms), regardless of content.
+  // Keep the bar's rim, thumb and icons in the same Graphite frame as the
+  // underlying rows so the refraction and bar move together.
   barChrome?: React.ReactNode;
 }
 
@@ -186,6 +185,7 @@ const GlassTxCanvas: React.FC<Props> = props => {
   } = props;
 
   const insets = useSafeAreaInsets();
+  const canvases = useContext(WalletCanvasesContext);
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
   const pixelRatio = PixelRatio.get();
@@ -217,38 +217,18 @@ const GlassTxCanvas: React.FC<Props> = props => {
     'rgba(0, 0, 0, 0.1)',
   );
 
-  // rows fade + drift in when returning home, fade out before the incoming
-  // card becomes visible
-  const [rowsMounted, setRowsMounted] = useState(showTxList);
-  const rowsOpacity = useSharedValue(showTxList ? 1 : 0);
-  const rowsDrift = useSharedValue(0);
+  // The native sheet owns the fade. Drift only on the return to the list.
+  const rowsDrift = useSharedValue(showTxList ? 0 : 12);
   useEffect(() => {
-    if (showTxList) {
-      setRowsMounted(true);
-      if (!rowsMounted) {
-        rowsOpacity.value = 0;
-        rowsDrift.value = 12;
-        rowsDrift.value = withTiming(0, {
-          duration: 300,
-          easing: Easing.out(Easing.cubic),
-        });
-      }
-      rowsOpacity.value = withTiming(1, {duration: 250});
-      return;
-    }
-    if (rowsMounted) {
-      rowsOpacity.value = withTiming(0, {duration: 120}, finished => {
-        if (finished) {
-          runOnJS(setRowsMounted)(false);
-        }
-      });
-    }
-  }, [showTxList, rowsMounted, rowsOpacity, rowsDrift]);
+    rowsDrift.value = showTxList
+      ? withTiming(0, {duration: 300, easing: Easing.out(Easing.cubic)})
+      : 12;
+  }, [showTxList, rowsDrift]);
 
   // records visible rows into a UI-thread picture while scrolling
   // tx details retain declarative static rows
   const rowContext = useGlassTxRowContext();
-  const rowsReady = rowsMounted && rowContext !== null;
+  const rowsReady = showTxList && rowContext !== null;
   const skiaList = useSkiaList({
     ...glassTxRowCallbacks,
     data: rowsReady ? rowModels.models : EMPTY_ROWS,
@@ -296,8 +276,13 @@ const GlassTxCanvas: React.FC<Props> = props => {
   const walletMotion = useDerivedValue(() => [
     {translateY: TAB_HEADER_RISE * walletCover.value},
   ]);
+  // Pictures and paragraphs carry their own paints. Fade the opaque list
+  // and title together with a sheet-colour fill, including during card swaps.
+  const rowsCover = useDerivedValue(
+    () => 1 - cardSwapOpacity.value * (1 - walletCover.value),
+  );
   const walletClip = useDerivedValue(() =>
-    walletCover.value < 1
+    rowsCover.value < 1
       ? Skia.XYWHRect(0, 0, SCREEN_WIDTH, bandBottom)
       : emptyRect,
   );
@@ -437,10 +422,14 @@ const GlassTxCanvas: React.FC<Props> = props => {
     [bandTop, SCREEN_WIDTH, bandBottom],
   );
 
-  // Keep the blur tree mounted across form updates, but give it no pixels
-  // to filter before the first measurement or during native editing.
+  // An empty clip also skips the three offscreen blur layers while the bar
+  // is hidden. A group opacity of zero alone still records those layers.
   const frostClip = useDerivedValue(() =>
-    showWallet || showShop || walletCover.value < 1 || swapClip.value.height > 0
+    hideProgress.value < 1 &&
+    (showWallet ||
+      showShop ||
+      walletCover.value < 1 ||
+      swapClip.value.height > 0)
       ? bandClip
       : emptyRect,
   );
@@ -497,15 +486,25 @@ const GlassTxCanvas: React.FC<Props> = props => {
     [pixelRatio],
   );
   const emptyGlassFilter = useMemo(() => Skia.ImageFilter.MakeEmpty(), []);
-  const glassFilter = useDerivedValue(() => {
-    const scale =
+  // Keep the filter independent of the list sheet's animated translation
+  // until it actually has a native texture to move.
+  const nativeOffsetY = useDerivedValue(() =>
+    showWallet && !underlayCoversCard && nativeBackdrop.value
+      ? (mainSheetsTranslationY.value + cardTopInSheet - canvasTop) * pixelRatio
+      : 0,
+  );
+  const barScale = useDerivedValue(
+    () =>
       pressScale.value *
       interpolate(
         contentActivity.value,
         [0, 1],
         [1, SCROLLING_SCALE],
         Extrapolation.CLAMP,
-      );
+      ),
+  );
+  const glassFilter = useDerivedValue(() => {
+    const scale = barScale.value;
     const width = barWidth * scale;
     const height = barHeight * scale;
     const x = (SCREEN_WIDTH - width) / 2;
@@ -524,12 +523,7 @@ const GlassTxCanvas: React.FC<Props> = props => {
       : 0;
     const nativeImage =
       snapshot && opacity > 0
-        ? Skia.ImageFilter.MakeOffset(
-            0,
-            (mainSheetsTranslationY.value + cardTopInSheet - canvasTop) *
-              pixelRatio,
-            snapshot.filter,
-          )
+        ? Skia.ImageFilter.MakeOffset(0, nativeOffsetY.value, snapshot.filter)
         : emptyGlassFilter;
     return makeGlassTabBarFilter(
       shaderBuilder,
@@ -544,14 +538,7 @@ const GlassTxCanvas: React.FC<Props> = props => {
 
   // Same rect the glass filter uses, as a transform from bar-local coords.
   const barTransform = useDerivedValue(() => {
-    const scale =
-      pressScale.value *
-      interpolate(
-        contentActivity.value,
-        [0, 1],
-        [1, SCROLLING_SCALE],
-        Extrapolation.CLAMP,
-      );
+    const scale = barScale.value;
     return [
       {translateX: (SCREEN_WIDTH - barWidth * scale) / 2},
       {
@@ -577,12 +564,16 @@ const GlassTxCanvas: React.FC<Props> = props => {
       {showWallet && fullCardUnderlay ? (
         <Rect rect={bandClip} color={SHEET_BACKGROUND} />
       ) : null}
-      {!sliding && rowsMounted ? (
-        <Group clip={walletClip} opacity={rowsOpacity} transform={walletMotion}>
+      {!sliding && showTxList ? (
+        <Group clip={walletClip} transform={walletMotion}>
           {rowsNode ? (
             <>
               {!fullCardUnderlay ? (
-                <Rect rect={bandClip} color={SHEET_BACKGROUND} />
+                <Rect
+                  rect={bandClip}
+                  color={SHEET_BACKGROUND}
+                  opacity={cardSwapOpacity}
+                />
               ) : null}
               <Group clip={listClip}>
                 <Group transform={contentTransform}>
@@ -592,7 +583,7 @@ const GlassTxCanvas: React.FC<Props> = props => {
                 <Rect
                   rect={listClip}
                   color={SHEET_BACKGROUND}
-                  opacity={walletCover}
+                  opacity={rowsCover}
                 />
               </Group>
             </>
@@ -607,7 +598,7 @@ const GlassTxCanvas: React.FC<Props> = props => {
                   width={SCREEN_WIDTH}
                   height={SCREEN_HEIGHT * TX_TITLE_ROW_HEIGHT_RATIO}
                   color={SHEET_BACKGROUND}
-                  opacity={walletCover}
+                  opacity={rowsCover}
                 />
               </Group>
             </Group>
@@ -640,11 +631,11 @@ const GlassTxCanvas: React.FC<Props> = props => {
   );
 
   const hasContent =
-    !!swapForm || showShop || rowsMounted || (showWallet && !!underlayContent);
+    !!swapForm || showShop || showTxList || (showWallet && !!underlayContent);
   const styles = getStyles(SCREEN_WIDTH, canvasTop, bandBottom);
 
   return (
-    <Canvas style={styles.canvas} pointerEvents="none">
+    <Canvas ref={canvases?.rows} style={styles.canvas} pointerEvents="none">
       {sceneContent}
       <Group clip={frostClip}>
         {hasContent ? (

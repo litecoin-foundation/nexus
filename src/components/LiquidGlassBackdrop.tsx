@@ -13,7 +13,7 @@ import {
   Skia,
   TileMode,
   vec,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import {
   Extrapolation,
   interpolate,
@@ -23,6 +23,7 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {ScreenSizeContext} from '../context/screenSize';
+import {WalletCanvasesContext} from './glassChromeFeeds';
 import {
   CARD_FOLD_RADIUS_RATIO,
   getFoldedTopHalfHeight,
@@ -198,6 +199,7 @@ const LiquidGlassBackdrop: React.FC<Props> = props => {
   } = props;
 
   const insets = useSafeAreaInsets();
+  const canvases = useContext(WalletCanvasesContext);
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
   // The parent is fixed at the folded card height and clips, so a full-screen
@@ -381,7 +383,7 @@ const LiquidGlassBackdrop: React.FC<Props> = props => {
   });
 
   return (
-    <Canvas style={styles.canvas} pointerEvents="none">
+    <Canvas ref={canvases?.backdrop} style={styles.canvas} pointerEvents="none">
       {online ? (
         <Rect x={0} y={0} width={SCREEN_WIDTH} height={CANVAS_HEIGHT}>
           <RadialGradient

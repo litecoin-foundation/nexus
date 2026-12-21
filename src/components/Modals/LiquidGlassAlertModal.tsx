@@ -6,37 +6,17 @@ import React, {
   useCallback,
   useMemo,
 } from 'react';
-import {
-  View,
-  StyleSheet,
-  InteractionManager,
-  LayoutChangeEvent,
-} from 'react-native';
+import {View, StyleSheet, LayoutChangeEvent} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
   ReduceMotion,
-  useDerivedValue,
 } from 'react-native-reanimated';
-import {
-  Canvas,
-  Rect,
-  RoundedRect,
-  LinearGradient,
-  BackdropFilter,
-  ImageFilter,
-  Image as SkiaImage,
-  Skia,
-  TileMode,
-  processUniforms,
-  makeImageFromView,
-  vec,
-} from '@shopify/react-native-skia';
-import type {SkImage} from '@shopify/react-native-skia';
 
-import {liquidGlassShader} from './liquidGlassShader';
+import {useModalSnapshot} from './useModalSnapshot';
+import {LiquidGlassModalSurface} from './LiquidGlassModalSurface';
 import TranslateText from '../../components/TranslateText';
 import SecondaryRoundButton from '../Buttons/SecondaryRoundButton';
 import {ScreenSizeContext} from '../../context/screenSize';
@@ -54,7 +34,6 @@ interface Props {
   contentViewRef?: React.RefObject<View | null>;
 }
 
-const FALLBACK_GRADIENT = ['#0A1628', '#122B5C', '#0E1F3C'];
 // 1.0 = clear glass, <1.0 = darker/smoked glass. Slightly darkened so the
 // alert reads as distinct from the content behind it.
 const GLASS_DARKEN = 0.3;
@@ -86,112 +65,40 @@ export default function LiquidGlassAlertModal({
   const modalLeft = (SCREEN_WIDTH - modalWidth) / 2;
   const modalTop = (SCREEN_HEIGHT - modalHeight) / 2;
 
-  const [capturedImage, setCapturedImage] = useState<SkImage | null>(null);
-  const capturedRef = useRef<SkImage | null>(null);
-
-  const captureScreen = useCallback(async () => {
-    if (contentViewRef?.current) {
-      try {
-        const img = await makeImageFromView(contentViewRef);
-        capturedRef.current = img;
-        setCapturedImage(prev => {
-          if (prev && prev !== img) {
-            prev.dispose?.();
-          }
-          return img;
-        });
-      } catch {
-        setCapturedImage(null);
-      }
-    }
-  }, [contentViewRef]);
-
-  useEffect(() => {
-    return () => {
-      capturedRef.current?.dispose?.();
-      capturedRef.current = null;
-    };
-  }, []);
-
-  const glassFilter = useDerivedValue(() => {
-    const builder = Skia.RuntimeShaderBuilder(liquidGlassShader);
-    processUniforms(
-      liquidGlassShader,
-      {
-        size: [modalWidth, modalHeight],
-        cornerR: cornerRadius,
-        resolution: [modalWidth, modalHeight],
-        darken: GLASS_DARKEN,
-      },
-      builder,
-    );
-    return Skia.ImageFilter.MakeRuntimeShaderWithChildren(
-      builder,
-      0,
-      ['blurredImage'],
-      [Skia.ImageFilter.MakeBlur(8, 8, TileMode.Clamp)],
-    )!;
-  });
+  const {snapshot, isMounted, release} = useModalSnapshot(
+    isVisible,
+    contentViewRef,
+  );
 
   const scale = useSharedValue(0.95);
   const modalOpacity = useSharedValue(0);
   const contentOpacity = useSharedValue(0);
   const backdropOpacity = useSharedValue(0);
 
-  const [isMounted, setMounted] = useState(false);
   const revealed = useRef(false);
-  const animTimeout = useRef<NodeJS.Timeout | undefined>(undefined);
-  const captureTask = useRef<{cancel: () => void} | undefined>(undefined);
-  const captureRaf = useRef<number | undefined>(undefined);
-
   useEffect(() => {
-    let cancelled = false;
-    if (isVisible) {
-      // Defer until the native view tree is attached — calling
-      // makeImageFromView during the launch/mount burst throws an uncatchable
-      // native "Could not find view with tag" crash. Snapshot the background
-      // BEFORE mounting the modal (while it still renders null), so the liquid
-      // glass refracts the real screen behind it rather than the modal's own
-      // dim backdrop. Only then mount the (still-transparent) content, which
-      // measures its height and triggers the reveal below.
-      captureTask.current = InteractionManager.runAfterInteractions(() => {
-        captureRaf.current = requestAnimationFrame(async () => {
-          if (cancelled) {
-            return;
-          }
-          await captureScreen();
-          if (cancelled) {
-            return;
-          }
-          setMounted(true);
-        });
-      });
-    } else {
-      scale.value = withTiming(0.95, {duration: 200});
-      modalOpacity.value = withTiming(0, {duration: 200});
-      contentOpacity.value = withTiming(0, {duration: 150});
-      backdropOpacity.value = withTiming(0, {duration: 200});
-      animTimeout.current = setTimeout(() => {
-        setMounted(false);
-        capturedRef.current = null;
-        setCapturedImage(prev => {
-          prev?.dispose?.();
-          return null;
-        });
-        setModalHeight(0);
-        revealed.current = false;
-      }, 250);
+    if (isVisible || !isMounted) {
+      return;
     }
-    return () => {
-      cancelled = true;
-      clearTimeout(animTimeout.current);
-      captureTask.current?.cancel();
-      if (captureRaf.current !== undefined) {
-        cancelAnimationFrame(captureRaf.current);
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isVisible]);
+    revealed.current = false;
+    scale.value = withTiming(0.95, {duration: 200});
+    modalOpacity.value = withTiming(0, {duration: 200});
+    contentOpacity.value = withTiming(0, {duration: 150});
+    backdropOpacity.value = withTiming(0, {duration: 200});
+    const timer = setTimeout(() => {
+      release();
+      setModalHeight(0);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [
+    isVisible,
+    isMounted,
+    release,
+    scale,
+    modalOpacity,
+    contentOpacity,
+    backdropOpacity,
+  ]);
 
   // Reveal once the content has been mounted and measured, so the glass
   // surface animates in at its final size.
@@ -264,38 +171,17 @@ export default function LiquidGlassAlertModal({
           },
           animatedModalStyle,
         ]}>
-        {/* Liquid glass surface */}
-        <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-          {capturedImage ? (
-            <SkiaImage
-              image={capturedImage}
-              x={-modalLeft}
-              y={-modalTop}
-              width={SCREEN_WIDTH}
-              height={SCREEN_HEIGHT}
-              fit="cover"
-            />
-          ) : (
-            <Rect x={0} y={0} width={modalWidth} height={modalHeight}>
-              <LinearGradient
-                start={vec(0, 0)}
-                end={vec(modalWidth, modalHeight)}
-                colors={FALLBACK_GRADIENT}
-              />
-            </Rect>
-          )}
-          <BackdropFilter filter={<ImageFilter filter={glassFilter} />} />
-          <RoundedRect
-            x={0.5}
-            y={0.5}
-            width={modalWidth - 1}
-            height={modalHeight - 1}
-            r={cornerRadius - 0.5}
-            style="stroke"
-            strokeWidth={0.5}
-            color="rgba(255, 255, 255, 0.3)"
+        {modalHeight > 0 ? (
+          <LiquidGlassModalSurface
+            snapshot={snapshot}
+            left={modalLeft}
+            top={modalTop}
+            width={modalWidth}
+            height={modalHeight}
+            cornerRadius={cornerRadius}
+            darken={GLASS_DARKEN}
           />
-        </Canvas>
+        ) : null}
 
         {/* Content on the glass surface — drives the modal height */}
         <Animated.View

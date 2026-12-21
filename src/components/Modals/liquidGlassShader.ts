@@ -1,4 +1,4 @@
-import {Skia} from '@shopify/react-native-skia';
+import {Skia} from 'react-native-skia';
 
 export const liquidGlassShader = Skia.RuntimeEffect.Make(`
 uniform vec2 size;
@@ -7,6 +7,8 @@ uniform vec2 resolution;
 uniform float darken;
 uniform shader image;
 uniform shader blurredImage;
+
+const float shadowWidth = 30.0;
 
 float sdRoundedBox(in vec2 p, in vec2 b, in vec4 r) {
   r.xy = (p.x > 0.0) ? r.xy : r.zw;
@@ -77,7 +79,6 @@ vec4 calculateLiquidGlass(float sd, vec2 g, vec2 fragCoord) {
 
   glass_color = mix(glass_color, vec4(1.0, 1.0, 1.0, 1.0), 0.10);
 
-  float shadowWidth = 30.0;
   float edgeDist = clamp(-sd / shadowWidth, 0.0, 1.0);
   glass_color.rgb *= mix(0.88, 1.0, smoothstep(0.0, 1.0, edgeDist));
 
@@ -89,11 +90,10 @@ vec4 calculateLiquidGlass(float sd, vec2 g, vec2 fragCoord) {
 
 vec4 render(vec2 xy) {
   float d = sdf(xy);
-  vec2  g = calculateGradient(xy);
   if (d > 0.0) {
     return image.eval(xy);
   } else {
-    return calculateLiquidGlass(d, g, xy);
+    return calculateLiquidGlass(d, calculateGradient(xy), xy);
   }
 }
 
@@ -103,6 +103,11 @@ vec4 main(vec2 fragCoord) {
   float dc = sdf(fragCoord);
   if (dc > 1.5) {
     return image.eval(fragCoord);
+  }
+  // The flat interior has neither refraction nor edge shadow.
+  if (dc <= -shadowWidth) {
+    vec3 rgb = blurredImage.eval(fragCoord).rgb;
+    return vec4(mix(rgb, vec3(1.0), 0.10) * darken, 1.0);
   }
   if (dc < -1.5) {
     vec2 g = calculateGradient(fragCoord);
@@ -120,5 +125,4 @@ vec4 main(vec2 fragCoord) {
   }
   return finalColor;
 }
-`)!;
-
+`);

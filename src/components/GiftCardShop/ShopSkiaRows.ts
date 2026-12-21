@@ -6,7 +6,7 @@ import {
   StrokeCap,
   TextAlign,
   TileMode,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import type {
   SkCanvas,
   SkImage,
@@ -14,7 +14,7 @@ import type {
   SkParagraph,
   SkPath,
   SkTypefaceFontProvider,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 
 import {getShopRowLayout, ShopRowModel} from './GlassShopRows';
 import type {ShopLogoImages} from './shopLogoImages';
@@ -137,6 +137,22 @@ const measureItem = (model: ShopRowModel) => {
   return model.height;
 };
 
+// Shape a fallback initial only if this row will actually paint it.
+const buildInitial = (model: ShopRowModel, context: ShopRowContext) => {
+  'worklet';
+  if (context.logos[model.logoKey] || !model.initial) {
+    return undefined;
+  }
+  return buildParagraph(
+    context.fontMgr,
+    model.initial,
+    context.screenHeight * 0.02,
+    700,
+    '#8E8E93',
+    context.screenWidth,
+  );
+};
+
 // paragraph shaping is cached per row
 const buildItem = (
   model: ShopRowModel,
@@ -198,14 +214,7 @@ const buildItem = (
           layout.titleMaxWidth,
           clamp,
         ),
-        initial: buildParagraph(
-          fontMgr,
-          model.initial,
-          screenHeight * 0.02,
-          700,
-          '#8E8E93',
-          screenWidth,
-        ),
+        initial: buildInitial(model, context!),
       };
       if (model.discount) {
         built.discount = buildParagraph(
@@ -248,14 +257,7 @@ const buildItem = (
           AMOUNT_TEXT,
           screenWidth,
         ),
-        initial: buildParagraph(
-          fontMgr,
-          model.initial,
-          screenHeight * 0.02,
-          700,
-          '#8E8E93',
-          screenWidth,
-        ),
+        initial: buildInitial(model, context!),
       };
       if (model.status) {
         built.status = buildParagraph(
@@ -360,7 +362,7 @@ const drawLogo = (
       canvas.save();
       canvas.translate(left, top);
       canvas.scale(scale, scale);
-      canvas.drawSvg(logo.svg, width, height);
+      canvas.drawSVG(logo.svg, width, height);
       canvas.restore();
     } else {
       canvas.drawImageRect(
@@ -700,7 +702,7 @@ export const useShopRowContext = (
   const paints = useMemo(() => makePaints(screenHeight), [screenHeight]);
   // parsed once; the draw worklet only transforms it into the badge box
   const discountBadge = useMemo(
-    () => Skia.Path.MakeFromSVGString(DISCOUNT_BADGE_PATH) ?? Skia.Path.Make(),
+    () => Skia.Path.MakeFromSVGString(DISCOUNT_BADGE_PATH),
     [],
   );
   // computed once; the draw worklets read it off the context per row

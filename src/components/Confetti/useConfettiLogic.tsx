@@ -5,13 +5,7 @@
 
 import {useDerivedValue, type SharedValue} from 'react-native-reanimated';
 import type {ConfettiProps} from './types';
-import {
-  useTexture,
-  Group,
-  RoundedRect,
-  rect,
-  Circle,
-} from '@shopify/react-native-skia';
+import {useTexture, Group, RoundedRect, rect} from 'react-native-skia';
 
 type Strict<T> = T extends undefined ? never : T;
 

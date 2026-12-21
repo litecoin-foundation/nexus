@@ -20,7 +20,7 @@ import {
   useImage,
   Fill,
   Group,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,

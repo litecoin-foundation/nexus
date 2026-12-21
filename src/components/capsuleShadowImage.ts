@@ -1,5 +1,5 @@
-import {BlurStyle, Skia} from '@shopify/react-native-skia';
-import type {SkImage} from '@shopify/react-native-skia';
+import {BlurStyle, Skia} from 'react-native-skia';
+import type {SkImage, SkSurface} from 'react-native-skia';
 
 // BlurMask re-rasterizes the path and blurs it on the CPU on every canvas
 // frame; pre-rendering the shadow once turns the per-frame cost into a plain
@@ -22,27 +22,32 @@ export const getCapsuleShadowImage = (
     return hit;
   }
   const pad = Math.ceil(blurSigma * 3);
-  const surface = Skia.Surface.Make(
-    Math.ceil(width + pad * 2),
-    Math.ceil(height + pad * 2),
-  );
-  if (!surface) {
+  // Keep this tiny, app-lifetime cache usable after a GPU device reset.
+  let surface: SkSurface | undefined;
+  try {
+    surface = Skia.Surface.MakeRaster(
+      Math.ceil(width + pad * 2),
+      Math.ceil(height + pad * 2),
+    );
+    const paint = Skia.Paint();
+    paint.setColor(Skia.Color(color));
+    paint.setMaskFilter(
+      Skia.MaskFilter.MakeBlur(BlurStyle.Normal, blurSigma, true),
+    );
+    surface
+      .getCanvas()
+      .drawRRect(
+        Skia.RRectXY(Skia.XYWHRect(pad, pad, width, height), radius, radius),
+        paint,
+      );
+    const entry = {image: surface.makeImageSnapshot(), pad};
+    cache.set(key, entry);
+    return entry;
+  } catch {
+    // Surface creation throws in v3. Leave out just the optional shadow.
     cache.set(key, null);
     return null;
+  } finally {
+    surface?.dispose();
   }
-  const paint = Skia.Paint();
-  paint.setColor(Skia.Color(color));
-  paint.setMaskFilter(
-    Skia.MaskFilter.MakeBlur(BlurStyle.Normal, blurSigma, true),
-  );
-  surface
-    .getCanvas()
-    .drawRRect(
-      Skia.RRectXY(Skia.XYWHRect(pad, pad, width, height), radius, radius),
-      paint,
-    );
-  const entry = {image: surface.makeImageSnapshot(), pad};
-  surface.dispose();
-  cache.set(key, entry);
-  return entry;
 };

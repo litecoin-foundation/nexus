@@ -1,12 +1,12 @@
 import {useContext, useMemo} from 'react';
-import {PaintStyle, Skia} from '@shopify/react-native-skia';
+import {PaintStyle, Skia} from 'react-native-skia';
 import type {
   SkCanvas,
   SkImage,
   SkPaint,
   SkParagraph,
   SkTypefaceFontProvider,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 
 import {buildParagraph, useSatoshiFontMgr} from './GlassBalanceGraphics';
 import {
@@ -230,18 +230,18 @@ const drawItem = (
     const ringR = (circleSize - 6) / 2;
     const sweep =
       (Math.min(Math.max(model.confs, 0), CONFIRMED_AT) / CONFIRMED_AT) * 360;
-    const ring = Skia.Path.Make();
-    ring.addArc(
-      {
-        x: pad + circleSize / 2 - ringR,
-        y: cy - ringR,
-        width: ringR * 2,
-        height: ringR * 2,
-      },
+    canvas.drawArc(
+      Skia.XYWHRect(
+        pad + circleSize / 2 - ringR,
+        cy - ringR,
+        ringR * 2,
+        ringR * 2,
+      ),
       -90,
       sweep,
+      false,
+      paints.ring,
     );
-    canvas.drawPath(ring, paints.ring);
   }
 
   const meta = built.meta!;

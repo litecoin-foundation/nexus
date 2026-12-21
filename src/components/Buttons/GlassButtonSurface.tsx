@@ -5,7 +5,7 @@ import {
   LinearGradient,
   RoundedRect,
   vec,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 
 import {getCapsuleShadowImage} from '../capsuleShadowImage';
 

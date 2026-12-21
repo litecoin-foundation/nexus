@@ -1,6 +1,6 @@
 import React, {useEffect} from 'react';
 import {StyleSheet} from 'react-native';
-import {Canvas, Group, Picture} from '@shopify/react-native-skia';
+import {Canvas, Group, Picture} from 'react-native-skia';
 import {
   SharedValue,
   useDerivedValue,

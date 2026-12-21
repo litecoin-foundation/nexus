@@ -1,5 +1,5 @@
 import {useContext, useMemo} from 'react';
-import {Skia} from '@shopify/react-native-skia';
+import {Skia} from 'react-native-skia';
 import {
   SharedValue,
   useDerivedValue,

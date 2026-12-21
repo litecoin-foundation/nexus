@@ -1,11 +1,4 @@
-import React, {
-  useEffect,
-  useState,
-  useRef,
-  useContext,
-  useMemo,
-  memo,
-} from 'react';
+import React, {useRef, useContext, useMemo, memo} from 'react';
 import * as shape from 'd3-shape';
 import * as array from 'd3-array';
 import {
@@ -13,27 +6,22 @@ import {
   Path,
   Line,
   vec,
-  Skia,
   Group,
   DashPathEffect,
   LinearGradient,
-} from '@shopify/react-native-skia';
-import {
-  useSharedValue,
-  withTiming,
-  withDelay,
-  useDerivedValue,
-} from 'react-native-reanimated';
+} from 'react-native-skia';
 import * as scale from 'd3-scale';
 import {useSelector} from 'react-redux';
 
 import Cursor from './Cursor';
+import {useChartPaths} from './useChartPaths';
 import {monthSelector} from '../../reducers/ticker';
 import {walletBalanceHistorySelector} from '../../reducers/transaction';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 
 const d3 = {shape};
+const EMPTY_DATA = [];
 
 const Chart = ({triggerLester}) => {
   const {width, height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
@@ -45,17 +33,14 @@ const Chart = ({triggerLester}) => {
 
   // Use balance data when in balance mode, otherwise use price data
   // Ensure data is always an array, never null/undefined
-  const data = chartMode === 'balance' ? balanceData || [] : priceData || [];
+  const data =
+    (chartMode === 'balance' ? balanceData : priceData) ?? EMPTY_DATA;
 
-  const [line, setLine] = useState({line: '', area: ''});
   const x = useRef(null);
   const y = useRef(null);
 
-  const animationValue = useSharedValue(0);
-  const gradientOpacity = useSharedValue(0);
-
   const processedLine = useMemo(() => {
-    if (data === undefined || data.length === 0) {
+    if (data.length === 0) {
       // Still initialize scales even with empty data
       // This ensures Lester animation can check for their existence
       const defaultScale = scale.scaleLinear().range([0, width]).domain([0, 1]);
@@ -97,38 +82,8 @@ const Chart = ({triggerLester}) => {
     return {line: calcLine, area: calcArea};
   }, [data, width, height]);
 
-  useEffect(() => {
-    setLine(processedLine);
-  }, [processedLine]);
-
-  useEffect(() => {
-    animationValue.value = 0;
-    gradientOpacity.value = 0;
-    animationValue.value = withTiming(1, {duration: 1000});
-    gradientOpacity.value = withDelay(500, withTiming(1, {duration: 500}));
-  }, [line, animationValue, gradientOpacity]);
-
-  const linePath = useMemo(() => {
-    if (!line.line) {
-      return null;
-    }
-    return Skia.Path.MakeFromSVGString(line.line);
-  }, [line.line]);
-
-  const areaPath = useMemo(() => {
-    if (!line.area) {
-      return null;
-    }
-    return Skia.Path.MakeFromSVGString(line.area);
-  }, [line.area]);
-
-  const animatedDashOffset = useDerivedValue(() => {
-    return 2400 * (1 - animationValue.value);
-  });
-
-  const animatedGradientOpacity = useDerivedValue(() => {
-    return gradientOpacity.value;
-  });
+  const {linePath, areaPath, animatedDashOffset, animatedGradientOpacity} =
+    useChartPaths(processedLine);
 
   const Graph = useMemo(
     () => (

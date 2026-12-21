@@ -21,8 +21,8 @@ import {
   TextAlign,
   useImage,
   vec,
-} from '@shopify/react-native-skia';
-import type {SkParagraph, SkPath} from '@shopify/react-native-skia';
+} from 'react-native-skia';
+import type {SkParagraph, SkPath} from 'react-native-skia';
 import type {SharedValue} from 'react-native-reanimated';
 import {
   cancelAnimation,
@@ -70,7 +70,7 @@ const buildQrPath = (value: string, size: number): SkPath => {
       }
     }
   }
-  return Skia.Path.MakeFromSVGString(d) ?? Skia.Path.Make();
+  return Skia.Path.MakeFromSVGString(d);
 };
 
 interface HitRect {
@@ -493,9 +493,9 @@ const GlassReceive: React.FC<Props> = ({containerHeight}) => {
   const spinTransform = useDerivedValue(() => [{rotate: spin.value}]);
   const spinnerArc = useMemo(() => {
     const r = SCREEN_HEIGHT * 0.028;
-    const path = Skia.Path.Make();
-    path.addArc(Skia.XYWHRect(-r, -r, r * 2, r * 2), 0, 270);
-    return path;
+    return Skia.PathBuilder.Make()
+      .addArc(Skia.XYWHRect(-r, -r, r * 2, r * 2), 0, 270)
+      .detach();
   }, [SCREEN_HEIGHT]);
 
   const closeInfoModal = useCallback(() => setInfoModalVisible(false), []);

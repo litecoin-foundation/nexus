@@ -391,7 +391,7 @@ const GlassTransactionList: React.FC<Props> = props => {
     [rows, onPress],
   );
 
-  const {onDragUpdate, onEndTrigger} = makeSheetSnapHandlers({
+  const {onDragStart, onDragUpdate, onEndTrigger} = makeSheetSnapHandlers({
     mainSheetsTranslationY,
     mainSheetsTranslationYStart,
     folded,
@@ -446,6 +446,9 @@ const GlassTransactionList: React.FC<Props> = props => {
           state.fail();
         }
       }
+    })
+    .onStart(() => {
+      if (sheetDragging.value) onDragStart();
     })
     .onUpdate(e => {
       if (!sheetDragging.value) {

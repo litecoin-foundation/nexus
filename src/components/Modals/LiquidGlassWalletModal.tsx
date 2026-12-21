@@ -1,10 +1,4 @@
-import React, {
-  useEffect,
-  useState,
-  useRef,
-  useContext,
-  useCallback,
-} from 'react';
+import React, {useEffect, useContext, useMemo} from 'react';
 import {View, StyleSheet, TouchableOpacity} from 'react-native';
 import Animated, {
   SharedValue,
@@ -14,30 +8,16 @@ import Animated, {
   withTiming,
   ReduceMotion,
   runOnJS,
-  useDerivedValue,
 } from 'react-native-reanimated';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import {useTranslation} from 'react-i18next';
-import {
-  Canvas,
-  Group,
-  Picture,
-  Rect,
-  RoundedRect,
-  LinearGradient,
-  BackdropFilter,
-  ImageFilter,
-  Image as SkiaImage,
-  Skia,
-  TileMode,
-  processUniforms,
-  makeImageFromView,
-  vec,
-} from '@shopify/react-native-skia';
-import type {SkImage} from '@shopify/react-native-skia';
+import {BlurView} from 'expo-blur';
+import {Canvas, Group, Picture, Rect, Skia} from 'react-native-skia';
 
-import {liquidGlassShader} from './liquidGlassShader';
+import {useModalSnapshot} from './useModalSnapshot';
+import {LiquidGlassModalSurface} from './LiquidGlassModalSurface';
 import WalletTab from '../Tabs/WalletTab';
+import {WalletCanvasesContext} from '../glassChromeFeeds';
 import {SHEET_BACKGROUND} from '../GlassTxRows';
 import {useGlassTxTitleElements} from '../GlassTxTitleRow';
 import {useGlassTxRowOverlay} from '../glassTxRowOverlay';
@@ -63,7 +43,6 @@ interface Props {
 }
 
 const HORIZONTAL_MARGIN = 16;
-const FALLBACK_GRADIENT = ['#0A1628', '#122B5C', '#0E1F3C'];
 
 export default function LiquidGlassWalletModal({
   isOpened,
@@ -101,52 +80,17 @@ export default function LiquidGlassWalletModal({
   const modalTop = gapInPixels + 4;
   const cornerRadius = SCREEN_HEIGHT * 0.025;
 
-  const [capturedImage, setCapturedImage] = useState<SkImage | null>(null);
-  const capturedRef = useRef<SkImage | null>(null);
-
-  const captureScreen = useCallback(async () => {
-    if (contentViewRef?.current) {
-      try {
-        const img = await makeImageFromView(contentViewRef);
-        capturedRef.current = img;
-        setCapturedImage(prev => {
-          if (prev && prev !== img) {
-            prev.dispose?.();
-          }
-          return img;
-        });
-      } catch {
-        setCapturedImage(null);
-      }
-    }
-  }, [contentViewRef]);
-
-  useEffect(() => {
-    return () => {
-      capturedRef.current?.dispose?.();
-      capturedRef.current = null;
-    };
-  }, []);
-
-  const glassFilter = useDerivedValue(() => {
-    const builder = Skia.RuntimeShaderBuilder(liquidGlassShader);
-    processUniforms(
-      liquidGlassShader,
-      {
-        size: [modalWidth, modalHeight],
-        cornerR: cornerRadius,
-        resolution: [modalWidth, modalHeight],
-        darken: 1.0,
-      },
-      builder,
-    );
-    return Skia.ImageFilter.MakeRuntimeShaderWithChildren(
-      builder,
-      0,
-      ['blurredImage'],
-      [Skia.ImageFilter.MakeBlur(8, 8, TileMode.Clamp)],
-    )!;
-  });
+  const canvases = useContext(WalletCanvasesContext);
+  const crop = useMemo(
+    () => Skia.XYWHRect(HORIZONTAL_MARGIN, modalTop, modalWidth, modalHeight),
+    [modalTop, modalWidth, modalHeight],
+  );
+  const {snapshot, snapshotBounds, isMounted, release} = useModalSnapshot(
+    isOpened,
+    contentViewRef,
+    canvases?.backdrop,
+    crop,
+  );
 
   const translateY = useSharedValue(0);
   const scale = useSharedValue(0.95);
@@ -154,13 +98,11 @@ export default function LiquidGlassWalletModal({
   const contentOpacity = useSharedValue(0);
   const backdropOpacity = useSharedValue(0);
 
-  const [isVisible, setVisible] = useState(false);
-  const animTimeout = useRef<NodeJS.Timeout | undefined>(undefined);
-
   useEffect(() => {
+    if (!isMounted) {
+      return;
+    }
     if (isOpened) {
-      captureScreen();
-      setVisible(true);
       translateY.value = 0;
       scale.value = withSpring(1, {
         duration: 500,
@@ -175,19 +117,22 @@ export default function LiquidGlassWalletModal({
       modalOpacity.value = withTiming(0, {duration: 200});
       contentOpacity.value = withTiming(0, {duration: 150});
       backdropOpacity.value = withTiming(0, {duration: 200});
-      animTimeout.current = setTimeout(() => {
-        setVisible(false);
+      const timer = setTimeout(() => {
+        release();
         translateY.value = 0;
-        capturedRef.current = null;
-        setCapturedImage(prev => {
-          prev?.dispose?.();
-          return null;
-        });
       }, 250);
+      return () => clearTimeout(timer);
     }
-    return () => clearTimeout(animTimeout.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpened]);
+  }, [
+    isOpened,
+    isMounted,
+    release,
+    translateY,
+    scale,
+    modalOpacity,
+    contentOpacity,
+    backdropOpacity,
+  ]);
 
   const animatedModalStyle = useAnimatedStyle(() => ({
     transform: [{translateY: translateY.value}, {scale: scale.value}],
@@ -230,36 +175,43 @@ export default function LiquidGlassWalletModal({
 
   const titleElements = useGlassTxTitleElements();
 
-  // Live tx rows for the transparent area behind this modal.
+  // The chrome starts fading on the tap. Keep drawing its rows while
+  // capture is pending, but leave the dim layer and modal out of the image.
   const rows = useGlassTxRowOverlay({
     mainSheetsTranslationY,
     txListScrollY,
     listHeaderOffset,
-    enabled: isVisible && showTxRows,
+    enabled: (isOpened || isMounted) && showTxRows,
   });
 
-  if (!isVisible) {
-    return null;
+  const rowLayer = rows.picture ? (
+    <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Group clip={rows.clip}>
+        <Group transform={rows.transform}>
+          <Picture picture={rows.picture} />
+          <Rect rect={rows.tailRect} color={SHEET_BACKGROUND} />
+        </Group>
+      </Group>
+      {titleElements ? (
+        <Group clip={rows.sheetClip}>
+          <Rect rect={rows.titleBandRect} color={SHEET_BACKGROUND} />
+          <Group transform={rows.titleTransform}>{titleElements}</Group>
+        </Group>
+      ) : null}
+    </Canvas>
+  ) : null;
+
+  if (!isMounted) {
+    return rowLayer ? (
+      <View style={styles.overlay} pointerEvents="none">
+        {rowLayer}
+      </View>
+    ) : null;
   }
 
   return (
     <View style={styles.overlay} pointerEvents="box-none">
-      <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Group clip={rows.clip}>
-          {rows.picture ? (
-            <Group transform={rows.transform}>
-              <Picture picture={rows.picture} />
-              <Rect rect={rows.tailRect} color={SHEET_BACKGROUND} />
-            </Group>
-          ) : null}
-        </Group>
-        {rows.picture && titleElements ? (
-          <Group clip={rows.sheetClip}>
-            <Rect rect={rows.titleBandRect} color={SHEET_BACKGROUND} />
-            <Group transform={rows.titleTransform}>{titleElements}</Group>
-          </Group>
-        ) : null}
-      </Canvas>
+      {rowLayer}
 
       {/* Backdrop */}
       <Animated.View
@@ -286,38 +238,24 @@ export default function LiquidGlassWalletModal({
             },
             animatedModalStyle,
           ]}>
-          {/* Liquid glass surface */}
-          <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-            {capturedImage ? (
-              <SkiaImage
-                image={capturedImage}
-                x={-HORIZONTAL_MARGIN}
-                y={-modalTop}
-                width={SCREEN_WIDTH}
-                height={SCREEN_HEIGHT}
-                fit="cover"
-              />
-            ) : (
-              <Rect x={0} y={0} width={modalWidth} height={modalHeight}>
-                <LinearGradient
-                  start={vec(0, 0)}
-                  end={vec(modalWidth, modalHeight)}
-                  colors={FALLBACK_GRADIENT}
-                />
-              </Rect>
-            )}
-            <BackdropFilter filter={<ImageFilter filter={glassFilter} />} />
-            <RoundedRect
-              x={0.5}
-              y={0.5}
-              width={modalWidth - 1}
-              height={modalHeight - 1}
-              r={cornerRadius - 0.5}
-              style="stroke"
-              strokeWidth={0.5}
-              color="rgba(255, 255, 255, 0.3)"
+          {snapshot ? (
+            <LiquidGlassModalSurface
+              snapshot={snapshot}
+              snapshotBounds={snapshotBounds}
+              left={HORIZONTAL_MARGIN}
+              top={modalTop}
+              width={modalWidth}
+              height={modalHeight}
+              cornerRadius={cornerRadius}
             />
-          </Canvas>
+          ) : (
+            <BlurView
+              pointerEvents="none"
+              tint="light"
+              intensity={24}
+              style={StyleSheet.absoluteFill}
+            />
+          )}
 
           {/* Content on the glass surface */}
           <Animated.View

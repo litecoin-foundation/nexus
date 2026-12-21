@@ -9,7 +9,7 @@ import {
   type SkPicture,
   type SkParagraph,
   type SkTypefaceFontProvider,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import type {LayoutRectangle} from 'react-native';
 import {ADDRESS_ICONS} from '../AddressActions';
 import {SWAP_COINS} from '../../services/basicswap/coins';
@@ -164,30 +164,36 @@ const drawPart = (
   {label, fill, edge}: Built,
   icons: GlassTxIcons,
 ) => {
-  const rect = Skia.XYWHRect(x, y, w, h);
   if (s.kind === 'image') {
     const icon = icons[s.source];
     if (!icon) return;
-    const scale = Math.min(w / icon.width(), h / icon.height());
-    const iw = scale * icon.width();
-    const ih = scale * icon.height();
-    canvas.save();
-    if (s.angle) canvas.rotate(s.angle, x + w / 2, y + h / 2);
+    const width = icon.width();
+    const height = icon.height();
+    const scale = Math.min(w / width, h / height);
+    const iw = scale * width;
+    const ih = scale * height;
+    if (s.angle) {
+      canvas.save();
+      canvas.rotate(s.angle, x + w / 2, y + h / 2);
+    }
     canvas.drawImageRect(
       icon,
-      Skia.XYWHRect(0, 0, icon.width(), icon.height()),
+      Skia.XYWHRect(0, 0, width, height),
       Skia.XYWHRect(x + (w - iw) / 2, y + (h - ih) / 2, iw, ih),
       fill!,
     );
-    canvas.restore();
+    if (s.angle) canvas.restore();
   } else if (s.kind === 'box') {
-    const box = Skia.RRectXY(rect, s.radius, s.radius);
+    const box = Skia.RRectXY(Skia.XYWHRect(x, y, w, h), s.radius, s.radius);
     if (fill) canvas.drawRRect(box, fill);
     if (edge && s.stroke) canvas.drawRRect(box, edge);
     if (edge && s.divider)
       canvas.drawRect(Skia.XYWHRect(x, y + h - 0.5, w, 0.5), edge);
   } else if (fill) {
-    canvas.drawRRect(Skia.RRectXY(rect, h / 2, h / 2), fill);
+    canvas.drawRRect(
+      Skia.RRectXY(Skia.XYWHRect(x, y, w, h), h / 2, h / 2),
+      fill,
+    );
   }
   if (label) {
     const dx = s.kind === 'text' && s.right ? w - label.getLongestLine() : 0;
@@ -202,6 +208,7 @@ export const useSwapPicture = () => {
   const fontMgr = useSatoshiFontMgr();
   const icons = useSwapIcons();
   const picture = useSharedValue<SkPicture | null>(null);
+  const recorder = useMemo(() => Skia.PictureRecorder(), []);
   const setRows = useMemo(() => {
     // SwapLayout preserves each unchanged shape. A status or balance update
     // can move other controls without requiring their text to be shaped again.
@@ -214,7 +221,6 @@ export const useSwapPicture = () => {
         picture.value = null;
         return;
       }
-      const recorder = Skia.PictureRecorder();
       const canvas = recorder.beginRecording();
       let top = 0;
       for (const row of rows) {
@@ -231,6 +237,6 @@ export const useSwapPicture = () => {
       }
       picture.value = recorder.finishRecordingAsPicture();
     };
-  }, [fontMgr, icons, picture]);
+  }, [fontMgr, icons, picture, recorder]);
   return {picture, setRows};
 };

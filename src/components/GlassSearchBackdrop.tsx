@@ -12,7 +12,7 @@ import {
   Skia,
   TileMode,
   vec,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import {SharedValue, useDerivedValue} from 'react-native-reanimated';
 
 import {glassTabShader, makeGlassTabFilter} from './glassTabShader';
@@ -97,7 +97,7 @@ const GlassSearchBackdrop: React.FC<Props> = props => {
   );
 
   const pillsClip = useMemo(() => {
-    const path = Skia.Path.Make();
+    const path = Skia.PathBuilder.Make();
     filterRects.forEach(rect => {
       path.addRRect(
         Skia.RRectXY(
@@ -107,7 +107,7 @@ const GlassSearchBackdrop: React.FC<Props> = props => {
         ),
       );
     });
-    return path;
+    return path.detach();
   }, [filterRects, cornerRadius]);
 
   const shadow = getCapsuleShadowImage(

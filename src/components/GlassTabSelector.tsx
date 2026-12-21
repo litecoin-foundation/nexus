@@ -73,7 +73,7 @@ const GlassTabSelector: React.FC<Props> = props => {
 
   // These handlers capture `folded`; rebuilding them for unrelated screen
   // renders needlessly serializes four new gesture configurations.
-  const {onDragUpdate, onEndTrigger} = useMemo(
+  const {onDragStart, onDragUpdate, onEndTrigger} = useMemo(
     () =>
       makeSheetSnapHandlers({
         mainSheetsTranslationY,
@@ -101,13 +101,14 @@ const GlassTabSelector: React.FC<Props> = props => {
           baseGesture.activeOffsetY([-15, 15]);
         }
         return baseGesture
+          .onStart(onDragStart)
           .onUpdate(e => {
             'worklet';
             onDragUpdate(e.translationY);
           })
           .onEnd(onEndTrigger);
       }),
-    [onDragUpdate, onEndTrigger],
+    [onDragStart, onDragUpdate, onEndTrigger],
   );
 
   return (

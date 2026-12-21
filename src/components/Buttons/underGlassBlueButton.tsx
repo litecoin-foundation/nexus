@@ -7,7 +7,7 @@ import React, {
   useState,
 } from 'react';
 import {Pressable, View} from 'react-native';
-import {Group, Paragraph, vec} from '@shopify/react-native-skia';
+import {Group, Paragraph, vec} from 'react-native-skia';
 import type {SharedValue} from 'react-native-reanimated';
 import {
   useDerivedValue,
