@@ -71,7 +71,7 @@ import {
   SHOP_HEADER_INSET_RATIO,
 } from '../components/GiftCardShop/GlassShopRows';
 import {CARD_FOLD_RADIUS_RATIO} from '../animations/useNewMainAnims';
-import {TAB_OPEN, tabContentOpacity} from '../animations/tabScreenTransitions';
+import {TAB_OPEN} from '../animations/tabScreenTransitions';
 import {useTabPage} from '../animations/useTabPage';
 import {useMainTabTransition} from '../animations/useMainTabTransition';
 
@@ -109,6 +109,14 @@ const NexusSwap = ({
     route.params?.screen ?? 'CreateSwap',
   );
   const childNavigation = useRef<SwapNavigation | null>(null);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!checkedConsent) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setSettled(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [checkedConsent]);
   const sectionIndex = SECTIONS.findIndex(section => section.key === screen);
   const showSections = canNavigate && sectionIndex !== -1;
   const {cardHeight} = useScreenHeaderLayout();
@@ -128,11 +136,10 @@ const NexusSwap = ({
     presented,
     ownsHeader,
     close: closeSwap,
-  } = useMainTabTransition(targetHeight, finishClose);
+  } = useMainTabTransition(targetHeight, finishClose, settled);
   const {
     height: animatedHeaderHeight,
-    offsetX,
-    appearance,
+    contentOpacity: opacity,
     incoming,
     sliding,
     fadeStyle,
@@ -145,7 +152,6 @@ const NexusSwap = ({
   const offsetY = useDerivedValue(
     () => animatedHeaderHeight.value - desiredHeight,
   );
-  const opacity = useDerivedValue(() => tabContentOpacity(appearance.value));
   const {picture, setRows} = useSwapPicture();
   const scrollY = useSharedValue(0);
   const viewportHeight = useSharedValue(0);
@@ -249,7 +255,7 @@ const NexusSwap = ({
 
   const contentStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
-    transform: [{translateX: offsetX.value}, {translateY: offsetY.value}],
+    transform: [{translateY: offsetY.value}],
   }));
   const styles = useMemo(() => getStyles(width, height), [width, height]);
   const backPan = Gesture.Pan()

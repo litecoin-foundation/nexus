@@ -260,12 +260,12 @@ it('reuses unchanged labels across status updates and reshapes resized controls'
 });
 
 it.each([1, 2] as const)(
-  'slides both recordings edge to edge towards tab %s across all frost levels',
+  'exchanges both recordings in place towards tab %s across all frost levels',
   target => {
     const form = makeForm();
     const slide = {
       target,
-      progress: {value: 0.25},
+      progress: {value: 0.19},
       height: {value: 196},
     } as TabSlide;
     jest.mocked(useShopRowContext).mockReturnValueOnce({} as any);
@@ -281,11 +281,21 @@ it.each([1, 2] as const)(
     );
     const pictures = root.findAllByType(Picture);
     expect(pictures).toHaveLength(8);
-    const shopX = target === 2 ? -100 : -300;
     for (const [i, picture] of pictures.entries()) {
-      const x = shopX + (i % 2) * 400;
-      expect(picture.parent!.props.transform.value[0].translateX).toBe(x);
-      expect(picture.parent!.parent!.props.clip.value.x).toBe(x);
+      const moves: {translateX?: number}[] =
+        picture.parent!.props.transform.value;
+      expect(moves.some(move => move.translateX)).toBe(false);
+      const group = picture.parent!.parent!;
+      expect(group.props.clip.value.x).toBe(0);
+      if (i % 2) continue;
+      if (target === 2) {
+        expect(group.props.clip.value.height).toBeGreaterThan(0);
+        expect(
+          group.findAllByType(Rect).at(-1)!.props.opacity.value,
+        ).toBeCloseTo(0.5);
+      } else {
+        expect(group.props.clip.value.height).toBe(0);
+      }
     }
   },
 );

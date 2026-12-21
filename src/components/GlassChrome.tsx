@@ -79,7 +79,7 @@ const GlassChrome = ({navigation, routeName}: Props) => {
     };
   }
   const shopValues = shopValuesRef.current;
-  // Keep both recordings through the slide, then drop the old models
+  // Keep both recordings through the switch, then drop the old models
   // with the route before its feed clears.
   const visibleShop = isShop || sliding ? shop : null;
   const visibleSwap = isSwap || sliding ? swap : null;

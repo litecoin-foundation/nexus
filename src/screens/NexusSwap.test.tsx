@@ -1,5 +1,5 @@
 import React from 'react';
-import {Dimensions, StyleSheet, Text} from 'react-native';
+import {StyleSheet, Text} from 'react-native';
 import Animated from 'react-native-reanimated';
 import {act, fireEvent, render} from '@testing-library/react-native';
 import {configureStore} from '@reduxjs/toolkit';
@@ -101,6 +101,8 @@ jest.mock('../animations/tabScreenTransitions', () => ({
     target: number,
     fromTab: boolean,
   ) => (fromTab ? from : target),
+  tabSwitchContent: (page: number, target: number, progress: number) =>
+    page === target ? progress : 1 - progress,
 }));
 
 const navigation = {popTo: jest.fn(), dispatch: jest.fn(), navigate: jest.fn()};
@@ -222,7 +224,7 @@ it('moves the form from the Shop header without resizing the navigator', () => {
     view.getByTestId('nexus-swap-content').props.style,
   );
   expect(content.top).toBe(170);
-  expect(content.transform).toEqual([{translateX: 0}, {translateY: 50}]);
+  expect(content.transform).toEqual([{translateY: 50}]);
   expect(content.bottom).toBe(0);
 });
 
@@ -277,7 +279,7 @@ it('keeps the current form mounted through a native engine reconnect', () => {
 });
 
 it.each([1, 2] as const)(
-  'slides the native form with the canvas towards tab %s',
+  'fades the native form in place with the canvas towards tab %s',
   target => {
     const slide = {
       target,
@@ -289,13 +291,8 @@ it.each([1, 2] as const)(
       view.getByTestId('nexus-swap-content').props.style,
     );
     expect(content.top).toBe(170);
-    expect(content.transform).toEqual([
-      {
-        translateX:
-          Dimensions.get('screen').width * (target === 2 ? 0.75 : 0.25),
-      },
-      {translateY: 26},
-    ]);
+    expect(content.transform).toEqual([{translateY: 26}]);
+    expect(content.opacity).toBe(target === 2 ? 0.25 : 0.75);
     expect(view.getByTestId('nexus-swaps').props.pointerEvents).toBe(
       'box-only',
     );

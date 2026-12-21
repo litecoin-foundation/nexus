@@ -69,9 +69,9 @@ import {
 import {
   TAB_HEADER_RISE,
   tabContentOpacity,
+  tabSwitchContent,
   walletRowsOpacity,
 } from '../animations/tabScreenTransitions';
-import {useTabOffset} from '../animations/useTabPage';
 import {MainTabSlideContext} from '../navigation/mainTabs';
 import {getNewMainSheetPoints} from '../animations/useNewMainAnims';
 import {ScreenSizeContext} from '../context/screenSize';
@@ -286,9 +286,8 @@ const GlassTxCanvas: React.FC<Props> = props => {
 
   const slide = useContext(MainTabSlideContext);
   const sliding = !!slide;
-  const movingHeight = slide?.height;
-  const shopX = useTabOffset(1);
-  const swapX = useTabOffset(2);
+  const switchTarget = slide?.target;
+  const switchProgress = slide?.progress;
   // Keep the wallet's cached rows through the return animation. A zero-area
   // clip skips them while a secondary tab owns the sheet.
   const walletCover = useDerivedValue(() =>
@@ -303,7 +302,6 @@ const GlassTxCanvas: React.FC<Props> = props => {
       : emptyRect,
   );
 
-  // Shop rows share the same page offset as the native hit targets.
   const fixedHeaderOffset = useSharedValue(0);
   const shopContext = useShopRowContext(shopLogos);
   const shopReady = showShop && shopContext !== null;
@@ -322,25 +320,21 @@ const GlassTxCanvas: React.FC<Props> = props => {
 
   // SkPictures replay their own paints, so a parent opacity alone can't
   // fade their text. Tint the sheet just as we do for the swap recording.
-  const shopCover = useDerivedValue(() =>
-    sliding ? 0 : 1 - tabContentOpacity(tabTransition.value),
+  const shopCover = useDerivedValue(
+    () =>
+      1 -
+      (sliding
+        ? tabSwitchContent(1, switchTarget, switchProgress?.value ?? 0)
+        : tabContentOpacity(tabTransition.value)),
   );
-  const shopRowsTop = useDerivedValue(
-    () => (movingHeight?.value ?? shopHeaderHeight.value) - canvasTop,
-  );
+  const shopRowsTop = useDerivedValue(() => shopHeaderHeight.value - canvasTop);
   const shopScrollTransform = useDerivedValue(() => [
-    {translateX: shopX.value},
     {translateY: shopRowsTop.value - shopScrollY.value},
   ]);
   const shopMainClip = useDerivedValue(() => {
     if (shopCover.value === 1) return emptyRect;
     const top = Math.max(0, shopRowsTop.value);
-    return Skia.XYWHRect(
-      shopX.value,
-      top,
-      SCREEN_WIDTH,
-      Math.max(0, bandBottom - top),
-    );
+    return Skia.XYWHRect(0, top, SCREEN_WIDTH, Math.max(0, bandBottom - top));
   });
 
   // Warm the same icon cache as the form before the first visit to Swaps.
@@ -371,7 +365,7 @@ const GlassTxCanvas: React.FC<Props> = props => {
       (swapScrollY?.value ?? 0),
   );
   const swapScrollTransform = useDerivedValue(() => [
-    {translateX: insets.left + swapX.value},
+    {translateX: insets.left},
     {translateY: swapRowsTop.value},
   ]);
   // Replay the scrolling form only behind the glass. Above the band, the
@@ -380,12 +374,7 @@ const GlassTxCanvas: React.FC<Props> = props => {
     if (!recording?.value || !swapViewportHeight?.value || !swapOpacity?.value)
       return emptyRect;
     const top = Math.max(bandTop, swapViewportTop.value, swapRowsTop.value);
-    return Skia.XYWHRect(
-      swapX.value,
-      top,
-      SCREEN_WIDTH,
-      Math.max(0, bandBottom - top),
-    );
+    return Skia.XYWHRect(0, top, SCREEN_WIDTH, Math.max(0, bandBottom - top));
   });
 
   // The heading rides the sheet only — no list scroll, no sync-header offset.
@@ -484,12 +473,7 @@ const GlassTxCanvas: React.FC<Props> = props => {
       0,
       mainSheetsTranslationY.value + cardTopInSheet - canvasTop,
     );
-    return Skia.XYWHRect(
-      swapX.value,
-      top,
-      SCREEN_WIDTH,
-      Math.max(0, bandBottom - top),
-    );
+    return Skia.XYWHRect(0, top, SCREEN_WIDTH, Math.max(0, bandBottom - top));
   });
   const underlayContent = underlay ? (
     <Group opacity={cardSwapOpacity}>

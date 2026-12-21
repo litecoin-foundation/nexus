@@ -33,7 +33,7 @@ const SwapFormScrollView = ({children, action}: Props) => {
   const insets = useSafeAreaInsets();
   const form = useContext(SwapFormContext);
   const focused = useIsFocused();
-  // The navigator blurs Swaps at the start of its slide to Shop. Keep the
+  // The navigator blurs Swaps at the start of its switch to Shop. Keep the
   // banner and recording aligned until the page has actually left the glass.
   const visible = useContext(MainTabSlideContext)?.target === 1 || focused;
   const keyboardHeight = useKeyboardHeight();
@@ -46,8 +46,8 @@ const SwapFormScrollView = ({children, action}: Props) => {
   const [androidOverlap, setAndroidOverlap] = useState(0);
   const buttonHeight = height * BUTTON_HEIGHT_RATIO;
 
-  // The page follows the header as tabs slide. Keep the button level with
-  // the glass bar, which moves horizontally but never follows the header.
+  // The page follows the header as tabs switch. Keep the button level with
+  // the glass bar, which never follows the header.
   const headerShift = form?.offsetY;
   const pinnedStyle = useAnimatedStyle(() => ({
     transform: [{translateY: -(headerShift?.value ?? 0)}],

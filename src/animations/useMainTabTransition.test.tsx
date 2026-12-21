@@ -7,7 +7,7 @@ import {
   MainTabSlideContext,
   type TabSlide,
 } from '../navigation/mainTabs';
-import {TAB_OPEN, TAB_CLOSE} from './tabScreenTransitions';
+import {TAB_OPEN, TAB_CLOSE, TAB_SWITCH} from './tabScreenTransitions';
 import {useMainTabTransition} from './useMainTabTransition';
 
 type Animation = {
@@ -103,12 +103,18 @@ const mount = (
   origin: number | null,
   target = 170,
   slide: TabSlide | null = null,
+  ready?: boolean,
 ) => {
   const onClosed = jest.fn();
   const hook = renderHook(
-    () =>
-      useMainTabTransition({value: target} as SharedValue<number>, onClosed),
+    (settled: boolean | undefined) =>
+      useMainTabTransition(
+        {value: target} as SharedValue<number>,
+        onClosed,
+        settled,
+      ),
     {
+      initialProps: ready,
       wrapper: ({children}) => (
         <MainTabHeaderOriginContext.Provider value={origin}>
           <MainTabSlideContext.Provider value={slide}>
@@ -123,7 +129,11 @@ const mount = (
     onClosed,
     setSlide: (next: TabSlide | null) => {
       slide = next;
-      hook.rerender(undefined);
+      hook.rerender(ready);
+    },
+    setReady: (next: boolean) => {
+      ready = next;
+      hook.rerender(ready);
     },
   };
 };
@@ -137,15 +147,20 @@ it.each([
   [170, 220],
   [220, 170],
 ])(
-  'animates directly from the visible %s-point tab header to %s',
+  'travels from the visible %s-point tab header to %s on the search curve',
   (origin, target) => {
     const {result} = mount(origin, target);
+    expect(mockAnimations.map(animation => animation.duration)).toEqual([
+      TAB_SWITCH.duration,
+    ]);
     expect(result.current.headerHeight.value).toBe(origin);
     expect(result.current.surfaceOpacity.value).toBe(1);
     act(() => {
       result.current.transition.value = 0.5;
     });
-    expect(result.current.headerHeight.value).toBe((origin + target) / 2);
+    expect(result.current.headerHeight.value).toBe(
+      origin + (target - origin) * (1 - 0.5 ** 5),
+    );
     act(() => {
       result.current.transition.value = 1;
     });
@@ -170,6 +185,9 @@ it('keeps the wallet header inactive on direct tab entry until a swipe back', ()
 
 it('reveals Wallet progressively before popping the outgoing route', () => {
   const {result, onClosed} = mount(null);
+  expect(mockAnimations.map(animation => animation.duration)).toEqual([
+    TAB_OPEN.duration,
+  ]);
   act(() => {
     result.current.transition.value = 1;
   });
@@ -235,7 +253,7 @@ it('cancels a pending navigation frame when switching tabs after expansion finis
 it('expands toward the wallet when swiping back after arriving from the other tab', () => {
   const {result} = mount(220);
   const entry = mockAnimations.find(
-    animation => animation.duration === TAB_OPEN.duration,
+    animation => animation.duration === TAB_SWITCH.duration,
   )!;
   act(() => {
     result.current.transition.value = 1;
@@ -267,4 +285,24 @@ it('starts a slide only when the canvas has the same clock, then honours Back', 
   setSlide(null);
   expect(closeAnimation()).toBeDefined();
   expect(result.current.headerHeight.value).toBe(170);
+});
+
+it('holds a switch until the incoming page has finished mounting', () => {
+  const {result, setSlide, setReady} = mount(220, 170, {target: 2}, false);
+  setSlide({
+    target: 2,
+    progress: result.current.transition,
+    height: result.current.headerHeight,
+  });
+  expect(mockAnimations).toHaveLength(0);
+  expect(result.current.headerHeight.value).toBe(220);
+  setReady(true);
+  expect(mockAnimations.map(animation => animation.duration)).toEqual([
+    TAB_SWITCH.duration,
+  ]);
+});
+
+it('does not wait for a page entered from the wallet', () => {
+  mount(null, 170, null, false);
+  expect(mockAnimations).toHaveLength(1);
 });

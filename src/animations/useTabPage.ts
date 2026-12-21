@@ -8,22 +8,24 @@ import {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import {ScreenSizeContext} from '../context/screenSize';
 import {MainTabSlideContext} from '../navigation/mainTabs';
-import {tabSlideX} from './tabScreenTransitions';
+import {
+  tabContentOpacity,
+  tabSwitchContent,
+  tabSwitchPresence,
+} from './tabScreenTransitions';
 
-export const useTabOffset = (page: 1 | 2) => {
-  const {width} = useContext(ScreenSizeContext);
+export const useTabPresence = (page: 1 | 2) => {
   const slide = useContext(MainTabSlideContext);
   const target = slide?.target;
   const progress = slide?.progress;
   return useDerivedValue(() =>
-    tabSlideX(page, target, progress?.value ?? 0, width),
+    tabSwitchPresence(page, target, progress?.value ?? 0),
   );
 };
 
-// Keep the outgoing background in place while both sets of controls move
-// across it. Its gradient and both scroll views follow the incoming height.
+// Keep the outgoing background in place while the two sets of controls
+// crossfade over it. Its gradient and both lists follow the incoming height.
 export const useTabPage = (
   page: 1 | 2,
   transition: SharedValue<number>,
@@ -32,13 +34,20 @@ export const useTabPage = (
 ) => {
   const slide = useContext(MainTabSlideContext);
   const sliding = !!slide;
-  const incoming = slide?.target === page;
+  const target = slide?.target;
+  const progress = slide?.progress;
+  const incoming = target === page;
   const movingHeight = slide?.height;
-  const offsetX = useTabOffset(page);
+  const presence = useTabPresence(page);
   const height = useDerivedValue(
     () => movingHeight?.value ?? headerHeight.value,
   );
   const appearance = useDerivedValue(() => (sliding ? 1 : transition.value));
+  const contentOpacity = useDerivedValue(() =>
+    sliding
+      ? tabSwitchContent(page, target, progress?.value ?? 0)
+      : tabContentOpacity(transition.value),
+  );
   const fadeStyle = useAnimatedStyle(() => ({
     opacity: sliding ? 1 : surfaceOpacity.value,
   }));
@@ -51,19 +60,17 @@ export const useTabPage = (
       Extrapolation.CLAMP,
     );
     return {
-      opacity: settled,
-      transform: [
-        {translateX: offsetX.value},
-        {translateY: (1 - settled) * -12},
-      ],
+      opacity: settled * presence.value,
+      transform: [{translateY: (1 - settled) * -12}],
     };
   });
   return {
     sliding,
     incoming,
-    offsetX,
+    presence,
     height,
     appearance,
+    contentOpacity,
     fadeStyle,
     gradientStyle,
     segmentsStyle,

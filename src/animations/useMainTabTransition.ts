@@ -25,6 +25,7 @@ import {
 import {
   TAB_OPEN,
   TAB_CLOSE,
+  TAB_SWITCH,
   tabGradientHeight,
   tabSurfaceOpacity,
 } from './tabScreenTransitions';
@@ -32,11 +33,12 @@ import {
 export const useMainTabTransition = (
   targetHeight: SharedValue<number>,
   onClosed: () => void,
+  ready = true,
 ) => {
   const origin = useContext(MainTabHeaderOriginContext);
   const slide = useContext(MainTabSlideContext);
   const sliding = !!slide;
-  const waitingForFeed = sliding && !slide.progress;
+  const waitingForFeed = sliding && (!slide.progress || !ready);
   const entryOrigin = useRef(origin).current;
   const fromTab = entryOrigin !== null;
   const {height} = useContext(ScreenSizeContext);
@@ -133,6 +135,7 @@ export const useMainTabTransition = (
       if (waitingForFeed) return;
       focused.current = true;
       closing.current = false;
+      const arrival = directEntry.value ? TAB_SWITCH : TAB_OPEN;
       if (returning.value) {
         morphFrom.value = headerHeight.value;
         transition.value = 0;
@@ -142,7 +145,7 @@ export const useMainTabTransition = (
       entered.current = true;
       returning.value = false;
       setPresented(true);
-      transition.value = withTiming(1, TAB_OPEN, finished => {
+      transition.value = withTiming(1, arrival, finished => {
         if (finished) runOnJS(prepareWalletReturn)();
       });
       return () => {
@@ -152,6 +155,7 @@ export const useMainTabTransition = (
       };
     }, [
       returning,
+      directEntry,
       waitingForFeed,
       cancel,
       entryOrigin,

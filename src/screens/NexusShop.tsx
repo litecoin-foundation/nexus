@@ -133,7 +133,7 @@ const NexusShop: React.FC<Props> = props => {
   } = useMainTabTransition(targetHeight, finishClose);
   const {
     height: animatedHeaderHeight,
-    offsetX,
+    presence,
     appearance,
     incoming,
     sliding,
@@ -183,10 +183,7 @@ const NexusShop: React.FC<Props> = props => {
           });
   }, [desiredHeight, targetHeight, transition]);
   const listShiftStyle = useAnimatedStyle(() => ({
-    transform: [
-      {translateX: offsetX.value},
-      {translateY: animatedHeaderHeight.value - headerHeight},
-    ],
+    transform: [{translateY: transitionHeight.value - headerHeight}],
   }));
   const styles = useMemo(
     () =>
@@ -205,7 +202,7 @@ const NexusShop: React.FC<Props> = props => {
 
   const searchSettleStyle = useAnimatedStyle(() => {
     // Give the search pill room as the shared gradient changes height.
-    // Otherwise the first Shop row sweeps over the input during the slide.
+    // Otherwise the first Shop row sweeps over the input during the switch.
     const settled = sliding
       ? interpolate(
           animatedHeaderHeight.value,
@@ -220,11 +217,8 @@ const NexusShop: React.FC<Props> = props => {
           Extrapolation.CLAMP,
         );
     return {
-      opacity: settled,
-      transform: [
-        {translateX: offsetX.value},
-        {translateY: (1 - settled) * -12},
-      ],
+      opacity: settled * presence.value,
+      transform: [{translateY: sliding ? 0 : (1 - settled) * -12}],
     };
   });
 

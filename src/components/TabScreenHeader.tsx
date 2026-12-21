@@ -10,7 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import {useTabOffset} from '../animations/useTabPage';
+import {useTabPresence} from '../animations/useTabPage';
 import {MainTabSlideContext} from '../navigation/mainTabs';
 import TranslateText from './TranslateText';
 import {
@@ -86,10 +86,8 @@ export const TabHeaderContent: React.FC<TabHeaderProps> = props => {
   }, [actionHidden, pickerHide]);
 
   const sliding = !!useContext(MainTabSlideContext);
-  const offsetX = useTabOffset(props.page);
-  const hostStyle = useAnimatedStyle(() => ({
-    transform: [{translateX: offsetX.value}],
-  }));
+  const presence = useTabPresence(props.page);
+  const hostStyle = useAnimatedStyle(() => ({opacity: presence.value}));
   const arrived = useDerivedValue(() =>
     sliding
       ? 1
