@@ -44,6 +44,8 @@
     "skip_presync": "Praleisti pirminių sinchronizaciją",
     "are_you_sure": "Ar esate tikri?",
     "skip_presync_description": "Praleidžiant pirminių sinchronizaciją, reikės palaukti, kol jūsų Nexus Wallet visiškai sinchronizuosis, prieš galint siųsti ar gauti sandorius. Šis procesas gali užtrukti iki 30+ minučių.",
+    "wallet_setup_slow": "Jūsų naujos piniginės kūrimas užtrunka ilgiau nei įprastai. Jei jis nesibaigia, nusiųskite toliau pateiktos informacijos ekrano kopiją palaikymo komandai.",
+    "wallet_restore_slow": "Jūsų piniginės atkūrimas užtrunka ilgiau nei įprastai. Jei jis nesibaigia, nusiųskite toliau pateiktos informacijos ekrano kopiją palaikymo komandai.",
     "cancel": "Atšaukti",
     "ok": "OK",
     "txs_take_time_to_appear": "Nors jūsų operacijos jau įkeltos, gali prireikti šiek tiek laiko, kol jos bus rodomos ir jūsų likutis bus perskaičiuotas. Tiesiog palikite programėlę atidarytą.",

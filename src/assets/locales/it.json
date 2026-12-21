@@ -44,6 +44,8 @@
     "skip_presync": "Salta Presincronizzazione",
     "are_you_sure": "Sei sicuro?",
     "skip_presync_description": "Saltando la presincronizzazione, dovrai aspettare che il tuo Nexus Wallet si sincronizzi completamente prima di poter inviare o ricevere transazioni. Questo processo può richiedere fino a 30+ minuti.",
+    "wallet_setup_slow": "La creazione del tuo nuovo portafoglio sta richiedendo più tempo del solito. Se non termina, invia uno screenshot dei dettagli qui sotto all'assistenza.",
+    "wallet_restore_slow": "Il ripristino del tuo portafoglio sta richiedendo più tempo del solito. Se non termina, invia uno screenshot dei dettagli qui sotto all'assistenza.",
     "cancel": "Annulla",
     "ok": "OK",
     "txs_take_time_to_appear": "Le tue transazioni appariranno qui dopo che la sincronizzazione sarà completata. Aspetta un momento.",

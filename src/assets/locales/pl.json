@@ -44,6 +44,8 @@
     "skip_presync": "Pomiń Presync",
     "are_you_sure": "Czy jesteś pewien?",
     "skip_presync_description": "Pomijając presync, będziesz musiał poczekać, aż Twój portfel Nexus zostanie w pełni zsynchronizowany, zanim będziesz mógł wysyłać lub odbierać transakcje. Ten proces może potrwać do 30+ minut.",
+    "wallet_setup_slow": "Tworzenie Twojego nowego portfela trwa dłużej niż zwykle. Jeśli się nie zakończy, wyślij zrzut ekranu poniższych szczegółów do pomocy technicznej.",
+    "wallet_restore_slow": "Przywracanie Twojego portfela trwa dłużej niż zwykle. Jeśli się nie zakończy, wyślij zrzut ekranu poniższych szczegółów do pomocy technicznej.",
     "cancel": "Anuluj",
     "ok": "OK",
     "txs_take_time_to_appear": "Chociaż Twoje transakcje zostały załadowane, może minąć trochę czasu, zanim się pojawią i saldo zostanie przeliczone. Po prostu pozostaw aplikację otwartą.",

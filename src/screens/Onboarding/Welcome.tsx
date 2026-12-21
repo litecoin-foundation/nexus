@@ -23,6 +23,11 @@ import {initWallet, startLnd} from '../../reducers/lightning';
 import {setSeed, skipPresync} from '../../reducers/onboarding';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {sleep} from '../../utils/poll';
+import {
+  resetWalletSetupTrace,
+  traceWalletSetup,
+} from '../../utils/walletSetupTrace';
+import WalletSetupStalled from './WalletSetupStalled';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import GradientBackground from '../../components/GradientBackground';
@@ -36,6 +41,9 @@ interface Props {
   navigation: StackNavigationProp<RootStackParamList, 'Welcome'>;
 }
 
+// Wallet creation normally finishes well inside this
+const SLOW_SETUP_MS = 10_000;
+
 const Welcome: React.FC<Props> = props => {
   const {navigation} = props;
 
@@ -48,6 +56,7 @@ const Welcome: React.FC<Props> = props => {
   const dispatch = useAppDispatch();
 
   const [loading, setLoading] = useState(false);
+  const [slowSetup, setSlowSetup] = useState(false);
   const [showSkipButton, setShowSkipButton] = useState(false);
 
   const buttonOpacity = useSharedValue(0);
@@ -85,11 +94,22 @@ const Welcome: React.FC<Props> = props => {
   // startup wallet after presyncing is over!
   useEffect(() => {
     if (task === 'complete' || task === 'failed') {
+      resetWalletSetupTrace();
+      traceWalletSetup(`presync ${task}`);
       setLoading(true);
       dispatch(setSeed());
       dispatch(startLnd());
     }
   }, [dispatch, task]);
+
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setSlowSetup(true), SLOW_SETUP_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlowSetup(false);
+    };
+  }, [loading]);
 
   const handleSkipPresync = () => {
     dispatch(skipPresync());
@@ -192,7 +212,9 @@ const Welcome: React.FC<Props> = props => {
         )}
       </GradientBackground>
 
-      <LoadingIndicator visible={loading} />
+      <LoadingIndicator visible={loading}>
+        {slowSetup ? <WalletSetupStalled /> : null}
+      </LoadingIndicator>
     </>
   );
 };

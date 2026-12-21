@@ -40,6 +40,10 @@ import {sleep} from '../utils/poll';
 import {purgeStore} from '../store';
 import {resetPincode, unlockWalletAction} from './authentication';
 import {resetToLoading} from '../navigation/NavigationService';
+import {
+  traceWalletSetup,
+  traceWalletSetupFailure,
+} from '../utils/walletSetupTrace';
 
 const PASS = 'PASSWORD';
 const SEED_KEY = 'SEEDPHRASE';
@@ -105,6 +109,7 @@ export const startLnd = (): AppThunk => async (dispatch, getState) => {
   try {
     const {torEnabled, litecoinBackend} = getState().settings;
     await createConfig(torEnabled, litecoinBackend);
+    traceWalletSetup('lnd config written');
 
     // lnd dir path
     const appFolderPath = `${RNFS.DocumentDirectoryPath}/lndltc/`;
@@ -127,11 +132,14 @@ export const startLnd = (): AppThunk => async (dispatch, getState) => {
     }
 
     // start LND
+    traceWalletSetup('lnd starting');
     await start(startFlags);
+    traceWalletSetup('lnd started');
 
     // Single state subscription for the entire app lifecycle
     _stateSub = subscribeState(
       async response => {
+        traceWalletSetup(`wallet state ${WalletState[response.state]}`);
         dispatch(setWalletState(response.state));
 
         if (response.state === WalletState.NON_EXISTING) {
@@ -177,10 +185,12 @@ export const startLnd = (): AppThunk => async (dispatch, getState) => {
         }
       },
       error => {
+        traceWalletSetupFailure('wallet state subscription', error);
         console.error('subscribeState error:', error);
       },
     );
   } catch (err) {
+    traceWalletSetupFailure('lnd start', err);
     console.error('CANT start LND');
     console.error(err);
   }
@@ -209,21 +219,24 @@ export const initWallet = (): AppThunk => async (dispatch, getState) => {
   const {seed, beingRecovered} = getState().onboarding!;
 
   const password: string = uuidv4();
-  await setItem(PASS, password);
 
   try {
+    traceWalletSetup('wallet init');
+    await setItem(PASS, password);
     await deleteWalletDB();
     await initLndWallet({
       cipherSeedMnemonic: seed,
       walletPassword: stringToUint8Array(password),
       recoveryWindow: beingRecovered === true ? 3000 : 0,
     });
+    traceWalletSetup('wallet init done');
     if (beingRecovered === true) {
       await markRecoveryInProgress();
     } else {
       await clearRecoveryInProgress();
     }
   } catch (error) {
+    traceWalletSetupFailure('wallet init', error);
     console.error(error);
   }
 };

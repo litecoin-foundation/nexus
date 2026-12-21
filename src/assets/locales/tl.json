@@ -44,6 +44,8 @@
     "skip_presync": "Laktawan ang Presync",
     "are_you_sure": "Sigurado ka ba?",
     "skip_presync_description": "Sa paglaktaw sa presync, kailangan mong maghintay na maging fully sync ang iyong Nexus Wallet bago ka makapagpadala o makatanggap ng mga transaksyon. Ang prosesong ito ay maaaring tumagal ng hanggang 30+ minuto.",
+    "wallet_setup_slow": "Mas matagal kaysa karaniwan ang paggawa ng iyong bagong pitaka. Kung hindi ito matapos, magpadala ng screenshot ng mga detalye sa ibaba sa support.",
+    "wallet_restore_slow": "Mas matagal kaysa karaniwan ang pag-restore ng iyong pitaka. Kung hindi ito matapos, magpadala ng screenshot ng mga detalye sa ibaba sa support.",
     "cancel": "Kanselahin",
     "ok": "OK",
     "txs_take_time_to_appear": "Kahit na na-load na ang iyong mga transaksyon, maaaring tumagal ng kaunti bago ito lumitaw at ma-recalculate ang iyong balanse. Iwanan mo lang na bukas ang app.",

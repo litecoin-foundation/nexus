@@ -15,6 +15,10 @@ import {generateMnemonic} from '../utils/aezeed';
 import {sleep} from '../utils/poll';
 import {fetchResolve} from '../utils/tor';
 import {saveWalletSeed} from '../services/basicswap';
+import {
+  traceWalletSetup,
+  traceWalletSetupFailure,
+} from '../utils/walletSetupTrace';
 
 // types
 interface IOnboardingState {
@@ -126,11 +130,17 @@ export const loginToNexusApi =
 
 export const finishOnboarding = (): AppThunk => (dispatch, getState) => {
   const {seed} = getState().onboarding!;
-  const uniqueId: string = Crypto.createHash('sha256')
-    .update(seed.join(''))
-    .digest('hex');
+  try {
+    const uniqueId: string = Crypto.createHash('sha256')
+      .update(seed.join(''))
+      .digest('hex');
 
-  dispatch(finishOnboardingAction(uniqueId));
+    dispatch(finishOnboardingAction(uniqueId));
+    traceWalletSetup('onboarding finished');
+  } catch (error) {
+    traceWalletSetupFailure('finish onboarding', error);
+    throw error;
+  }
 };
 
 // generates a seed on initial startup
@@ -153,8 +163,14 @@ export const setSeed = (): AppThunk => async (dispatch, getState) => {
   if (beingRecovered) {
     return;
   }
-  await saveWalletSeed(generatedSeed);
+  try {
+    await saveWalletSeed(generatedSeed);
+  } catch (error) {
+    traceWalletSetupFailure('seed save', error);
+    throw error;
+  }
   dispatch(setSeedAction(generatedSeed));
+  traceWalletSetup('seed saved');
 };
 
 export const setSeedRecovery =

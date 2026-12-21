@@ -23,6 +23,8 @@ interface Props {
   textValue?: string;
   textKey?: string;
   textDomain?: string;
+  // Shown under the spinner and its text
+  children?: React.ReactNode;
 }
 
 const LoadingIndicator: React.FC<Props> = props => {
@@ -34,6 +36,7 @@ const LoadingIndicator: React.FC<Props> = props => {
     textValue,
     textKey,
     textDomain,
+    children,
   } = props;
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
@@ -106,6 +109,7 @@ const LoadingIndicator: React.FC<Props> = props => {
               numberOfLines={1}
             />
           ) : null}
+          {children}
         </View>
       )}
     </>

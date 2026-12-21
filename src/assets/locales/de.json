@@ -44,6 +44,8 @@
     "skip_presync": "Vorsynchronisierung überspringen",
     "are_you_sure": "Sind Sie sicher?",
     "skip_presync_description": "Wenn Sie die Vorsynchronisierung überspringen, müssen Sie warten, bis Ihr Nexus Wallet vollständig synchronisiert ist, bevor Sie Transaktionen senden oder empfangen können. Dieser Vorgang kann bis zu 30+ Minuten dauern.",
+    "wallet_setup_slow": "Das Erstellen Ihres neuen Wallets dauert länger als üblich. Falls es nicht abgeschlossen wird, senden Sie einen Screenshot der Details unten an den Support.",
+    "wallet_restore_slow": "Die Wiederherstellung Ihres Wallets dauert länger als üblich. Falls sie nicht abgeschlossen wird, senden Sie einen Screenshot der Details unten an den Support.",
     "cancel": "Abbrechen",
     "ok": "OK",
     "txs_take_time_to_appear": "Obwohl Ihre Transaktionen geladen wurden, kann es etwas dauern, bis sie angezeigt werden und Ihr Kontostand neu berechnet wird. Lassen Sie die App einfach geöffnet.",
