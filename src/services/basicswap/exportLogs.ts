@@ -14,6 +14,7 @@ import {
   listDeposits,
   listRequests,
   listSwaps,
+  MBSX_DATA_DIR,
   readConfig,
 } from '.';
 import {stringifyRpc} from '../../utils/basicswap/json';
@@ -36,6 +37,36 @@ export const EXPORT_CONTENTS = [
 ];
 
 const NATIVE_LOG_LINES = 20000;
+
+// readLog only reads Android's logcat. On iOS the module writes its log to
+// debug.log in the data dir and rotates it to debug_01.log, so the older file
+// comes first.
+const IOS_LOG_FILES = [
+  `${MBSX_DATA_DIR}/debug_01.log`,
+  `${MBSX_DATA_DIR}/debug.log`,
+];
+
+// Never throws, like readLog: a report missing the native log is still useful.
+export const readNativeLog = async (): Promise<string> => {
+  if (Platform.OS !== 'ios') {
+    return readLog(NATIVE_LOG_LINES);
+  }
+  try {
+    let text = '';
+    for (const path of IOS_LOG_FILES) {
+      if (await RNFS.exists(path)) {
+        text += await RNFS.readFile(path, 'utf8');
+      }
+    }
+    if (!text) {
+      return 'none: no debug.log in the swap data directory';
+    }
+    const lines = text.trimEnd().split('\n');
+    return lines.slice(-NATIVE_LOG_LINES).join('\n');
+  } catch (e) {
+    return `could not be read: ${(e as Error).message}`;
+  }
+};
 
 const section = (title: string, body: string) =>
   `\n## ${title}\n${body.trimEnd()}\n`;
@@ -141,7 +172,7 @@ const withReportFile = async <T>(
 ): Promise<T> => {
   const name = `mbsx-debug-${Date.now()}.txt`;
   const path = `${RNFS.CachesDirectoryPath}/${name}`;
-  const report = await buildReport(messages, await readLog(NATIVE_LOG_LINES));
+  const report = await buildReport(messages, await readNativeLog());
   try {
     await RNFS.writeFile(path, report, 'utf8');
     return await handle(path, name);

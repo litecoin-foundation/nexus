@@ -1,4 +1,6 @@
-import {buildReport} from './exportLogs';
+import * as RNFS from '@dr.pogodin/react-native-fs';
+
+import {buildReport, readNativeLog} from './exportLogs';
 import {
   getInfo,
   listDeposits,
@@ -7,7 +9,10 @@ import {
   readConfig,
 } from '.';
 
-jest.mock('@dr.pogodin/react-native-fs', () => ({}));
+jest.mock('@dr.pogodin/react-native-fs', () => ({
+  exists: jest.fn(),
+  readFile: jest.fn(),
+}));
 jest.mock('react-native-nitro-bsx', () => ({readLog: jest.fn()}));
 jest.mock('.', () => ({
   getInfo: jest.fn(),
@@ -19,6 +24,7 @@ jest.mock('.', () => ({
   listDeposits: jest.fn(),
   listRequests: jest.fn(),
   listSwaps: jest.fn(),
+  MBSX_DATA_DIR: '/data',
   readConfig: jest.fn(),
 }));
 
@@ -79,4 +85,39 @@ it('ends with the event log and the native log', async () => {
   expect(
     report.endsWith('\n## native log\nnative line 1\nnative line 2\n'),
   ).toBe(true);
+});
+
+describe('readNativeLog on iOS', () => {
+  const files = (contents: Record<string, string>) => {
+    (RNFS.exists as jest.Mock).mockImplementation(
+      async (path: string) => path in contents,
+    );
+    (RNFS.readFile as jest.Mock).mockImplementation(
+      async (path: string) => contents[path],
+    );
+  };
+
+  it('reads the rotated log before the current one', async () => {
+    files({
+      '/data/debug_01.log': 'old 1\nold 2\n',
+      '/data/debug.log': 'new 1\nnew 2\n',
+    });
+    expect(await readNativeLog()).toBe('old 1\nold 2\nnew 1\nnew 2');
+  });
+
+  it('reads the current log alone before any rotation', async () => {
+    files({'/data/debug.log': 'only line\n'});
+    expect(await readNativeLog()).toBe('only line');
+  });
+
+  it('says so when there is no log yet', async () => {
+    files({});
+    expect(await readNativeLog()).toMatch(/^none/);
+  });
+
+  it('reports a read failure instead of throwing', async () => {
+    (RNFS.exists as jest.Mock).mockResolvedValue(true);
+    (RNFS.readFile as jest.Mock).mockRejectedValue(new Error('denied'));
+    expect(await readNativeLog()).toBe('could not be read: denied');
+  });
 });
