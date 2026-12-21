@@ -1,6 +1,6 @@
 import {Easing, Extrapolation, interpolate} from 'react-native-reanimated';
 
-import {FADE_EASING, OPEN_MS} from './screenTransitions';
+import {FADE_EASING} from './screenTransitions';
 
 export const TAB_OPEN = {
   duration: 380,
@@ -10,8 +10,9 @@ export const TAB_CLOSE = {
   duration: 320,
   easing: Easing.bezier(0.4, 0, 0.6, 1),
 };
+// Shop and Swaps are peers: switching is quicker than opening from the wallet
 export const TAB_SWITCH = {
-  duration: OPEN_MS,
+  duration: 320,
   easing: Easing.linear,
 };
 export const TAB_HEADER_ARRIVAL = [0.12, 0.84];

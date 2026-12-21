@@ -15,6 +15,7 @@ type Animation = {
   from: number;
   to: number;
   duration: number;
+  config: object;
   complete?: (finished: boolean) => void;
 };
 const mockAnimations: Animation[] = [];
@@ -65,6 +66,7 @@ jest.mock('react-native-reanimated', () => ({
               from: value,
               to: next.target,
               duration: next.config.duration,
+              config: next.config,
               complete: next.complete,
             });
           } else value = next;
@@ -139,8 +141,7 @@ const mount = (
 };
 const closeAnimation = () =>
   mockAnimations.find(
-    animation =>
-      animation.to === 1 && animation.duration === TAB_CLOSE.duration,
+    animation => animation.to === 1 && animation.config === TAB_CLOSE,
   )!;
 
 it.each([
