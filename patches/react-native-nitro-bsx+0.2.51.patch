@@ -18,3 +18,18 @@ index 18d3096..91f4e86 100644
      return 0;
  }
  
+diff --git a/node_modules/react-native-nitro-bsx/cpp/contrib/monero/contrib/epee/include/memwipe.h b/node_modules/react-native-nitro-bsx/cpp/contrib/monero/contrib/epee/include/memwipe.h
+index 9376463..398f9de 100644
+--- a/node_modules/react-native-nitro-bsx/cpp/contrib/monero/contrib/epee/include/memwipe.h
++++ b/node_modules/react-native-nitro-bsx/cpp/contrib/monero/contrib/epee/include/memwipe.h
+@@ -30,6 +30,10 @@
+ 
+ #pragma once
+ 
++// Tor (nitro-tor) exports its own memwipe(void *, uint8_t, size_t) from the same app binary;
++// a shared symbol makes the linker bind one library's calls to the other's function.
++#define memwipe bsx_memwipe
++
+ #ifdef __cplusplus
+ #include <array>
+ #include <cstddef>
