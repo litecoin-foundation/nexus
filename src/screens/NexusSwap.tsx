@@ -124,7 +124,10 @@ const NexusSwap = ({
     getShopHeaderHeight(width, height, insets.top) - getShopSearchBlock(height);
   const showForm = screen === 'CreateSwap' && canNavigate && !error;
   const bottomInset = showForm ? 0 : getTabBarBandHeight(height, insets.bottom);
-  const desiredHeight = sectionIndex === -1 ? cardHeight : headerHeight;
+  const desiredHeight =
+    sectionIndex === -1 || (checkedConsent && consentDue)
+      ? cardHeight
+      : headerHeight;
   const targetHeight = useSharedValue(desiredHeight);
   const finishClose = useCallback(() => {
     navigation.popTo('MainScreen', {}, {merge: true});

@@ -10,7 +10,7 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
-import GradientOptionCell from './Cells/GradientOptionCell';
+import OptionListCell from './Cells/OptionListCell';
 import SearchBar from './SearchBar';
 import {useFloatingScreenHeader, useScreenHeaderLayout} from './ScreenHeader';
 import {CARD_HEADER_RADIUS_RATIO} from '../animations/useNewMainAnims';
@@ -78,7 +78,7 @@ function OptionListScreen<T>(props: Props<T>) {
       const key = optionKey(item);
       const next = shownOptions[index + 1];
       return (
-        <GradientOptionCell
+        <OptionListCell
           title={optionTitle(item)}
           onPress={() => {
             Keyboard.dismiss();

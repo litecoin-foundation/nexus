@@ -1,12 +1,9 @@
 import React, {useContext, useMemo} from 'react';
 import {PixelRatio, Pressable, StyleSheet, View} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 
 import TranslateText from '../TranslateText';
-import {BACKDROP_COLORS} from '../GradientBackground';
+import {SWITCH_ACCENT} from '../Buttons/GlassSwitch';
 import {ScreenSizeContext} from '../../context/screenSize';
-
-const SELECTED_COLORS = BACKDROP_COLORS.slice(1, 4);
 
 const PRESSED_OPACITY = 0.7;
 
@@ -17,7 +14,7 @@ interface Props {
   separator: boolean;
 }
 
-const GradientOptionCell: React.FC<Props> = props => {
+const OptionListCell: React.FC<Props> = props => {
   const {title, onPress, selected, separator} = props;
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
@@ -32,15 +29,11 @@ const GradientOptionCell: React.FC<Props> = props => {
       accessibilityRole="button"
       accessibilityState={{selected}}
       onPress={onPress}
-      style={({pressed}) => [styles.container, pressed && styles.pressed]}>
-      {selected ? (
-        <LinearGradient
-          style={StyleSheet.absoluteFill}
-          colors={SELECTED_COLORS}
-          start={{x: 0.5, y: 0}}
-          end={{x: 0.5, y: 1}}
-        />
-      ) : null}
+      style={({pressed}) => [
+        styles.container,
+        selected && styles.containerSelected,
+        pressed && styles.pressed,
+      ]}>
       <TranslateText
         textValue={title}
         maxSizeInPixels={SCREEN_HEIGHT * 0.018}
@@ -58,6 +51,9 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       justifyContent: 'center',
       paddingHorizontal: screenWidth * 0.05,
       height: PixelRatio.roundToNearestPixel(screenHeight * 0.055),
+    },
+    containerSelected: {
+      backgroundColor: SWITCH_ACCENT,
     },
     pressed: {
       opacity: PRESSED_OPACITY,
@@ -81,4 +77,4 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
     },
   });
 
-export default GradientOptionCell;
+export default OptionListCell;
