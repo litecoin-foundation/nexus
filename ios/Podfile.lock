@@ -2306,7 +2306,7 @@ PODS:
     - Yoga
   - react-native-netinfo (11.4.1):
     - React-Core
-  - react-native-nitro-bsx (0.2.51):
+  - react-native-nitro-bsx (0.2.53):
     - boost
     - DoubleConversion
     - fast_float
@@ -3155,7 +3155,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - ReactNativeNitroTor (1.1.1):
+  - ReactNativeNitroTor (1.1.2-rc.1):
     - boost
     - DoubleConversion
     - fast_float
@@ -4217,7 +4217,7 @@ SPEC CHECKSUMS:
   react-native-get-random-values: 21325b2244dfa6b58878f51f9aa42821e7ba3d06
   react-native-keyboard-controller: c00d45d824a23740eeb3d5bcff30e427a26e311d
   react-native-netinfo: f0a9899081c185db1de5bb2fdc1c88c202a059ac
-  react-native-nitro-bsx: 99a0b58de7995bd65a0295fa74fd90607cfffe8c
+  react-native-nitro-bsx: 8f977ff0c3be29ddc92b5a46701397c216dd7454
   react-native-quick-base64: d87272898345e0fc3c3afb8e5dff335d51214f3e
   react-native-safe-area-context: 54d812805f3c4e08a4580ad086cbde1d8780c2e4
   react-native-segmented-control: 44d14c6899ee12de3384517f4fa1cf4a66ae105c
@@ -4259,7 +4259,7 @@ SPEC CHECKSUMS:
   ReactCommon: 05ad684db7d88e194272ae26baddf6300e30b8b7
   ReactNativeEnrichedMarkdown: fba1e5c828f2273709aaba630da77f654c4baec0
   ReactNativeFs: fa80a2820620e926982e403c5772683789c8b42b
-  ReactNativeNitroTor: 5012210fd89ecdbf52d40314895c471693b80f01
+  ReactNativeNitroTor: f5ae1c2ecf5a5cf4eacc300fd7dae930186761af
   RNBootSplash: fb818d0053315b81fccd5437da42ca460eda6017
   RNCAsyncStorage: 302f2fac014fd450046c120567ca364632da682b
   RNCClipboard: a9d5216cbfaf2f51cfe80bcb132856bb9158fe0d
