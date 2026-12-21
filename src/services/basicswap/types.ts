@@ -173,6 +173,7 @@ export type SwapDetails = SwapSummary &
 export type MbsxDepositScan = {
   state: 'scanning' | 'searching' | 'catching_up' | 'checking';
   rescan?: boolean;
+  from_date?: string;
   from_height?: number;
   to_height?: number;
   next_index?: number;
@@ -196,6 +197,7 @@ export type MbsxInfo = {
         source: 'glue' | 'database';
       };
       deposit_scan?: MbsxDepositScan;
+      deposit_scan_stopped_at?: number;
       scanned_height?: number;
       catch_up_height?: number;
       electrum_servers?: {
