@@ -17,6 +17,7 @@ import {
   emptySellQuoteAndLimits,
 } from '../utils/tradeQuotes';
 import {ITrade, getUTCTimeStampFromMetadata} from '../utils/txMetadata';
+import {fetchRaw} from '../utils/fetch';
 import {fetchResolve} from '../utils/tor';
 
 const MOONPAY_PUBLIC_KEY = __DEV__
@@ -876,7 +877,7 @@ export const getSignedUrl =
         `${utmParams}`;
 
       try {
-        const res = await fetch(`${NEXUS_API_BASE}/api/buy/moonpay/sign`, {
+        const res = await fetchRaw(`${NEXUS_API_BASE}/api/buy/moonpay/sign`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -943,7 +944,7 @@ export const getSignedOnramperUrl =
         `${utmParams}`;
 
       try {
-        const res = await fetch(
+        const res = await fetchRaw(
           testPaymentActive && testPaymentKey
             ? `${NEXUS_API_BASE}/api/buy/onramper/sign_test`
             : `${NEXUS_API_BASE}/api/buy/onramper/sign`,
@@ -1004,7 +1005,7 @@ export const getSignedSellUrl =
         `${utmParams}`;
 
       try {
-        const req = await fetch(`${NEXUS_API_BASE}/api/sell/moonpay/sign`, {
+        const req = await fetchRaw(`${NEXUS_API_BASE}/api/sell/moonpay/sign`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -1076,7 +1077,7 @@ export const getSignedSellOnramperUrl =
         `${utmParams}`;
 
       try {
-        const res = await fetch(
+        const res = await fetchRaw(
           testPaymentActive && testPaymentKey
             ? `${NEXUS_API_BASE}/api/buy/onramper/sign_test`
             : `${NEXUS_API_BASE}/api/buy/onramper/sign`,

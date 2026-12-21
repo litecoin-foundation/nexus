@@ -4,16 +4,19 @@ import {fileExists} from './file';
 const ELECTRUM_SERVERS = [
   'electrum-us.nexuswallet.com:50002',
   'electrum-de.nexuswallet.com:50002',
+  'electrum-ru.nexuswallet.com:50002',
   'ltc-electrum.cakewallet.com:50002',
-  'backup.electrum-ltc.org:443'
+  'backup.electrum-ltc.org:443',
 ];
 
 const getMainnetConfig = (
   torEnabled: boolean = false,
   litecoinBackend: 'neutrino' | 'electrum' = 'electrum',
 ) => {
-  const electrumServer =
-    ELECTRUM_SERVERS[Math.floor(Math.random() * ELECTRUM_SERVERS.length)];
+  const electrumServers = ELECTRUM_SERVERS.map(
+    server => `electrum.server=${server}`,
+  ).join('\n  ');
+
   const baseConfig = `
   [Application Options]
   debuglevel=info
@@ -34,22 +37,13 @@ const getMainnetConfig = (
 
   [Neutrino]
   neutrino.addpeer=88.198.50.4:9333
-  neutrino.addpeer=95.164.53.38:9333
-  neutrino.addpeer=51.178.97.131:9333
-  neutrino.addpeer=61.19.252.171:9333
-  neutrino.addpeer=70.16.140.32:9333
-  neutrino.addpeer=51.222.109.157:9333
-  neutrino.addpeer=12.34.98.148:9333
-  neutrino.addpeer=115.179.102.163:9333
-  neutrino.addpeer=104.172.235.227:9333
-  neutrino.addpeer=174.60.78.162:9333
   neutrino.feeurl=https://litecoinspace.org/api/v1/fees/recommended-lnd
 
   [electrum]
-  electrum.server=${electrumServer}
+  ${electrumServers}
   electrum.resturl=https://litecoinspace.org/api
   electrum.ssl=true
-  electrum.discovery=auto
+  electrum.discovery=off
   `;
 
   if (torEnabled) {
@@ -67,25 +61,16 @@ const getMainnetConfig = (
   return baseConfig;
 };
 
-export const createConfig = (
+export const createConfig = async (
   torEnabled: boolean = false,
   litecoinBackend: 'neutrino' | 'electrum' = 'electrum',
 ) => {
-  return new Promise(async (resolve, reject) => {
-    const lndConfPath = `${RNFS.DocumentDirectoryPath}/lndltc/lnd.conf`;
-    try {
-      const lndDir = `${RNFS.DocumentDirectoryPath}/lndltc`;
-      const lndDirExists = await fileExists(lndDir);
-      if (!lndDirExists) {
-        await RNFS.mkdir(lndDir);
-      }
+  const lndDir = `${RNFS.DocumentDirectoryPath}/lndltc`;
+  if (!(await fileExists(lndDir))) {
+    await RNFS.mkdir(lndDir);
+  }
 
-      const config = getMainnetConfig(torEnabled, litecoinBackend);
-      RNFS.writeFile(lndConfPath, config).then(() => {
-        resolve(true);
-      });
-    } catch (error) {
-      reject(error);
-    }
-  });
+  const config = getMainnetConfig(torEnabled, litecoinBackend);
+  await RNFS.writeFile(`${lndDir}/lnd.conf`, config);
+  return true;
 };

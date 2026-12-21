@@ -5,6 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import {Platform} from 'react-native';
 import {getSystemVersion} from 'react-native-device-info';
 import {getCountry} from 'react-native-localize';
+import {fetchRaw} from '../utils/fetch';
 
 import {
   filePath,
@@ -112,7 +113,7 @@ async function request<T>(
   const abort = new AbortController();
   const timeout = setTimeout(() => abort.abort(), timeoutMs);
   try {
-    const response = await fetch(url, {
+    const response = await fetchRaw(url, {
       method,
       headers,
       body: multipart ? body : body && JSON.stringify(body),

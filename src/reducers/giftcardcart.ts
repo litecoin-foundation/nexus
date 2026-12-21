@@ -1,6 +1,7 @@
 import {createAction, createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {PURGE} from 'redux-persist';
 import {Brand} from '../services/giftcards';
+import {fetchRaw} from '../utils/fetch';
 
 interface GiftCardCartItem {
   id: string;
@@ -119,7 +120,7 @@ export const createBTCPayInvoice =
 
       const totalAmount = calculateCartTotal(items);
 
-      const response = await fetch(
+      const response = await fetchRaw(
         'https://api.nexuswallet.com/btcpay/create-invoice',
         {
           method: 'POST',

@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import fiat from '../assets/fiat';
+import {fetchRaw} from '../utils/fetch';
 
 const fiatByCode: Record<string, {symbol_native: string}> = Object.fromEntries(
   fiat.map((f: {code: string; symbol_native: string}) => [f.code, f]),
@@ -161,7 +162,7 @@ export class GiftCardClient {
 
     let response: Response;
     try {
-      response = await fetch(`${this.baseUrl}${endpoint}`, {
+      response = await fetchRaw(`${this.baseUrl}${endpoint}`, {
         method,
         headers: {
           'Content-Type': 'application/json',

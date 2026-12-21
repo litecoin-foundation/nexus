@@ -1,3 +1,5 @@
+import {routeNexusApiUrl} from './networkRouting';
+
 // types
 interface HttpError extends Error {
   status: number;
@@ -6,10 +8,13 @@ interface HttpError extends Error {
 }
 
 // function
+export const fetchRaw = (url: string, init?: RequestInit): Promise<Response> =>
+  globalThis.fetch(routeNexusApiUrl(url), init);
+
 const fetch = (url: string, fetchOptions: {[key: string]: any}) => {
   return new Promise<any>(async (resolve, reject) => {
     try {
-      const res = await globalThis.fetch(url, fetchOptions);
+      const res = await fetchRaw(url, fetchOptions);
 
       if (!res.ok) {
         const err = await throwForBadResponse(res);
@@ -21,14 +26,14 @@ const fetch = (url: string, fetchOptions: {[key: string]: any}) => {
         try {
           const data = await res.json();
           resolve(data);
-        } catch (jsonError) {
+        } catch {
           reject(new Error('Invalid JSON response'));
         }
       } else {
         try {
           const textData = await res.text();
           resolve(textData);
-        } catch (textError) {
+        } catch {
           reject(new Error('Failed to read response as text'));
         }
       }

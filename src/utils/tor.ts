@@ -1,6 +1,7 @@
 import * as RNFS from '@dr.pogodin/react-native-fs';
 
-import fetch from './fetch';
+import fetchParsed from './fetch';
+import {routeNexusApiUrl} from './networkRouting';
 
 type TorSpec = typeof import('react-native-nitro-tor').Tor;
 type TorState = import('react-native-nitro-tor').TorStatus['state'];
@@ -129,17 +130,14 @@ const fetchResolveWithTor = (
       // HTTP error statuses resolve; transport failures reject with TorError
       const isPost = fetchOptions.method === 'POST';
       const torResponse = await Tor.http.request({
-        url,
+        url: routeNexusApiUrl(url),
         method: isPost ? 'POST' : 'GET',
         headers: fetchOptions.headers || {},
         body: isPost ? fetchOptions.body || '' : undefined,
         timeoutMs: 30000,
       });
       if (torResponse.statusCode < 200 || torResponse.statusCode >= 300) {
-        console.warn(
-          'Tor request failed with status:',
-          torResponse.statusCode,
-        );
+        console.warn('Tor request failed with status:', torResponse.statusCode);
         throw new Error(
           `Tor request failed with status ${torResponse.statusCode}`,
         );
@@ -179,7 +177,7 @@ export const fetchResolve = (
         }
       }
       // NOTE: fallback to regular fetch if Tor is not used, not ready, or failed
-      const data = await fetch(url, fetchOptions);
+      const data = await fetchParsed(url, fetchOptions);
       resolve(data);
     } catch (error) {
       reject(error);

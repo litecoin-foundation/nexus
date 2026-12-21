@@ -11,6 +11,7 @@ import {
   createGiftCardClient,
 } from '../services/giftcards';
 import {TURNSTILE_RESPONSE_FIELD} from '../components/turnstileConfig';
+import {fetchRaw} from '../utils/fetch';
 import {AppThunk} from './types';
 
 interface IUserAccount {
@@ -80,7 +81,7 @@ const fetchWithTimeout = async (
   external?.addEventListener('abort', forwardAbort);
 
   try {
-    return await fetch(url, {...init, signal: controller.signal});
+    return await fetchRaw(url, {...init, signal: controller.signal});
   } catch (error) {
     if (timedOut) {
       throw new Error('Request timed out. Please check your connection.');
