@@ -90,6 +90,10 @@ export const isWalletRpcReady = (walletState: WalletState | null) =>
   walletState === WalletState.RPC_ACTIVE ||
   walletState === WalletState.SERVER_ACTIVE;
 
+// True once this session's LND reported an unlocked wallet and the pollers
+// started. Unlike walletState, never carries over from a previous launch.
+export const isWalletRpcLive = () => _pollersStarted;
+
 // actions
 const lndState = createAction<boolean>('lightning/lndState');
 const setWalletState = createAction<WalletState | null>(
