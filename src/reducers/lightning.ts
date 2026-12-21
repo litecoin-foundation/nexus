@@ -434,6 +434,8 @@ export const acknowledgeMigration = (): AppThunk => dispatch => {
 export const handleWalletReset = (): AppThunk => async dispatch => {
   try {
     await dispatch(resetPincode());
+    // A daemon left running keeps the deleted wallet open and refuses the next start
+    await dispatch(stopLnd());
     await purgeStore();
     await deleteLNDDir();
 
