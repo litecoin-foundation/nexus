@@ -24,7 +24,8 @@ export type UnlockPhase = 'idle' | 'waiting' | 'outro';
 const WAVE_STEP_MS = 200;
 const WAVE_LIFT = 9;
 const WAVE_RAMP_MS = 400;
-const OUTRO_DURATION_MS = 400;
+// The last box must finish before the sheet hands off to the wallet.
+export const PIN_OUTRO_MS = 350;
 // Per-box start delay as a fraction of the whole outro.
 const OUTRO_STAGGER = 0.08;
 const OUTRO_RISE = 26;
@@ -130,12 +131,16 @@ const PasscodeInput = forwardRef<PasscodeInputRef, Props>((props, ref) => {
       );
     } else if (unlockPhase === 'outro') {
       // The wave dies down while the staggered pop-out takes over.
-      waveAmplitude.value = withTiming(0, {
-        duration: 250,
-        easing: Easing.out(Easing.quad),
-      });
+      waveAmplitude.value = withTiming(
+        0,
+        {duration: 250, easing: Easing.out(Easing.quad)},
+        finished => {
+          // Auth stays mounted under the wallet's navigation fade.
+          if (finished) cancelAnimation(waveCycle);
+        },
+      );
       outroProgress.value = withTiming(1, {
-        duration: OUTRO_DURATION_MS,
+        duration: PIN_OUTRO_MS,
         easing: Easing.linear,
       });
     } else {
@@ -217,4 +222,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default PasscodeInput;
+export default React.memo(PasscodeInput);

@@ -1,21 +1,23 @@
 import React, {useContext} from 'react';
-import {Image, ImageSourcePropType, Pressable, StyleSheet} from 'react-native';
+import {
+  Image,
+  ImageSourcePropType,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
-  SharedValue,
+  type DerivedValue,
   useAnimatedStyle,
 } from 'react-native-reanimated';
 import {GestureDetector, PanGesture} from 'react-native-gesture-handler';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import TranslateText from '../TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
-import {getNewMainSheetPoints} from '../../animations/useNewMainAnims';
 import {
-  glassTabExpansionProgressAt,
-  glassTabRectAt,
-  glassTabSplitProgressAt,
+  glassTabSlotAt,
   GlassTabLayout,
   GLASS_TAB_BUTTON_HEIGHT_RATIO,
   GLASS_TAB_CLUSTER_HEIGHT_RATIO,
@@ -38,7 +40,9 @@ interface Props {
   handlePress: () => void;
   active: boolean;
   disabled: boolean;
-  mainSheetsTranslationY: SharedValue<number>;
+  expansion: DerivedValue<number>;
+  split: DerivedValue<number>;
+  folded: boolean;
   layout: GlassTabLayout;
   // Dragging a button folds/unfolds the sheet.
   dragGesture: PanGesture;
@@ -56,58 +60,35 @@ const GlassTabButton: React.FC<Props> = props => {
     handlePress,
     active,
     disabled,
-    mainSheetsTranslationY,
+    expansion,
+    split,
+    folded,
     layout,
     dragGesture,
   } = props;
 
-  const insets = useSafeAreaInsets();
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
   const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
   const unfoldedLabelWidth = layout.unfolded.width;
 
-  const {UNFOLD_SHEET_POINT, FOLD_SHEET_POINT} = getNewMainSheetPoints(
-    SCREEN_HEIGHT,
-    insets.top,
-  );
-
   const animatedRect = useAnimatedStyle(() => {
-    const rect = glassTabRectAt(
-      layout,
-      mainSheetsTranslationY.value,
-      UNFOLD_SHEET_POINT,
-      FOLD_SHEET_POINT,
-    );
-    return {left: rect.x, top: rect.y, width: rect.width};
+    const slot = glassTabSlotAt(layout, split.value);
+    return {left: slot.x, width: slot.width};
   });
 
   // Folded and unfolded content cross-fade while the rect morphs.
   const animatedFoldedContent = useAnimatedStyle(() => {
     // All three compact controls must enter and leave together. The late SDF
     // split only governs the expanded Buy/Sell content and geometry.
-    const progress = glassTabExpansionProgressAt(
-      mainSheetsTranslationY.value,
-      UNFOLD_SHEET_POINT,
-      FOLD_SHEET_POINT,
-    );
+    const progress = expansion.value;
     return {
       opacity: interpolate(progress, [0, 0.45], [1, 0], Extrapolation.CLAMP),
     };
   });
 
   const animatedUnfoldedContent = useAnimatedStyle(() => {
-    const progress = lateSplitContent
-      ? glassTabSplitProgressAt(
-          mainSheetsTranslationY.value,
-          UNFOLD_SHEET_POINT,
-          FOLD_SHEET_POINT,
-        )
-      : glassTabExpansionProgressAt(
-          mainSheetsTranslationY.value,
-          UNFOLD_SHEET_POINT,
-          FOLD_SHEET_POINT,
-        );
+    const progress = lateSplitContent ? split.value : expansion.value;
     return {
       opacity: interpolate(
         progress,
@@ -134,25 +115,10 @@ const GlassTabButton: React.FC<Props> = props => {
     };
   });
 
-  // Unfolded, the tap target grows down to cover the label; folded it hugs
-  // the pill.
-  const animatedPressableArea = useAnimatedStyle(() => {
-    const progress = glassTabExpansionProgressAt(
-      mainSheetsTranslationY.value,
-      UNFOLD_SHEET_POINT,
-      FOLD_SHEET_POINT,
-    );
-    return {
-      height: interpolate(
-        progress,
-        [0, 1],
-        [
-          SCREEN_HEIGHT * GLASS_TAB_BUTTON_HEIGHT_RATIO,
-          SCREEN_HEIGHT * UNFOLDED_TOUCH_HEIGHT_RATIO,
-        ],
-      ),
-    };
-  });
+  // Only the expanded control includes the label in its hit area.
+  const touchHeight =
+    SCREEN_HEIGHT *
+    (folded ? GLASS_TAB_BUTTON_HEIGHT_RATIO : UNFOLDED_TOUCH_HEIGHT_RATIO);
 
   return (
     <GestureDetector gesture={dragGesture}>
@@ -163,7 +129,7 @@ const GlassTabButton: React.FC<Props> = props => {
           disabled ? styles.disabled : null,
           animatedRect,
         ]}>
-        <Animated.View style={[styles.pressableWrap, animatedPressableArea]}>
+        <View style={[styles.pressableWrap, {height: touchHeight}]}>
           <Pressable
             onPress={handlePress}
             disabled={disabled}
@@ -194,7 +160,7 @@ const GlassTabButton: React.FC<Props> = props => {
               <Image source={imageSource} style={styles.icon} />
             </Animated.View>
           </Pressable>
-        </Animated.View>
+        </View>
         <Animated.View
           style={[styles.belowLabelContainer, animatedUnfoldedContent]}
           pointerEvents="none">

@@ -190,9 +190,7 @@ export type GlassTxIcons = Record<string, SkImage | null>;
 
 // decode a set of bundled assets once for the app's life; returns a hook the
 // Skia renderers share, retrying on the next mount after a failed load
-export const makeCachedSkiaIcons = (
-  modules: Record<string, number>,
-): (() => GlassTxIcons) => {
+export const makeCachedSkiaIcons = (modules: Record<string, number>) => {
   const keys = Object.keys(modules);
   const empty: GlassTxIcons = {};
   let cached: GlassTxIcons | null = null;
@@ -221,7 +219,7 @@ export const makeCachedSkiaIcons = (
     return load;
   };
 
-  return function useCachedIcons(): GlassTxIcons {
+  function useCachedIcons(): GlassTxIcons {
     const [icons, setIcons] = useState(cached);
     useEffect(() => {
       if (icons) {
@@ -238,7 +236,9 @@ export const makeCachedSkiaIcons = (
       };
     }, [icons]);
     return icons ?? empty;
-  };
+  }
+
+  return Object.assign(useCachedIcons, {preload: loadIcons});
 };
 
 const TX_ICON_MODULES = {

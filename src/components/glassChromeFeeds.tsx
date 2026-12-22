@@ -32,6 +32,10 @@ export interface GlassWalletFeed {
   onContentActivity: () => void;
   // wallet modals used to cover the in-screen bar; the chrome fades instead
   barSuppressed: boolean;
+  // Block taps immediately. The intro and glass modals control the visual
+  // handoff on the UI thread once their surfaces are ready.
+  overlayOpen: boolean;
+  walletChromeOpacity: DerivedValue<number>;
 }
 
 export interface GlassShopFeed {

@@ -5,6 +5,7 @@ import {WalletState} from 'react-native-nitro-lndltc';
 
 import Auth from '../../components/Auth';
 import {preloadSatoshiFontMgr} from '../../components/GlassBalanceGraphics';
+import {useGlassTxIcons} from '../../components/GlassTxRows';
 import {UnlockPhase} from '../../components/PasscodeInput';
 import {requestMainIntro} from '../../components/MainIntroOverlay';
 import ScreenHeader, {
@@ -43,7 +44,7 @@ const AuthScreen: React.FC<Props> = props => {
   const {rects, paddingHorizontal} = useScreenHeaderLayout();
   const headerFadeStyle = useScreenHeaderArrival();
 
-  const pin =useAppSelector(state => state.authpad!.pin);
+  const pin = useAppSelector(state => state.authpad!.pin);
   const biometricsEnabled = useAppSelector(
     state => state.authentication!.biometricsEnabled,
   );
@@ -85,8 +86,10 @@ const AuthScreen: React.FC<Props> = props => {
   useEffect(() => {
     if (unlockPhase === 'waiting') {
       waveStartRef.current = Date.now();
-      // Load the wallet's shared fonts during the wave without delaying unlock.
+      // Late icons invalidate the row context and force a second pass
+      // shaping every visible transaction. Start both loads during the wave.
       preloadSatoshiFontMgr();
+      useGlassTxIcons.preload();
     }
   }, [unlockPhase]);
 

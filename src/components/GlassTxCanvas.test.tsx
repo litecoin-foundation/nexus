@@ -9,7 +9,8 @@ import {getTabBarBandHeight} from './glassTabBarLayout';
 import {MainTabSlideContext, type TabSlide} from '../navigation/mainTabs';
 import {ScreenSizeContext} from '../context/screenSize';
 import {useShopRowContext} from './GiftCardShop/ShopSkiaRows';
-import {useGlassTxRowContext} from './GlassTxSkiaRows';
+import {glassTxRowCallbacks, useGlassTxRowContext} from './GlassTxSkiaRows';
+import type {GlassTxRowModels} from './GlassTxRows';
 import {useSwapPicture, type SwapFormRow} from './BasicSwap/SwapSkiaRows';
 import {buildParagraph} from './GlassBalanceGraphics';
 import {makeGlassTabBarFilter} from './glassTabBarShader';
@@ -18,6 +19,7 @@ import {makeGlassTabBarFilter} from './glassTabBarShader';
 // native drawing primitives and the other tabs' resources.
 jest.mock('react-native-reanimated', () => ({
   ...require('react-native-reanimated/mock'),
+  useSharedValue: (value: unknown) => require('react').useRef({value}).current,
   useAnimatedReaction: jest.fn(),
   interpolate: (n: number, [lo, hi]: number[], [from, to]: number[]) =>
     from + (to - from) * Math.max(0, Math.min(1, (n - lo) / (hi - lo))),
@@ -84,6 +86,12 @@ jest.mock('./GlassTxRows', () => ({
 }));
 jest.mock('./GlassTxSkiaRows', () => ({
   useGlassTxRowContext: jest.fn(() => null),
+  glassTxRowCallbacks: {
+    keyExtractor: () => 'tx',
+    measureItem: () => 50,
+    buildItem: jest.fn(() => ({})),
+    drawItem: jest.fn(),
+  },
 }));
 jest.mock('./GlassTxTitleRow', () => ({
   useGlassTxTitleElements: () => null,
@@ -261,6 +269,26 @@ it('fades the recorded content with the native form without adding another blur 
   expect(rects[rects.length - 1].props.opacity.value).toBe(0.75);
 });
 
+it('limits the stronger frost passes to the visible ramp plus their sampling margin', () => {
+  const {UNSAFE_root} = render(
+    <ProgressiveEdgeBlur
+      width={375}
+      top={0}
+      bottom={100}
+      blurHeight={80}
+      maxBlur={8}
+    />,
+  );
+  const clips = UNSAFE_root.findAll(node => !!node.props.clip).map(
+    node => node.props.clip,
+  );
+  expect(clips).toHaveLength(3);
+  expect(clips[0].y).toBeCloseTo(20 - 3 * 8 * 0.35);
+  expect(clips[1].y).toBeGreaterThan(clips[0].y);
+  expect(clips[2].y).toBeGreaterThan(clips[1].y);
+  for (const clip of clips) expect(clip.y + clip.height).toBeCloseTo(100);
+});
+
 it('clips all frost passes and skips refraction when the tab bar is hidden', () => {
   const form = makeForm();
   jest.mocked(makeGlassTabBarFilter).mockClear();
@@ -380,6 +408,38 @@ it('moves and fades Wallet rows before the route pops, then clips them under the
   ).toBeCloseTo(0.5);
   view.rerender(canvas(0.7));
   expect(walletGroup().props.clip.value.height).toBe(0);
+  jest.mocked(useGlassTxRowContext).mockReturnValue(null);
+});
+
+it('replays cached wallet text after a card swap but rebuilds changed rows', () => {
+  jest.mocked(useGlassTxRowContext).mockReturnValue({} as any);
+  const build = jest.mocked(glassTxRowCallbacks.buildItem).mockClear();
+  const initialRows = {
+    models: [{}],
+    rowTops: [0],
+    rowBottoms: [50],
+  } as GlassTxRowModels;
+  const wallet = (showTxList: boolean, rowModels = initialRows) => (
+    <GlassTxCanvas
+      {...props}
+      showWallet
+      showTxList={showTxList}
+      rowModels={rowModels}
+    />
+  );
+  const view = render(wallet(true));
+  expect(build).toHaveBeenCalledTimes(1);
+  view.rerender(wallet(false));
+  expect(view.root.findAllByType(Picture)).toHaveLength(0);
+  view.rerender(wallet(true));
+  expect(view.root.findAllByType(Picture)).not.toHaveLength(0);
+  expect(build).toHaveBeenCalledTimes(1);
+  const refreshed = {...initialRows, models: [...initialRows.models]};
+  view.rerender(wallet(false));
+  view.rerender(wallet(false, refreshed));
+  expect(build).toHaveBeenCalledTimes(1);
+  view.rerender(wallet(true, refreshed));
+  expect(build).toHaveBeenCalledTimes(2);
   jest.mocked(useGlassTxRowContext).mockReturnValue(null);
 });
 

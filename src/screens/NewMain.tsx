@@ -11,9 +11,11 @@ import {DeviceEventEmitter, Pressable, StyleSheet, View} from 'react-native';
 import {getCountry} from 'react-native-localize';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Animated, {
+  cancelAnimation,
   Easing,
   SharedValue,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -57,7 +59,11 @@ import GlassTransactionList from '../components/GlassTransactionList';
 import MainHeader from '../components/MainHeader';
 import LiquidGlassWalletModal from './../components/Modals/LiquidGlassWalletModal';
 import LiquidGlassAlertModal from '../components/Modals/LiquidGlassAlertModal';
-import {getTabBarClearance, SHOP_TAB} from '../components/glassTabBarLayout';
+import {
+  getTabBarClearance,
+  sheetHidesTabBar,
+  SHOP_TAB,
+} from '../components/glassTabBarLayout';
 import {
   GlassWalletFeed,
   useGlassShopFeed,
@@ -248,10 +254,9 @@ const NewMain: React.FC<Props> = props => {
   const [activeTab, setActiveTab] = useState(0);
   const [selectedTransaction, selectTransaction] = useState<any>({});
   const [isTxDetailModalOpened, setTxDetailModalOpened] = useState(false);
-  // The overlay reports when it is actually on screen; it mounts a good while
-  // after it is opened, and the chrome must keep drawing the rows until then.
-  const [isTxDetailPresented, setTxDetailPresented] = useState(false);
   const [isWalletsModalOpened, setWalletsModalOpened] = useState(false);
+  const txDetailPresented = useSharedValue(false);
+  const walletsPresented = useSharedValue(false);
   const [isPopUpModalOpened, setIsPopUpModalOpened] = useState(false);
   const currentWallet = 'main_wallet';
   const uniqueId = useAppSelector(state => state.onboarding!.uniqueId);
@@ -267,6 +272,7 @@ const NewMain: React.FC<Props> = props => {
   // Unlock hand-off: the intro skin covers the screen on mount and
   // fades out; only the Auth screen requests it.
   const [introDone, setIntroDone] = useState(() => !consumeMainIntro());
+  const introSheetOpacity = useSharedValue(introDone ? 0 : 1);
   const finishIntro = useCallback(() => setIntroDone(true), []);
 
   const recoveryMode = useAppSelector(state => state.info!.recoveryMode);
@@ -288,9 +294,12 @@ const NewMain: React.FC<Props> = props => {
   const txListHeaderOffset = useSharedValue(0);
   const {displayedTab, cardSwapOpacity} = useWalletCardSwap(activeTab);
   const tabBarIdleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const barSuppressedRef = useRef(false);
   const contentTouchStart = useRef({x: 0, y: 0});
 
   const markTabBarActivity = useCallback(() => {
+    // Modal touches bubble here too. Avoid animating the hidden glass canvas.
+    if (barSuppressedRef.current) return;
     if (tabBarIdleTimer.current === null) {
       // short timings, not springs: a spring's sub-dp settling tail keeps
       // the glass canvas re-rendering for ~half a second after every scroll
@@ -622,20 +631,33 @@ const NewMain: React.FC<Props> = props => {
     [activeTab, foldUnfoldBottomSheet, navigation],
   );
 
-  // Publish what the glass chrome draws for the wallet; the chrome fades
-  // out for the overlays that used to cover the in-screen bar.
-  //
-  // The tx detail overlay is gated on being PRESENTED, not merely opened: it
-  // snapshots the screen before mounting, and until it is up the chrome is
-  // the only thing drawing the rows. The && also covers the close — opened
-  // drops first, so the chrome fades back in while the overlay still draws.
+  // Reveal the rows with the unlock sheet. For glass modals keep them
+  // visible during capture and hand over to the modal's copy in one frame.
+  const walletChromeOpacity = useDerivedValue(() =>
+    txDetailPresented.value || walletsPresented.value
+      ? 0
+      : 1 - introSheetOpacity.value,
+  );
+  const overlayOpen =
+    !introDone || isTxDetailModalOpened || isWalletsModalOpened;
   const barSuppressed =
-    (isTxDetailModalOpened && isTxDetailPresented) ||
-    isWalletsModalOpened ||
-    isPinModalOpened ||
-    (showRecoveryAlert && introDone) ||
-    loading ||
-    !introDone;
+    isPinModalOpened || (showRecoveryAlert && introDone) || loading;
+  const skipBarActivity =
+    barSuppressed || overlayOpen || (!tabFeed && sheetHidesTabBar(activeTab));
+  useEffect(() => {
+    barSuppressedRef.current = skipBarActivity;
+    if (!skipBarActivity) {
+      tabBarActivity.value = 0;
+      return;
+    }
+    // Keep the current scale through the fade and restore it before re-entry.
+    cancelAnimation(tabBarActivity);
+    if (tabBarIdleTimer.current !== null) {
+      clearTimeout(tabBarIdleTimer.current);
+      tabBarIdleTimer.current = null;
+    }
+  }, [skipBarActivity, tabBarActivity]);
+
   const walletFeed = useMemo<GlassWalletFeed>(
     () => ({
       rowModels: txRowModels,
@@ -649,6 +671,8 @@ const NewMain: React.FC<Props> = props => {
       onSelectSection: handleSelectSection,
       onContentActivity: markTabBarActivity,
       barSuppressed,
+      overlayOpen,
+      walletChromeOpacity,
     }),
     [
       txRowModels,
@@ -662,6 +686,8 @@ const NewMain: React.FC<Props> = props => {
       handleSelectSection,
       markTabBarActivity,
       barSuppressed,
+      overlayOpen,
+      walletChromeOpacity,
     ],
   );
   useGlassWalletFeedPublisher(walletFeed);
@@ -818,7 +844,11 @@ const NewMain: React.FC<Props> = props => {
       />
 
       {!introDone && (
-        <MainIntroOverlay online={!!isInternetReachable} onDone={finishIntro} />
+        <MainIntroOverlay
+          online={!!isInternetReachable}
+          sheetOpacity={introSheetOpacity}
+          onDone={finishIntro}
+        />
       )}
 
       {/* These glass modals snapshot mainContentRef on open; gate on
@@ -835,11 +865,12 @@ const NewMain: React.FC<Props> = props => {
         mainSheetsTranslationY={mainSheetsTranslationY}
         txListScrollY={txListScrollY}
         listHeaderOffset={txListHeaderOffset}
-        onPresented={setTxDetailPresented}
+        presented={txDetailPresented}
       />
 
       <LiquidGlassWalletModal
         isOpened={isWalletsModalOpened && introDone}
+        presented={walletsPresented}
         close={() => {
           setWalletsModalOpened(false);
         }}

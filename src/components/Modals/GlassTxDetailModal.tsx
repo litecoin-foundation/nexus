@@ -13,7 +13,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {BlurView} from 'expo-blur';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, {
   Extrapolation,
@@ -31,30 +30,27 @@ import Animated, {
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
-  BackdropFilter,
   Canvas,
-  Group,
-  ImageFilter,
+  ImageShader,
   LinearGradient as SkiaLinearGradient,
-  Picture,
   Rect,
   RoundedRect,
+  Shader,
   Skia,
+  type SkImage,
+  type SkRect,
+  useCanvasRef,
   vec,
 } from 'react-native-skia';
 
+import {onModalReady} from './onModalReady';
 import {useModalSnapshot} from './useModalSnapshot';
-import {
-  glassModalShader,
-  makeGlassModalBlur,
-  makeGlassModalFilter,
-} from './glassModalShader';
+import {prepareTxGlass, txGlassShader} from './glassModalShader';
 import {WalletCanvasesContext} from '../glassChromeFeeds';
 import {SWIPE_CARDS_ANIM_DURATION} from './PlasmaModal';
 import GlassTxDetailContent from './GlassTxDetailContent';
 import {SHEET_BACKGROUND} from '../GlassTxRows';
-import {useGlassTxTitleElements} from '../GlassTxTitleRow';
-import {useGlassTxRowOverlay} from '../glassTxRowOverlay';
+import {useGlassTxRowLayer} from '../GlassTxRowLayer';
 import {
   BORDER_GRADIENT_COLORS,
   BORDER_GRADIENT_POSITIONS,
@@ -62,45 +58,15 @@ import {
 import {IDisplayedTx} from '../../reducers/transaction';
 import {ScreenSizeContext} from '../../context/screenSize';
 
-// The live rows cover the wallet's invisible native list. The top-half
-// snapshot is sampled inside the glass only, so the actual page stays live.
-const GLASS_DARKEN = 1.0;
-const GLASS_BLUR_SIGMA = 14.9;
 const DIM_COLOR = 'rgba(0, 0, 0, 0.25)';
-// Bottom-aligned cumulative blur layers for the progressive fade. Layer k
-// switches on at depth sqrt(k/N) of the strip, so the cumulative blur ramps
-// in quadratically — zero slope at the start (the strip's top has genuinely
-// no blur, and no layer boundary is a visible line) and densest at the
-// bottom edge. The whole stack is static, so the styles are built once.
-const FADE_LAYER_COUNT = 9;
-const FADE_LAYER_INTENSITY = 3;
-const FADE_LAYER_STYLES = Array.from(
-  {length: FADE_LAYER_COUNT},
-  (
-    _,
-    i,
-  ): {
-    position: 'absolute';
-    bottom: 0;
-    left: 0;
-    width: '100%';
-    height: `${number}%`;
-  } => ({
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    width: '100%',
-    height: `${Math.round(
-      (1 - Math.sqrt((i + 1) / (FADE_LAYER_COUNT + 1))) * 100,
-    )}%` as `${number}%`,
-  }),
-);
+// Let the native compositor fade the content under the page control without
+// stacking live backdrop blurs over a moving scroll view.
 const FADE_GRADIENT_COLORS = [
   'rgba(234, 235, 237, 0)',
   'rgba(234, 235, 237, 0.06)',
-  'rgba(234, 235, 237, 0.25)',
-  'rgba(234, 235, 237, 0.55)',
-  'rgba(234, 235, 237, 0.85)',
+  'rgba(234, 235, 237, 0.36)',
+  'rgba(234, 235, 237, 0.76)',
+  'rgba(234, 235, 237, 0.98)',
 ];
 const FADE_GRADIENT_LOCATIONS = [0, 0.35, 0.6, 0.8, 1];
 // Time a close takes from the card's resting position — a tap outside, say.
@@ -154,18 +120,13 @@ interface Props {
   // Screen-covering view with collapsable={false} to snapshot as the glass
   // backdrop base.
   contentViewRef: React.RefObject<View | null>;
-  // Wallet-chrome row overlay. On the main screen the chrome draws the tx
-  // rows and fades out for this sheet, so the sheet has to redraw that same
-  // recording under its glass — these place it. A screen whose list is plain
-  // RN views (the search screen) passes none, and the glass simply refracts
-  // the snapshot, which already has its list in it.
+  // Position the wallet's recorded rows under the glass. Search passes
+  // none of these because its native snapshot already includes its list.
   mainSheetsTranslationY?: SharedValue<number>;
   txListScrollY?: SharedValue<number>;
   listHeaderOffset?: SharedValue<number>;
-  // True once the overlay is actually on screen and drawing its own rows —
-  // which is a good while after isOpened, since the snapshot is taken first.
-  // The chrome must not fade its rows out before then, or nothing draws them.
-  onPresented?: (presented: boolean) => void;
+  // Hide the wallet's copy from the first frame through the end of the exit.
+  presented?: SharedValue<boolean>;
 }
 
 function GlassTxDetailModal(props: Props) {
@@ -181,7 +142,7 @@ function GlassTxDetailModal(props: Props) {
     mainSheetsTranslationY,
     txListScrollY,
     listHeaderOffset,
-    onPresented,
+    presented,
   } = props;
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
@@ -213,16 +174,40 @@ function GlassTxDetailModal(props: Props) {
     listHeaderOffset
   );
 
-  // Search is native and shares the wallet navigator, but must never
-  // sample the wallet underneath it.
-  const {snapshot, snapshotBounds, isMounted, release} = useModalSnapshot(
+  const rowCanvas = useCanvasRef();
+  const glassCanvas = useCanvasRef();
+  const idleOffset = useSharedValue(0);
+  const rowLayer = useGlassTxRowLayer({
+    mainSheetsTranslationY: mainSheetsTranslationY ?? idleOffset,
+    txListScrollY: txListScrollY ?? idleOffset,
+    listHeaderOffset: listHeaderOffset ?? idleOffset,
+    enabled: drawsRows,
+  });
+
+  const prepareGlass = useCallback(
+    (image: SkImage | null, bounds?: SkRect) =>
+      prepareTxGlass(
+        image,
+        bounds,
+        SCREEN_WIDTH,
+        SCREEN_HEIGHT,
+        SHEET_BACKGROUND,
+        rowLayer,
+      ),
+    [SCREEN_WIDTH, SCREEN_HEIGHT, rowLayer],
+  );
+  // Search is native and must never sample the wallet underneath it.
+  const {
+    snapshot: glass,
+    isMounted,
+    release,
+  } = useModalSnapshot(
     isOpened,
     contentViewRef,
     drawsRows ? canvases?.backdrop : undefined,
+    undefined,
+    prepareGlass,
   );
-  useEffect(() => {
-    onPresented?.(isMounted);
-  }, [isMounted, onPresented]);
   const swipeTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -234,11 +219,9 @@ function GlassTxDetailModal(props: Props) {
     undefined,
   );
 
-  // Card slide (shared by the shader box, the clips and the RN card).
+  // One native transform moves the clipped glass, bezel and content.
   const ty = useSharedValue(offscreenTy);
-  // Keyboard lift: the whole glass sheet (shader box included) rises above
-  // the keyboard, since a KeyboardAvoidingView inside the fixed card would
-  // just collapse the scroll area to nothing.
+  // Lift the entire card, keeping the scroll area intact.
   const kbShift = useSharedValue(0);
   // Content entrance: the glass arrives first, the content settles onto it a
   // beat later (0 = hidden/offset, 1 = resting).
@@ -279,21 +262,23 @@ function GlassTxDetailModal(props: Props) {
 
   useEffect(() => {
     if (!isMounted) {
+      if (presented) presented.value = false;
       return;
     }
     if (isOpened) {
-      // Start with the snapshot ready. On an interrupted close, pick up
-      // at the current position without resetting the scroller.
-      contentX.value = 0;
-      contentSwap.value = 1;
-      ty.value = withSpring(0, {
-        duration: 520,
-        dampingRatio: 0.85,
-        mass: 0.5,
-        reduceMotion: ReduceMotion.Never,
+      return onModalReady([rowCanvas, glassCanvas], () => {
+        if (presented) presented.value = true;
+        contentX.value = 0;
+        contentSwap.value = 1;
+        ty.value = withSpring(0, {
+          duration: 520,
+          dampingRatio: 0.85,
+          mass: 0.5,
+          reduceMotion: ReduceMotion.Never,
+        });
+        contentIntro.value = 0;
+        contentIntro.value = withDelay(100, withTiming(1, {duration: 320}));
       });
-      contentIntro.value = 0;
-      contentIntro.value = withDelay(100, withTiming(1, {duration: 320}));
     } else {
       // A close mid-handover must not leave the gate down for the next open.
       clearTimeout(swipeTimeout.current);
@@ -306,18 +291,28 @@ function GlassTxDetailModal(props: Props) {
       const closeMs = Math.round(
         (CLOSE_ANIM_MS * Math.max(0, offscreenTy - ty.value)) / offscreenTy,
       );
-      ty.value = withTiming(offscreenTy, {duration: closeMs});
-      const timer = setTimeout(() => {
+      let cancelled = false;
+      const finishClose = () => {
+        if (cancelled) return;
+        if (presented) presented.value = false;
+        ty.value = offscreenTy;
         release();
         contentX.value = 0;
         contentSwap.value = 1;
         contentScrollY.value = 0;
         kbShift.value = 0;
-      }, closeMs + 50);
-      return () => clearTimeout(timer);
+      };
+      // A gesture can interrupt the timing. Only a reopen (effect cleanup)
+      // should prevent release of a sheet that has been dismissed.
+      ty.value = withTiming(offscreenTy, {duration: closeMs}, () => {
+        runOnJS(finishClose)();
+      });
+      return () => {
+        cancelled = true;
+      };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpened, isMounted, release]);
+  }, [isOpened, isMounted, release, presented]);
 
   useEffect(() => {
     return () => {
@@ -332,7 +327,7 @@ function GlassTxDetailModal(props: Props) {
   useEffect(() => {
     // Subscribe only while the overlay is up: the component stays mounted
     // with the modal closed, and a keyboard elsewhere on the screen must not
-    // animate kbShift (it feeds the per-frame glass filter mappers).
+    // animate the card.
     if (!isMounted) {
       return;
     }
@@ -364,75 +359,68 @@ function GlassTxDetailModal(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMounted, bottomMargin, cardTop, insets.top]);
 
-  const titleElements = useGlassTxTitleElements();
-
-  // Stand-in for the chrome's shared values on screens that publish none, so
-  // the overlay's mappers exist either way. Disabled, its clip is empty and
-  // nothing they feed is ever drawn.
-  const idleOffset = useSharedValue(0);
-  const rows = useGlassTxRowOverlay({
-    mainSheetsTranslationY: mainSheetsTranslationY ?? idleOffset,
-    txListScrollY: txListScrollY ?? idleOffset,
-    listHeaderOffset: listHeaderOffset ?? idleOffset,
-    enabled: isMounted && drawsRows,
-  });
-
-  // Hoisted builder + blur child: per frame only the box uniform changes.
-  const shaderBuilder = useMemo(
-    () => Skia.RuntimeShaderBuilder(glassModalShader),
-    [],
+  // Move only the sample window over the prepared backdrop. If a shader
+  // frame arrives late, the native card still moves as a single unit.
+  const sampleRect = useDerivedValue(() =>
+    Skia.XYWHRect(
+      -sideMargin,
+      -cardTop - ty.value - kbShift.value,
+      SCREEN_WIDTH,
+      SCREEN_HEIGHT,
+    ),
   );
-  const blurChild = useMemo(
+  // Keep the Skia recording installed across transaction changes and exit.
+  const glassLayer = useMemo(
     () =>
-      makeGlassModalBlur(
-        snapshot,
-        snapshotBounds,
-        SCREEN_WIDTH,
-        SCREEN_HEIGHT,
-        SHEET_BACKGROUND,
-        GLASS_BLUR_SIGMA,
-        drawsRows,
-      ),
-    [snapshot, snapshotBounds, SCREEN_WIDTH, SCREEN_HEIGHT, drawsRows],
+      glass ? (
+        <Canvas
+          ref={glassCanvas}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none">
+          <Rect x={0} y={0} width={cardWidth} height={cardHeight}>
+            <Shader
+              source={txGlassShader}
+              uniforms={{
+                box: [0, 0, cardWidth, cardHeight],
+                cornerR: cornerRadius,
+                darken: 1,
+              }}>
+              <ImageShader
+                image={glass}
+                rect={sampleRect}
+                fit="fill"
+                tx="clamp"
+                ty="clamp"
+              />
+            </Shader>
+          </Rect>
+          <RoundedRect
+            x={0.6}
+            y={0.6}
+            width={cardWidth - 1.2}
+            height={cardHeight - 1.2}
+            r={cornerRadius - 0.6}
+            style="stroke"
+            strokeWidth={1.2}>
+            <SkiaLinearGradient
+              start={vec(0, 0)}
+              end={vec(0, cardHeight)}
+              colors={BORDER_GRADIENT_COLORS}
+              positions={BORDER_GRADIENT_POSITIONS}
+            />
+          </RoundedRect>
+        </Canvas>
+      ) : null,
+    [glass, glassCanvas, cardWidth, cardHeight, cornerRadius, sampleRect],
   );
-
-  // The card's animated top edge in canvas coordinates — the single source
-  // every glass/clip/bezel consumer tracks.
-  const cardY = useDerivedValue(() => cardTop + ty.value + kbShift.value);
-
-  // Box uniform in canvas coordinates, tracking the card per frame. The
-  // filter must stay UNCLIPPED: the runtime shader's fragCoord is not rebased
-  // to a clip's origin (verified empirically — a ring-clipped filter with
-  // layer-local uniforms rendered the glass near the screen top, static), so
-  // clipping it would desync the box from the card.
-  const glassFilter = useDerivedValue(() =>
-    makeGlassModalFilter(
-      shaderBuilder,
-      blurChild,
-      [sideMargin, cardY.value, cardWidth, cardHeight],
-      cornerRadius,
-      GLASS_DARKEN,
+  const dimStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      ty.value,
+      [0, offscreenTy],
+      [1, 0],
+      Extrapolation.CLAMP,
     ),
-  );
-
-  const cardRRect = useDerivedValue(() =>
-    Skia.RRectXY(
-      Skia.XYWHRect(sideMargin, cardY.value, cardWidth, cardHeight),
-      cornerRadius,
-      cornerRadius,
-    ),
-  );
-
-  const dimOpacity = useDerivedValue(() =>
-    interpolate(ty.value, [0, offscreenTy], [1, 0], Extrapolation.CLAMP),
-  );
-
-  // Bezel: the house glass edge — gradient stroke, brightest along the top.
-  const bezelY = useDerivedValue(() => cardY.value + 0.6);
-  const bezelGradientStart = useDerivedValue(() => vec(0, cardY.value));
-  const bezelGradientEnd = useDerivedValue(() =>
-    vec(0, cardY.value + cardHeight),
-  );
+  }));
 
   const animateClose = useCallback(() => {
     Keyboard.dismiss();
@@ -778,50 +766,15 @@ function GlassTxDetailModal(props: Props) {
 
   return (
     <View style={styles.overlay}>
-      {/* The source image and its fallback belong only to the blur filter.
-          Never paint a rectangular sampling margin over the live screen. */}
-      <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Group clip={rows.clip}>
-          {rows.picture ? (
-            <Group transform={rows.transform}>
-              <Picture picture={rows.picture} />
-              <Rect rect={rows.tailRect} color={SHEET_BACKGROUND} />
-            </Group>
-          ) : null}
-        </Group>
-        {rows.picture && titleElements ? (
-          <Group clip={rows.sheetClip}>
-            <Rect rect={rows.titleBandRect} color={SHEET_BACKGROUND} />
-            <Group transform={rows.titleTransform}>{titleElements}</Group>
-          </Group>
-        ) : null}
-        <BackdropFilter filter={<ImageFilter filter={glassFilter} />} />
-        <Group clip={cardRRect} invertClip>
-          <Rect
-            x={0}
-            y={0}
-            width={SCREEN_WIDTH}
-            height={SCREEN_HEIGHT}
-            color={DIM_COLOR}
-            opacity={dimOpacity}
-          />
-        </Group>
-        <RoundedRect
-          x={sideMargin + 0.6}
-          y={bezelY}
-          width={cardWidth - 1.2}
-          height={cardHeight - 1.2}
-          r={cornerRadius - 0.6}
-          style="stroke"
-          strokeWidth={1.2}>
-          <SkiaLinearGradient
-            start={bezelGradientStart}
-            end={bezelGradientEnd}
-            colors={BORDER_GRADIENT_COLORS}
-            positions={BORDER_GRADIENT_POSITIONS}
-          />
-        </RoundedRect>
-      </Canvas>
+      {rowLayer ? (
+        <Canvas
+          ref={rowCanvas}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none">
+          {rowLayer}
+        </Canvas>
+      ) : null}
+      <Animated.View style={[styles.dim, dimStyle]} pointerEvents="none" />
 
       {/* Tapping anywhere off the card closes; the card sits above this. */}
       <TouchableOpacity
@@ -832,6 +785,7 @@ function GlassTxDetailModal(props: Props) {
 
       <GestureDetector gesture={cardGestures}>
         <Animated.View
+          pointerEvents={isOpened ? 'auto' : 'none'}
           style={[
             styles.card,
             {
@@ -843,6 +797,7 @@ function GlassTxDetailModal(props: Props) {
             },
             cardAnimatedStyle,
           ]}>
+          {glassLayer}
           <Animated.View style={[styles.cardContent, contentAnimatedStyle]}>
             <GlassTxDetailContent
               transaction={transaction}
@@ -850,27 +805,12 @@ function GlassTxDetailModal(props: Props) {
               nativeScrollGesture={nativeScrollGesture}
             />
           </Animated.View>
-          {/* Progressive blur into the card's bottom edge, under the page
-              control. Native blur views cannot take a gradient mask, so the
-              gradient is built by ACCUMULATION: FADE_LAYER_COUNT low-intensity
-              layers all bottom-aligned at decreasing heights — each boundary
-              only adds a small delta, and the stack deepens smoothly toward
-              the edge. A soft sheet-grey ramp feathers what remains. */}
-          <View style={styles.bottomFade} pointerEvents="none">
-            {FADE_LAYER_STYLES.map(layerStyle => (
-              <BlurView
-                key={layerStyle.height}
-                intensity={FADE_LAYER_INTENSITY}
-                tint="light"
-                style={layerStyle}
-              />
-            ))}
-            <LinearGradient
-              colors={FADE_GRADIENT_COLORS}
-              locations={FADE_GRADIENT_LOCATIONS}
-              style={StyleSheet.absoluteFill}
-            />
-          </View>
+          <LinearGradient
+            pointerEvents="none"
+            colors={FADE_GRADIENT_COLORS}
+            locations={FADE_GRADIENT_LOCATIONS}
+            style={styles.bottomFade}
+          />
           {/* Chrome pinned to the card, outside the sliding content: the
               close button and the page control never move with pagination
               gestures. */}
@@ -897,8 +837,14 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       bottom: 0,
       zIndex: 10,
     },
+    dim: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: DIM_COLOR,
+    },
     card: {
       position: 'absolute',
+      // Match the frost until Metal presents, or if capture was unavailable.
+      backgroundColor: '#f4f5f6',
       overflow: 'hidden',
     },
     cardContent: {

@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useContext} from 'react';
+import React, {useState, useEffect, useContext, useMemo} from 'react';
 import {View, Platform, Pressable, StyleSheet} from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -9,13 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import {useAppSelector} from '../../store/hooks';
 import {subunitSymbolSelector} from '../../reducers/settings';
-import {
-  Canvas,
-  matchFont,
-  Text as SkiaText,
-  useFont,
-} from 'react-native-skia';
-import {defaultButtonSpring} from '../../theme/spring';
+import {Canvas, matchFont, Text as SkiaText, useFont} from 'react-native-skia';
 
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
@@ -34,30 +28,34 @@ const AmountPicker: React.FC<Props> = props => {
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
-  const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
+  const styles = useMemo(
+    () => getStyles(SCREEN_WIDTH, SCREEN_HEIGHT),
+    [SCREEN_WIDTH, SCREEN_HEIGHT],
+  );
 
   const [toggleLTC, setToggleLTC] = useState(true);
   const [sendAllEnabled, setSendAllEnabled] = useState(false);
 
-  const ltcFontSize = useSharedValue(SCREEN_HEIGHT * 0.024);
   const ltcFontY = useSharedValue(SCREEN_HEIGHT * 0.027);
-  const fiatFontSize = useSharedValue(SCREEN_HEIGHT * 0.016);
   const fiatFontY = useSharedValue(SCREEN_HEIGHT * 0.06);
-  const switchX = useSharedValue(SCREEN_HEIGHT * 0.044);
-  const switchIconX = useSharedValue(SCREEN_HEIGHT * 0.042);
-  const switchOpacity = useSharedValue(0);
 
-  const fontStyle = {
-    fontFamily: 'Satoshi Variable',
-    fontSize: SCREEN_HEIGHT * 0.018,
-    fontStyle: 'normal',
-    fontWeight: '700',
-  } as const;
-
-  const font = Platform.select({
-    ios: matchFont(fontStyle),
-    default: useFont(require('../../fonts/Satoshi-Variable.ttf'), 12),
-  });
+  // Only load the bundled typeface on platforms that use it.
+  const bundledFont = useFont(
+    Platform.OS === 'ios' ? null : require('../../fonts/Satoshi-Variable.ttf'),
+    12,
+  );
+  const font = useMemo(
+    () =>
+      Platform.OS === 'ios'
+        ? matchFont({
+            fontFamily: 'Satoshi Variable',
+            fontSize: SCREEN_HEIGHT * 0.018,
+            fontStyle: 'normal',
+            fontWeight: '700',
+          })
+        : bundledFont,
+    [SCREEN_HEIGHT, bundledFont],
+  );
 
   const toggleScaler = useSharedValue(1);
   const maxButtonScaler = useSharedValue(1);
@@ -115,48 +113,24 @@ const AmountPicker: React.FC<Props> = props => {
     };
   });
 
-  const handleFontSizeChange = () => {
-    if (toggleLTC && active) {
-      ltcFontSize.value = withTiming(SCREEN_HEIGHT * 0.018);
-      fiatFontSize.value = withTiming(SCREEN_HEIGHT * 0.02);
-    } else {
-      ltcFontSize.value = withTiming(SCREEN_HEIGHT * 0.024);
-      fiatFontSize.value = withTiming(SCREEN_HEIGHT * 0.016);
-    }
-  };
-
   useEffect(() => {
     if (active) {
-      switchX.value = withSpring(0, defaultButtonSpring);
-      switchIconX.value = withSpring(
-        SCREEN_HEIGHT * 0.011,
-        defaultButtonSpring,
-      );
       fiatFontY.value = withTiming(SCREEN_HEIGHT * 0.04);
       ltcFontY.value = withTiming(SCREEN_HEIGHT * 0.018);
-      switchOpacity.value = withTiming(1);
 
       toggleX.value = 0;
       maxButtonX.value = 0;
       activeOpacity.value = withTiming(1, {duration: 500});
     } else {
-      switchX.value = withSpring(SCREEN_HEIGHT * 0.044);
-      switchIconX.value = withSpring(SCREEN_HEIGHT * 0.042);
-      switchOpacity.value = withTiming(0);
-
       toggleX.value = 50;
       maxButtonX.value = 100;
       activeOpacity.value = withTiming(0, {duration: 230});
     }
   }, [
     active,
-    fiatFontSize,
     fiatFontY,
     ltcFontY,
-    switchIconX,
-    switchX,
     SCREEN_HEIGHT,
-    switchOpacity,
     activeOpacity,
     toggleX,
     maxButtonX,
@@ -188,34 +162,35 @@ const AmountPicker: React.FC<Props> = props => {
     }
   };
 
-  return (
-    <Pressable style={styles.container} onPress={handlePress}>
+  const ltcText = sendAllEnabled ? 'ALL' : `${amount || '0.00'}${amountSymbol}`;
+  const fiatText = `${currencySymbol}${fiatAmount || '0.00'}`;
+  // Keep the recording when unrelated inputs in Send change. Skia tracks
+  // the two animated baselines directly on the UI thread.
+  const amounts = useMemo(
+    () => (
       <Canvas style={styles.amountsContainer} pointerEvents="none">
         <SkiaText
           font={font}
           color={toggleLTC ? '#2C72FF' : '#747E87'}
           x={4}
           y={ltcFontY}
-          text={
-            sendAllEnabled === true
-              ? 'ALL'
-              : String(amount) === ''
-                ? `0.00${amountSymbol}`
-                : `${amount}${amountSymbol}`
-          }
+          text={ltcText}
         />
         <SkiaText
           font={font}
           color={toggleLTC ? '#747E87' : '#2C72FF'}
           x={4}
           y={fiatFontY}
-          text={
-            String(fiatAmount) === ''
-              ? `${String(currencySymbol)}0.00`
-              : `${String(currencySymbol)}${String(fiatAmount)}`
-          }
+          text={fiatText}
         />
       </Canvas>
+    ),
+    [styles, font, toggleLTC, ltcFontY, fiatFontY, ltcText, fiatText],
+  );
+
+  return (
+    <Pressable style={styles.container} onPress={handlePress}>
+      {amounts}
 
       <View style={styles.pressables}>
         <Pressable
@@ -243,7 +218,6 @@ const AmountPicker: React.FC<Props> = props => {
           onPress={() => {
             setToggleLTC(!toggleLTC);
             handleToggle();
-            handleFontSizeChange();
           }}>
           <Animated.View
             style={[styles.toggleContainer, toggleContainerMotionStyle]}>
@@ -271,25 +245,6 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       flexDirection: 'row',
       padding: 10,
       justifyContent: 'space-between',
-    },
-    ltcFontSize: {
-      fontFamily: 'Satoshi Variable',
-      fontStyle: 'normal',
-      fontWeight: '700',
-      color: '#2E2E2E',
-    },
-    buyText: {
-      fontFamily: 'Satoshi Variable',
-      fontStyle: 'normal',
-      fontWeight: '700',
-      color: '#2E2E2E',
-    },
-    amountText: {
-      fontFamily: 'Satoshi Variable',
-      fontSize: screenHeight * 0.028,
-      fontStyle: 'normal',
-      fontWeight: '700',
-      color: '#2E2E2E',
     },
     amountsContainer: {
       flex: 1,

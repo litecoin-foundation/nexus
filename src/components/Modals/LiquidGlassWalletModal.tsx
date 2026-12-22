@@ -10,17 +10,17 @@ import Animated, {
   runOnJS,
 } from 'react-native-reanimated';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
+import {useHeaderHeight} from '@react-navigation/elements';
 import {useTranslation} from 'react-i18next';
 import {BlurView} from 'expo-blur';
-import {Canvas, Group, Picture, Rect, Skia} from 'react-native-skia';
+import {Canvas, Skia, useCanvasRef} from 'react-native-skia';
 
+import {onModalReady} from './onModalReady';
 import {useModalSnapshot} from './useModalSnapshot';
 import {LiquidGlassModalSurface} from './LiquidGlassModalSurface';
 import WalletTab from '../Tabs/WalletTab';
 import {WalletCanvasesContext} from '../glassChromeFeeds';
-import {SHEET_BACKGROUND} from '../GlassTxRows';
-import {useGlassTxTitleElements} from '../GlassTxTitleRow';
-import {useGlassTxRowOverlay} from '../glassTxRowOverlay';
+import {useGlassTxRowLayer} from '../GlassTxRowLayer';
 import {useAppSelector} from '../../store/hooks';
 import {satsToSubunitSelector} from '../../reducers/settings';
 import {fiatValueSelector} from '../../reducers/ticker';
@@ -40,23 +40,14 @@ interface Props {
   // Mirrors the chrome's showTxList: the tx list only exists on the wallet
   // tab, so on any other tab there is nothing behind us to redraw.
   showTxRows: boolean;
+  presented?: SharedValue<boolean>;
 }
 
 const HORIZONTAL_MARGIN = 16;
 
-export default function LiquidGlassWalletModal({
-  isOpened,
-  close,
-  gapInPixels,
-  rotateWalletButtonArrow,
-  contentViewRef,
-  mainSheetsTranslationY,
-  txListScrollY,
-  listHeaderOffset,
-  showTxRows,
-}: Props) {
-  const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
-    useContext(ScreenSizeContext);
+// Subscribe to wallet data only while visible. Balance and price updates
+// need not rebuild the gesture or touch the Skia scene.
+const WalletSummary = React.memo(function WalletSummary() {
   const {t} = useTranslation('main');
 
   const totalBalance = useAppSelector(state => state.balance.totalBalance);
@@ -75,9 +66,37 @@ export default function LiquidGlassWalletModal({
       )
     : 0;
 
+  return (
+    <WalletTab
+      colorStyle="White"
+      walletName={t('main_wallet')}
+      balance={balanceAmount}
+      fiatBalance={fiatAmount}
+      chartPercentage={chartPercentage}
+      chartPercentageChange={String(chartPercentageChange)}
+    />
+  );
+});
+
+export default function LiquidGlassWalletModal({
+  isOpened,
+  close,
+  gapInPixels,
+  rotateWalletButtonArrow,
+  contentViewRef,
+  mainSheetsTranslationY,
+  txListScrollY,
+  listHeaderOffset,
+  showTxRows,
+  presented,
+}: Props) {
+  const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
+    useContext(ScreenSizeContext);
   const modalWidth = SCREEN_WIDTH - HORIZONTAL_MARGIN * 2;
   const modalHeight = SCREEN_HEIGHT * 0.195;
-  const modalTop = gapInPixels + 4;
+  // An immediate tap can arrive before MainHeader measures its pill.
+  const headerHeight = useHeaderHeight();
+  const modalTop = (gapInPixels || headerHeight) + 4;
   const cornerRadius = SCREEN_HEIGHT * 0.025;
 
   const canvases = useContext(WalletCanvasesContext);
@@ -92,7 +111,10 @@ export default function LiquidGlassWalletModal({
     crop,
   );
 
+  const rowCanvas = useCanvasRef();
+  const glassCanvas = useCanvasRef();
   const translateY = useSharedValue(0);
+  const dragOrigin = useSharedValue(0);
   const scale = useSharedValue(0.95);
   const modalOpacity = useSharedValue(0);
   const contentOpacity = useSharedValue(0);
@@ -103,30 +125,45 @@ export default function LiquidGlassWalletModal({
       return;
     }
     if (isOpened) {
-      translateY.value = 0;
-      scale.value = withSpring(1, {
-        duration: 500,
-        dampingRatio: 0.75,
-        reduceMotion: ReduceMotion.Never,
+      return onModalReady([rowCanvas, glassCanvas], () => {
+        if (presented) presented.value = true;
+        translateY.value = withSpring(0, {duration: 400, dampingRatio: 0.8});
+        scale.value = withSpring(1, {
+          duration: 500,
+          dampingRatio: 0.75,
+          reduceMotion: ReduceMotion.Never,
+        });
+        modalOpacity.value = withTiming(1, {duration: 200});
+        contentOpacity.value = withTiming(1, {duration: 300});
+        backdropOpacity.value = withTiming(1, {duration: 250});
       });
-      modalOpacity.value = withTiming(1, {duration: 200});
-      contentOpacity.value = withTiming(1, {duration: 300});
-      backdropOpacity.value = withTiming(1, {duration: 250});
-    } else {
-      scale.value = withTiming(0.95, {duration: 200});
-      modalOpacity.value = withTiming(0, {duration: 200});
-      contentOpacity.value = withTiming(0, {duration: 150});
-      backdropOpacity.value = withTiming(0, {duration: 200});
-      const timer = setTimeout(() => {
-        release();
-        translateY.value = 0;
-      }, 250);
-      return () => clearTimeout(timer);
     }
+
+    // Retain the snapshot until the fade finishes. A reopen can overtake
+    // the UI thread's completion callback while it waits in the JS queue.
+    let cancelled = false;
+    const finishClose = () => {
+      if (cancelled) return;
+      if (presented) presented.value = false;
+      release();
+      translateY.value = 0;
+    };
+    scale.value = withTiming(0.95, {duration: 200});
+    contentOpacity.value = withTiming(0, {duration: 150});
+    backdropOpacity.value = withTiming(0, {duration: 200});
+    modalOpacity.value = withTiming(0, {duration: 200}, finished => {
+      if (finished) runOnJS(finishClose)();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [
     isOpened,
     isMounted,
     release,
+    presented,
+    rowCanvas,
+    glassCanvas,
     translateY,
     scale,
     modalOpacity,
@@ -146,22 +183,27 @@ export default function LiquidGlassWalletModal({
   }));
 
   const panGesture = Gesture.Pan()
+    .onStart(() => {
+      // A re-grab during the return spring starts at the visible position.
+      dragOrigin.value = translateY.value;
+      translateY.value = dragOrigin.value;
+    })
     .onUpdate(e => {
-      if (e.translationY < 0) {
-        translateY.value = e.translationY;
-      }
+      translateY.value = Math.min(0, dragOrigin.value + e.translationY);
     })
     .onEnd(e => {
-      if (e.translationY < -(modalHeight * 0.25) || e.velocityY < -500) {
+      if (translateY.value < -(modalHeight * 0.25) || e.velocityY < -500) {
         translateY.value = withTiming(-modalHeight, {duration: 200});
-        modalOpacity.value = withTiming(0, {duration: 200});
-        contentOpacity.value = withTiming(0, {duration: 150});
-        backdropOpacity.value = withTiming(0, {duration: 200});
         if (rotateWalletButtonArrow) {
           runOnJS(rotateWalletButtonArrow)();
         }
         runOnJS(close)();
       } else {
+        translateY.value = withSpring(0, {duration: 400, dampingRatio: 0.8});
+      }
+    })
+    .onFinalize((_, success) => {
+      if (!success && translateY.value !== 0) {
         translateY.value = withSpring(0, {duration: 400, dampingRatio: 0.8});
       }
     });
@@ -173,31 +215,20 @@ export default function LiquidGlassWalletModal({
     close();
   };
 
-  const titleElements = useGlassTxTitleElements();
-
-  // The chrome starts fading on the tap. Keep drawing its rows while
-  // capture is pending, but leave the dim layer and modal out of the image.
-  const rows = useGlassTxRowOverlay({
+  // Warm the replacement rows during capture. The chrome stays visible
+  // until both surfaces can take over, including a cold Metal launch.
+  const rows = useGlassTxRowLayer({
     mainSheetsTranslationY,
     txListScrollY,
     listHeaderOffset,
     enabled: (isOpened || isMounted) && showTxRows,
   });
-
-  const rowLayer = rows.picture ? (
-    <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Group clip={rows.clip}>
-        <Group transform={rows.transform}>
-          <Picture picture={rows.picture} />
-          <Rect rect={rows.tailRect} color={SHEET_BACKGROUND} />
-        </Group>
-      </Group>
-      {titleElements ? (
-        <Group clip={rows.sheetClip}>
-          <Rect rect={rows.titleBandRect} color={SHEET_BACKGROUND} />
-          <Group transform={rows.titleTransform}>{titleElements}</Group>
-        </Group>
-      ) : null}
+  const rowLayer = rows ? (
+    <Canvas
+      ref={rowCanvas}
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none">
+      {rows}
     </Canvas>
   ) : null;
 
@@ -227,6 +258,7 @@ export default function LiquidGlassWalletModal({
       {/* Liquid-glass modal */}
       <GestureDetector gesture={panGesture}>
         <Animated.View
+          pointerEvents={isOpened ? 'auto' : 'none'}
           style={[
             styles.modalContainer,
             {
@@ -240,10 +272,11 @@ export default function LiquidGlassWalletModal({
           ]}>
           {snapshot ? (
             <LiquidGlassModalSurface
+              canvasRef={glassCanvas}
               snapshot={snapshot}
               snapshotBounds={snapshotBounds}
               left={HORIZONTAL_MARGIN}
-              top={modalTop}
+              top={snapshotBounds?.y ?? modalTop}
               width={modalWidth}
               height={modalHeight}
               cornerRadius={cornerRadius}
@@ -265,14 +298,7 @@ export default function LiquidGlassWalletModal({
               animatedContentStyle,
             ]}>
             <View style={styles.walletTabContainer}>
-              <WalletTab
-                colorStyle="White"
-                walletName={t('main_wallet')}
-                balance={balanceAmount}
-                fiatBalance={fiatAmount}
-                chartPercentage={chartPercentage}
-                chartPercentageChange={String(chartPercentageChange)}
-              />
+              <WalletSummary />
             </View>
           </Animated.View>
         </Animated.View>

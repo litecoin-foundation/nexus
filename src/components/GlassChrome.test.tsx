@@ -189,3 +189,41 @@ it('keeps the form on the glass as the thumb moves back to Wallet', () => {
   expect(bar().tabTransition).toBe(returning.transition);
   expect(bar().swapForm).toBe(swap.form);
 });
+
+it('follows the intro fade and keeps rows hidden through the modal exit', () => {
+  const walletChromeOpacity = {value: 0.4};
+  const chrome = (overlayOpen: boolean) => {
+    jest.mocked(useGlassChromeFeeds).mockReturnValue({
+      wallet: {
+        ...wallet,
+        barSuppressed: false,
+        walletChromeOpacity,
+        overlayOpen,
+      },
+      swap: null,
+      shop: null,
+      search: null,
+    } as any);
+    return <GlassChrome navigation={navigation} routeName="MainScreen" />;
+  };
+  const view = render(chrome(true));
+  const expectOpacity = (opacity: number) =>
+    expect(view.toJSON()).toMatchObject({
+      props: {
+        style: expect.arrayContaining([expect.objectContaining({opacity})]),
+      },
+    });
+  expectOpacity(0.4);
+  walletChromeOpacity.value = 1;
+  view.rerender(chrome(true));
+  expectOpacity(1);
+  expect(view.toJSON()).toMatchObject({props: {pointerEvents: 'none'}});
+  walletChromeOpacity.value = 0;
+  view.rerender(chrome(true));
+  expectOpacity(0);
+  view.rerender(chrome(false));
+  expectOpacity(0);
+  walletChromeOpacity.value = 1;
+  view.rerender(chrome(false));
+  expectOpacity(1);
+});

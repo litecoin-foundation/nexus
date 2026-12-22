@@ -1,4 +1,11 @@
-import {FilterMode, MipmapMode, Skia, TileMode} from 'react-native-skia';
+import type {ReactElement} from 'react';
+import {
+  drawAsPicture,
+  FilterMode,
+  MipmapMode,
+  Skia,
+  TileMode,
+} from 'react-native-skia';
 import type {
   SkImage,
   SkImageFilter,
@@ -6,11 +13,8 @@ import type {
   SkRuntimeShaderBuilder,
 } from 'react-native-skia';
 
-// Single-box liquid glass for the transaction detail sheet. Same pipeline as
-// glassTabShader, tuned thicker and milkier for a large frosted panel: the
-// filter spans the whole screen, so main() keeps the cheap exits and only
-// supersamples the anti-aliased rim.
-export const glassModalShader = Skia.RuntimeEffect.Make(`
+// The picker and transaction card share the same frost and refraction.
+const glass = `
 uniform vec4 box;
 uniform float cornerR;
 uniform float darken;
@@ -84,7 +88,21 @@ vec4 calculateLiquidGlass(float sd, vec2 g, vec2 fragCoord) {
   float bv = blurredImage.eval(base_coord + offsetPx).b;
   return frost(vec3(rv, gv, bv));
 }
+`;
 
+// A native rounded card already clips the edge. One sample through the
+// bevel is enough here, without the full-screen filter's 4x4 coverage pass.
+export const txGlassShader = Skia.RuntimeEffect.Make(`${glass}
+vec4 main(vec2 xy) {
+  float d = min(sdf(xy), 0.0);
+  if (d <= -thickness) {
+    return frost(blurredImage.eval(xy).rgb);
+  }
+  return calculateLiquidGlass(d, calculateGradient(xy), xy);
+}
+`);
+
+export const glassModalShader = Skia.RuntimeEffect.Make(`${glass}
 vec4 render(vec2 xy) {
   float d = sdf(xy);
   if (d > 0.0) {
@@ -158,6 +176,49 @@ export const makeGlassModalBlur = (
     TileMode.Clamp,
     Skia.ImageFilter.MakeMerge(layers, screen),
   );
+};
+
+// The wallet underneath the modal is stationary. Draw the exact same row
+// recording as the visible overlay, and merge and blur just once at one
+// texel per point. The card and its rim still render at device resolution.
+export const prepareTxGlass = async (
+  snapshot: SkImage | null,
+  bounds: SkRect | undefined,
+  width: number,
+  height: number,
+  sheetColor: string,
+  rows: ReactElement | null,
+) => {
+  const screen = Skia.XYWHRect(0, 0, width, height);
+  const picture = rows ? await drawAsPicture(rows, screen) : null;
+  try {
+    const surface = Skia.Surface.MakeOffscreen(
+      Math.ceil(width),
+      Math.ceil(height),
+    );
+    try {
+      const canvas = surface.getCanvas();
+      canvas.clear(Skia.Color('transparent'));
+      if (picture) canvas.drawPicture(picture);
+      const blur = makeGlassModalBlur(
+        snapshot,
+        bounds,
+        width,
+        height,
+        sheetColor,
+        14.9,
+        !!picture,
+      );
+      canvas.saveLayer(null, screen, blur);
+      canvas.restore();
+      surface.flush();
+      return surface.asImage();
+    } finally {
+      surface.dispose();
+    }
+  } finally {
+    picture?.dispose();
+  }
 };
 
 // bound the shader + blur passes to the card instead of the whole layer.

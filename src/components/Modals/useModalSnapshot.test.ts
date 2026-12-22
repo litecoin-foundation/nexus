@@ -172,3 +172,72 @@ it('drops the lost device texture without capturing the visible overlay', async 
   expect(image.dispose).toHaveBeenCalledTimes(1);
   expect(capture).toHaveBeenCalledTimes(1);
 });
+
+it('prepares glass once, releasing the source before the animated sheet closes', async () => {
+  const source = {dispose: jest.fn()};
+  const glass = {dispose: jest.fn()};
+  const backdrop = {
+    current: {
+      size: {width: 375, height: 388},
+      makeImageSnapshot: jest.fn(() => source),
+    } as unknown as CanvasRef,
+  };
+  const prepare = jest.fn(async () => glass as unknown as SkImage);
+  const {result, rerender, unmount} = renderHook(
+    (open: boolean) =>
+      useModalSnapshot(open, view, backdrop, undefined, prepare),
+    {initialProps: true},
+  );
+  await nextFrame();
+  expect(prepare).toHaveBeenCalledWith(source, {
+    x: 0,
+    y: 0,
+    width: 375,
+    height: 388,
+  });
+  expect(source.dispose).toHaveBeenCalledTimes(1);
+  expect(result.current.snapshot).toBe(glass);
+  rerender(false);
+  rerender(true);
+  await nextFrame();
+  expect(prepare).toHaveBeenCalledTimes(1);
+  expect(glass.dispose).not.toHaveBeenCalled();
+  unmount();
+  expect(glass.dispose).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the capture alive through in-flight preparation and drops a cancelled result', async () => {
+  const source = snapshot();
+  capture.mockResolvedValueOnce(source);
+  let finish!: (image: SkImage) => void;
+  const prepare = () =>
+    new Promise<SkImage>(resolve => {
+      finish = resolve;
+    });
+  const {result, rerender} = renderHook(
+    (open: boolean) =>
+      useModalSnapshot(open, view, undefined, undefined, prepare),
+    {initialProps: true},
+  );
+  await nextFrame();
+  rerender(false);
+  expect(source.dispose).not.toHaveBeenCalled();
+  const glass = {dispose: jest.fn()};
+  await act(async () => finish(glass as unknown as SkImage));
+  expect(source.dispose).toHaveBeenCalledTimes(1);
+  expect(glass.dispose).toHaveBeenCalledTimes(1);
+  expect(result.current.isMounted).toBe(false);
+});
+
+it('shows the native card if preparing the texture fails', async () => {
+  const source = snapshot();
+  capture.mockResolvedValueOnce(source);
+  const prepare = jest.fn().mockRejectedValue(new Error('no GPU memory'));
+  const {result} = renderHook(() =>
+    useModalSnapshot(true, view, undefined, undefined, prepare),
+  );
+  await nextFrame();
+  expect(result.current.isMounted).toBe(true);
+  expect(result.current.snapshot).toBeNull();
+  expect(source.dispose).toHaveBeenCalledTimes(1);
+});

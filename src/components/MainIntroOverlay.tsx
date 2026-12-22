@@ -5,6 +5,7 @@ import Animated, {
   cancelAnimation,
   Easing,
   runOnJS,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -44,11 +45,13 @@ export const consumeMainIntro = () => {
 
 interface Props {
   online: boolean;
+  // The wallet rows are above the navigator. They fade in with this sheet.
+  sheetOpacity: SharedValue<number>;
   onDone: () => void;
 }
 
 const MainIntroOverlay: React.FC<Props> = props => {
-  const {online, onDone} = props;
+  const {online, sheetOpacity, onDone} = props;
   const canvases = useContext(WalletCanvasesContext);
 
   const insets = useSafeAreaInsets();
@@ -58,7 +61,6 @@ const MainIntroOverlay: React.FC<Props> = props => {
   const styles = getStyles(SCREEN_HEIGHT, FOLD_SHEET_POINT);
 
   const topOpacity = useSharedValue(1);
-  const sheetOpacity = useSharedValue(1);
 
   useEffect(() => {
     // Layout precedes Metal presentation. Let the actual wallet draw under
@@ -119,7 +121,7 @@ const getStyles = (screenHeight: number, foldSheetPoint: number) => {
   return StyleSheet.create({
     overlay: {
       ...StyleSheet.absoluteFillObject,
-      // Above the tab bar chrome (3), below the glass modals (10).
+      // Covers the wallet content below the glass modals.
       zIndex: 5,
     },
     sheet: {

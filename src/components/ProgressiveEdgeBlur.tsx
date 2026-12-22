@@ -69,16 +69,19 @@ const buildLevelMask = (level: number) => {
   const upperBound = LEVEL_BOUNDS[level];
   const range = upperBound - lowerBound;
 
-  return MASK_POSITIONS.map(position => {
+  const weights = MASK_POSITIONS.map(position => {
     // Zero slope at both ends keeps the first blur level from appearing
     // abruptly and lets the strength build continuously toward the edge.
     const presence = smootherstep(position);
     const progress = clamp01((presence - lowerBound) / range);
-    const weight =
-      level === 0 ? progress : progress * progress * (3 - 2 * progress);
-
-    return `rgba(255, 255, 255, ${weight})`;
+    return level === 0 ? progress : progress * progress * (3 - 2 * progress);
   });
+  // The mask is interpolated between stops. Include the final zero stop
+  // before the ramp so that its very first nonzero pixels survive the clip.
+  return {
+    start: MASK_POSITIONS[weights.lastIndexOf(0)],
+    colors: weights.map(weight => `rgba(255, 255, 255, ${weight})`),
+  };
 };
 
 const LEVEL_MASKS = LEVEL_FRACTIONS.map((_, level) => buildLevelMask(level));
@@ -108,12 +111,11 @@ const ProgressiveEdgeBlur: React.FC<Props> = props => {
   return (
     <>
       {LEVEL_FRACTIONS.map((fraction, level) => {
-        // The mask weight is zero above the gradient start, so clipping the
-        // level there (plus 3σ of blur sampling margin) renders identically
-        // while the layers and blurs process a fraction of the area.
+        // Each stronger blur starts lower. Keep 3σ of input for sampling.
+        const mask = LEVEL_MASKS[level];
         const clipTop = Math.max(
           top,
-          bottom - blurHeight - maxBlur * fraction * 3,
+          bottom - blurHeight * (1 - mask.start) - maxBlur * fraction * 3,
         );
         return (
           <Group
@@ -139,7 +141,7 @@ const ProgressiveEdgeBlur: React.FC<Props> = props => {
                 <LinearGradient
                   start={maskStart}
                   end={maskEnd}
-                  colors={LEVEL_MASKS[level]}
+                  colors={mask.colors}
                   positions={MASK_POSITIONS}
                   mode="clamp"
                 />

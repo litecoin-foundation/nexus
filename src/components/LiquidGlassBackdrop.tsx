@@ -35,8 +35,8 @@ import type {CapsuleShadow} from './capsuleShadowImage';
 import {glassTabShader, makeGlassTabFilter} from './glassTabShader';
 import {
   getGlassTabLayouts,
-  glassTabRectAt,
-  glassTabSplitProgressAt,
+  glassTabSlotAt,
+  useGlassTabMotion,
   GLASS_TAB_BUTTON_HEIGHT_RATIO,
   GLASS_TAB_CORNER_RADIUS,
   GLASS_TAB_IDS,
@@ -95,7 +95,7 @@ interface Props {
 
 // All four lens rects share one mapper. Their child draw nodes then read the
 // same result instead of independently deriving x, y and width.
-type GlassTabRect = ReturnType<typeof glassTabRectAt>;
+type GlassTabRect = ReturnType<typeof glassTabSlotAt> & {y: number};
 
 interface ButtonDrawProps {
   index: number;
@@ -226,34 +226,28 @@ const LiquidGlassBackdrop: React.FC<Props> = props => {
     ) -
       SCREEN_HEIGHT * CARD_FOLD_RADIUS_RATIO,
   );
-  const layouts = getGlassTabLayouts(SCREEN_WIDTH, SCREEN_HEIGHT, insets.top);
+  const layouts = useMemo(
+    () => getGlassTabLayouts(SCREEN_WIDTH, SCREEN_HEIGHT, insets.top),
+    [SCREEN_WIDTH, SCREEN_HEIGHT, insets.top],
+  );
   const buttonHeight = SCREEN_HEIGHT * GLASS_TAB_BUTTON_HEIGHT_RATIO;
   // The SDF radius can't exceed the box half-extents.
   const cornerRadius = Math.min(GLASS_TAB_CORNER_RADIUS, buttonHeight / 2);
 
-  const rects = useDerivedValue(() => {
-    const tabs = layouts.map(layout =>
-      glassTabRectAt(
-        layout,
-        mainSheetsTranslationY.value,
-        UNFOLD_SHEET_POINT,
-        FOLD_SHEET_POINT,
-      ),
-    );
-    return tabs;
-  });
-  // Sell is the only control that splits into view.
+  const {expansion, split, top} = useGlassTabMotion(
+    mainSheetsTranslationY,
+    UNFOLD_SHEET_POINT,
+    FOLD_SHEET_POINT,
+    layouts[0],
+  );
+  const rects = useDerivedValue(() =>
+    layouts.map(layout => ({
+      ...glassTabSlotAt(layout, split.value),
+      y: top.value,
+    })),
+  );
   const splitOpacity = useDerivedValue(() =>
-    interpolate(
-      glassTabSplitProgressAt(
-        mainSheetsTranslationY.value,
-        UNFOLD_SHEET_POINT,
-        FOLD_SHEET_POINT,
-      ),
-      [0.25, 0.85],
-      [0, 1],
-      Extrapolation.CLAMP,
-    ),
+    interpolate(split.value, [0.25, 0.85], [0, 1], Extrapolation.CLAMP),
   );
 
   const shadowRefWidth = buttonHeight * 3;
@@ -266,14 +260,7 @@ const LiquidGlassBackdrop: React.FC<Props> = props => {
   );
 
   // Match the RN chart overlay fade.
-  const chartOpacity = useDerivedValue(() =>
-    interpolate(
-      mainSheetsTranslationY.value,
-      [UNFOLD_SHEET_POINT, FOLD_SHEET_POINT],
-      [0, 1],
-      Extrapolation.CLAMP,
-    ),
-  );
+  const chartOpacity = useDerivedValue(() => 1 - expansion.value);
   const chartGraphics = useGlassChartGraphics({
     width: SCREEN_WIDTH,
     height: SCREEN_HEIGHT * GLASS_CHART_HEIGHT_RATIO,
@@ -301,25 +288,19 @@ const LiquidGlassBackdrop: React.FC<Props> = props => {
   });
 
   // Keep the gradient anchored to the animated bottom edge as height changes.
+  const cardEdge = useDerivedValue(() =>
+    getNewMainTopHalfHeight(
+      mainSheetsTranslationY.value,
+      SCREEN_HEIGHT,
+      UNFOLD_SHEET_POINT,
+      FOLD_SHEET_POINT,
+    ),
+  );
   const gradientRadiusY = useDerivedValue(
-    () =>
-      getNewMainTopHalfHeight(
-        mainSheetsTranslationY.value,
-        SCREEN_HEIGHT,
-        UNFOLD_SHEET_POINT,
-        FOLD_SHEET_POINT,
-      ) * GRADIENT_RY_RATIO,
+    () => cardEdge.value * GRADIENT_RY_RATIO,
   );
   const gradientCenter = useDerivedValue(() =>
-    vec(
-      SCREEN_WIDTH / 2,
-      getNewMainTopHalfHeight(
-        mainSheetsTranslationY.value,
-        SCREEN_HEIGHT,
-        UNFOLD_SHEET_POINT,
-        FOLD_SHEET_POINT,
-      ),
-    ),
+    vec(SCREEN_WIDTH / 2, cardEdge.value),
   );
   const gradientTransform = useDerivedValue(() => {
     const radiusX = SCREEN_WIDTH * GRADIENT_RX_RATIO;
@@ -335,18 +316,8 @@ const LiquidGlassBackdrop: React.FC<Props> = props => {
   // morph is erased in-canvas instead. The rect extends above the canvas so
   // only the bottom corners round.
   const foldClip = useDerivedValue(() => {
-    const edge = getNewMainTopHalfHeight(
-      mainSheetsTranslationY.value,
-      SCREEN_HEIGHT,
-      UNFOLD_SHEET_POINT,
-      FOLD_SHEET_POINT,
-    );
-    const r = interpolate(
-      mainSheetsTranslationY.value,
-      [UNFOLD_SHEET_POINT, FOLD_SHEET_POINT],
-      [0, SCREEN_HEIGHT * CARD_FOLD_RADIUS_RATIO],
-      Extrapolation.CLAMP,
-    );
+    const edge = cardEdge.value;
+    const r = (1 - expansion.value) * SCREEN_HEIGHT * CARD_FOLD_RADIUS_RATIO;
     return Skia.RRectXY(Skia.XYWHRect(0, -r, SCREEN_WIDTH, edge + r), r, r);
   });
 
@@ -361,11 +332,6 @@ const LiquidGlassBackdrop: React.FC<Props> = props => {
     [],
   );
   const glassFilter = useDerivedValue(() => {
-    const splitProgress = glassTabSplitProgressAt(
-      mainSheetsTranslationY.value,
-      UNFOLD_SHEET_POINT,
-      FOLD_SHEET_POINT,
-    );
     const boxes = rects.value.map(rect => [
       rect.x,
       rect.y,
@@ -378,7 +344,7 @@ const LiquidGlassBackdrop: React.FC<Props> = props => {
       boxes,
       cornerRadius,
       GLASS_DARKEN,
-      splitProgress,
+      split.value,
     );
   });
 

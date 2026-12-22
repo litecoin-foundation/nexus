@@ -146,6 +146,9 @@ const Send = forwardRef<URIHandlerRef, Props>((props, ref) => {
   const [sendAll, setSendAll] = useState(false);
   const [enableManualSelection, setEnableManualSelection] = useState(false);
   const [selectedUtxosArray, setSelectedUtxosArray] = useState<Utxo[]>([]);
+  // Skip mounting the second keypad on Send entry. Once opened, keep
+  // Convert mounted through crossfades since its cleanup resets both forms.
+  const [convertMounted, setConvertMounted] = useState(false);
   const [showConvert, setShowConvert] = useState(false);
 
   // check if ready to send
@@ -356,6 +359,7 @@ const Send = forwardRef<URIHandlerRef, Props>((props, ref) => {
   const convertOpacity = useSharedValue(0);
 
   useEffect(() => {
+    if (!convertMounted) return;
     if (showConvert) {
       sendOpacity.value = withTiming(0, {duration: 250});
       convertOpacity.value = withTiming(1, {duration: 250});
@@ -363,7 +367,7 @@ const Send = forwardRef<URIHandlerRef, Props>((props, ref) => {
       convertOpacity.value = withTiming(0, {duration: 250});
       sendOpacity.value = withTiming(1, {duration: 250});
     }
-  }, [showConvert, sendOpacity, convertOpacity]);
+  }, [convertMounted, showConvert, sendOpacity, convertOpacity]);
 
   const sendAnimStyle = useAnimatedStyle(() => ({
     opacity: sendOpacity.value,
@@ -558,7 +562,10 @@ const Send = forwardRef<URIHandlerRef, Props>((props, ref) => {
         />
         <Pressable
           style={styles.toggleButton}
-          onPress={() => setShowConvert(!showConvert)}>
+          onPress={() => {
+            setConvertMounted(true);
+            setShowConvert(current => !current);
+          }}>
           <View style={styles.toggleButtonInner}>
             <Image
               source={
@@ -581,16 +588,18 @@ const Send = forwardRef<URIHandlerRef, Props>((props, ref) => {
       </View>
 
       {/* Convert view */}
-      <Animated.View
-        style={[styles.sheetOverlay, convertAnimStyle]}
-        pointerEvents={showConvert ? 'auto' : 'none'}>
-        <View style={styles.convertContainer}>
-          <Convert
-            navigation={navigation as any}
-            containerHeight={containerHeight - convertTop}
-          />
-        </View>
-      </Animated.View>
+      {convertMounted ? (
+        <Animated.View
+          style={[styles.sheetOverlay, convertAnimStyle]}
+          pointerEvents={showConvert ? 'auto' : 'none'}>
+          <View style={styles.convertContainer}>
+            <Convert
+              navigation={navigation as any}
+              containerHeight={containerHeight - convertTop}
+            />
+          </View>
+        </Animated.View>
+      ) : null}
 
       {/* Send view */}
       <Animated.View

@@ -5,10 +5,10 @@ uniform vec2 size;
 uniform float cornerR;
 uniform vec2 resolution;
 uniform float darken;
-uniform shader image;
 uniform shader blurredImage;
 
 const float shadowWidth = 30.0;
+const float thickness = 14.0;
 
 float sdRoundedBox(in vec2 p, in vec2 b, in vec4 r) {
   r.xy = (p.x > 0.0) ? r.xy : r.zw;
@@ -45,7 +45,6 @@ float height(float sd, float thickness) {
 }
 
 vec4 calculateLiquidGlass(float sd, vec2 g, vec2 fragCoord) {
-  float thickness           = 14.0;
   float transmission        = 0.9;
   float ior                 = 1.5;
   float chromaticAberration = 0.03;
@@ -79,50 +78,20 @@ vec4 calculateLiquidGlass(float sd, vec2 g, vec2 fragCoord) {
 
   glass_color = mix(glass_color, vec4(1.0, 1.0, 1.0, 1.0), 0.10);
 
-  float edgeDist = clamp(-sd / shadowWidth, 0.0, 1.0);
-  glass_color.rgb *= mix(0.88, 1.0, smoothstep(0.0, 1.0, edgeDist));
-
-  // Overall surface brightness: 1.0 = clear glass, <1.0 = darker/smoked glass.
-  glass_color.rgb *= darken;
-
   return glass_color;
 }
 
-vec4 render(vec2 xy) {
-  float d = sdf(xy);
-  if (d > 0.0) {
-    return image.eval(xy);
+vec4 main(vec2 xy) {
+  // Both the selector and alert are clipped by their native rounded view.
+  // Only the bevel bends light. Avoid a second 4x4 coverage pass at its rim.
+  float d = min(sdf(xy), 0.0);
+  vec4 color;
+  if (d <= -thickness) {
+    color = vec4(mix(blurredImage.eval(xy).rgb, vec3(1.0), 0.10), 1.0);
   } else {
-    return calculateLiquidGlass(d, calculateGradient(xy), xy);
+    color = calculateLiquidGlass(d, calculateGradient(xy), xy);
   }
-}
-
-vec4 main(vec2 fragCoord) {
-  // Bail out cheaply away from the glass box and only supersample the
-  // anti-aliased rim.
-  float dc = sdf(fragCoord);
-  if (dc > 1.5) {
-    return image.eval(fragCoord);
-  }
-  // The flat interior has neither refraction nor edge shadow.
-  if (dc <= -shadowWidth) {
-    vec3 rgb = blurredImage.eval(fragCoord).rgb;
-    return vec4(mix(rgb, vec3(1.0), 0.10) * darken, 1.0);
-  }
-  if (dc < -1.5) {
-    vec2 g = calculateGradient(fragCoord);
-    return calculateLiquidGlass(dc, g, fragCoord);
-  }
-  const int samples = 4;
-  float sampleStrength = 1.0 / float(samples * samples);
-  vec4 finalColor = vec4(0.0);
-  for (int m = 0; m < samples; m++) {
-    for (int n = 0; n < samples; n++) {
-      vec2 off = vec2(float(m), float(n)) / float(samples)
-               - 0.5 / float(samples);
-      finalColor += render(fragCoord + off) * sampleStrength;
-    }
-  }
-  return finalColor;
+  color.rgb *= mix(0.88, 1.0, smoothstep(0.0, shadowWidth, -d)) * darken;
+  return color;
 }
 `);

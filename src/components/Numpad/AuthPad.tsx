@@ -23,6 +23,7 @@ import {inputValue, backspaceValue, clearValues} from '../../reducers/authpad';
 import {unlockWalletWithBiometric} from '../../reducers/authentication';
 import {authenticate} from '../../utils/biometric';
 import PasscodeInput, {
+  PIN_OUTRO_MS,
   PasscodeInputRef,
   UnlockPhase,
 } from '../PasscodeInput';
@@ -31,10 +32,7 @@ import BuyButton from './BuyButton';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {getNewMainSheetPoints} from '../../animations/useNewMainAnims';
 import {SHEET_BACKGROUND} from '../GlassTxRows';
-import {
-  SHEET_FOLD_ANIM_MS,
-  SHEET_TOP_RADIUS_RATIO,
-} from '../GlassBottomSheet';
+import {SHEET_FOLD_ANIM_MS, SHEET_TOP_RADIUS_RATIO} from '../GlassBottomSheet';
 
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
@@ -48,7 +46,7 @@ const SHEET_HEIGHT_RATIO = 0.65;
 // Outro: the pad content dissolves, then the sheet drops to the Main
 // screen's folded-sheet position, replaying GlassBottomSheet's fold.
 const OUTRO_CONTENT_MS = 250;
-const OUTRO_SLIDE_DELAY_MS = 150;
+const OUTRO_SLIDE_DELAY_MS = PIN_OUTRO_MS - SHEET_FOLD_ANIM_MS;
 
 interface Props {
   handleValidationFailure: () => void;

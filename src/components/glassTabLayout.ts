@@ -1,4 +1,9 @@
-import {Extrapolation, interpolate} from 'react-native-reanimated';
+import {
+  Extrapolation,
+  interpolate,
+  type SharedValue,
+  useDerivedValue,
+} from 'react-native-reanimated';
 
 import {
   getGlassTopHalfRhythm,
@@ -94,13 +99,8 @@ export const glassTabExpansionProgressAt = (
   );
 };
 
-export const glassTabSplitProgressAt = (
-  sheetY: number,
-  unfoldPoint: number,
-  foldPoint: number,
-) => {
+export const glassTabSplitProgress = (expansion: number) => {
   'worklet';
-  const expansion = glassTabExpansionProgressAt(sheetY, unfoldPoint, foldPoint);
   const linear = Math.min(
     Math.max(
       (expansion - TRADE_SPLIT_START) / (TRADE_SPLIT_END - TRADE_SPLIT_START),
@@ -111,35 +111,36 @@ export const glassTabSplitProgressAt = (
   return smootherstep(linear);
 };
 
-// Shared by shader uniforms and the RN overlay.
-export const glassTabRectAt = (
-  layout: GlassTabLayout,
-  sheetY: number,
+// All pills share the same vertical rhythm. The horizontal slots change
+// only while Trade splits, near the end of the slide.
+export const useGlassTabMotion = (
+  sheetY: SharedValue<number>,
   unfoldPoint: number,
   foldPoint: number,
+  first: GlassTabLayout,
 ) => {
-  'worklet';
-  const expansionProgress = glassTabExpansionProgressAt(
-    sheetY,
-    unfoldPoint,
-    foldPoint,
+  const expansion = useDerivedValue(() =>
+    glassTabExpansionProgressAt(sheetY.value, unfoldPoint, foldPoint),
   );
-  const splitProgress = glassTabSplitProgressAt(sheetY, unfoldPoint, foldPoint);
-  return {
-    x: interpolate(
-      splitProgress,
-      [0, 1],
-      [layout.folded.left, layout.unfolded.left],
-    ),
-    y:
-      sheetY +
+  const split = useDerivedValue(() => glassTabSplitProgress(expansion.value));
+  const top = useDerivedValue(
+    () =>
+      sheetY.value +
       interpolate(
-        expansionProgress,
+        expansion.value,
         [0, 1],
-        [layout.folded.topOffset, layout.unfolded.topOffset],
+        [first.folded.topOffset, first.unfolded.topOffset],
       ),
+  );
+  return {expansion, split, top};
+};
+
+export const glassTabSlotAt = (layout: GlassTabLayout, split: number) => {
+  'worklet';
+  return {
+    x: interpolate(split, [0, 1], [layout.folded.left, layout.unfolded.left]),
     width: interpolate(
-      splitProgress,
+      split,
       [0, 1],
       [layout.folded.width, layout.unfolded.width],
     ),

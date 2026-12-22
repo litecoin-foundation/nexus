@@ -1,6 +1,12 @@
 import {useCallback, useEffect, useState, type RefObject} from 'react';
 import type {View} from 'react-native';
-import {Skia, useGPU, type CanvasRef, type SkRect} from 'react-native-skia';
+import {
+  Skia,
+  useGPU,
+  type CanvasRef,
+  type SkImage,
+  type SkRect,
+} from 'react-native-skia';
 
 import {captureViewImage, type ViewCapture} from '../captureViewImage';
 
@@ -23,6 +29,7 @@ export const useModalSnapshot = (
   viewRef?: RefObject<View | null>,
   backdropRef?: RefObject<CanvasRef | null>,
   crop?: SkRect,
+  prepare?: (image: SkImage | null, bounds?: SkRect) => Promise<SkImage>,
 ) => {
   const gpu = useGPU();
   const [capture, setCapture] = useState<{
@@ -58,6 +65,20 @@ export const useModalSnapshot = (
           if (__DEV__) console.warn('Modal view capture failed', error);
         }
       }
+      // A prepared texture replaces the source. Keep the capture alive
+      // through the offscreen flush, even if the presentation is cancelled.
+      if (!cancelled && prepare && gpu.isAvailable) {
+        const source = result;
+        try {
+          const image = await prepare(source?.image ?? null, source?.bounds);
+          result = {image, dispose: () => image.dispose()};
+        } catch (error) {
+          if (__DEV__) console.warn('Modal texture preparation failed', error);
+          result = null;
+        } finally {
+          source?.dispose();
+        }
+      }
       if (cancelled) {
         result?.dispose();
         return;
@@ -68,7 +89,7 @@ export const useModalSnapshot = (
       cancelled = true;
       cancelAnimationFrame(frame);
     };
-  }, [open, isMounted, viewRef, backdropRef, crop, gpu]);
+  }, [open, isMounted, viewRef, backdropRef, crop, gpu, prepare]);
 
   // Release after the canvas has left the tree, never in a state updater.
   useEffect(() => {

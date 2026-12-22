@@ -95,22 +95,28 @@ const GlassChrome = ({navigation, routeName}: Props) => {
     chromeOpacity.value = withTiming(suppressed ? 0 : 1, {duration: 150});
   }, [suppressed, chromeOpacity]);
 
-  // the search screen takes the sheet whole
+  // Only the wallet hands its rows off to an overlay. A Shop or Swaps
+  // route above it owns the same bar independently.
+  const isWallet = !isSwap && !isShop;
+  const walletOpacity = isWallet ? wallet?.walletChromeOpacity : undefined;
+  const hidden =
+    suppressed || (!isSwap && !!search) || (isWallet && !!wallet?.overlayOpen);
   const searchTransition = search?.transition;
-  const chromeStyle = useAnimatedStyle(() => ({
-    opacity:
-      chromeOpacity.value *
-      (isSwap || !searchTransition
-        ? 1
-        : search?.presented
-          ? 0
-          : interpolate(
-              searchTransition.value,
-              [0.1, 0.9],
-              [1, 0],
-              Extrapolation.CLAMP,
-            )),
-  }));
+  const chromeStyle = useAnimatedStyle(() => {
+    const opacity = chromeOpacity.value * (walletOpacity?.value ?? 1);
+    if (isSwap || !searchTransition) return {opacity};
+    return {
+      opacity: search?.presented
+        ? 0
+        : opacity *
+          interpolate(
+            searchTransition.value,
+            [0.1, 0.9],
+            [1, 0],
+            Extrapolation.CLAMP,
+          ),
+    };
+  });
 
   const onSelectSection = useCallback(
     (index: number) => {
@@ -155,8 +161,8 @@ const GlassChrome = ({navigation, routeName}: Props) => {
   return (
     <Animated.View
       style={[StyleSheet.absoluteFill, chromeStyle]}
-      pointerEvents={suppressed || (!isSwap && !!search) ? 'none' : 'box-none'}
-      aria-hidden={suppressed || (!isSwap && !!search)}>
+      pointerEvents={hidden ? 'none' : 'box-none'}
+      aria-hidden={hidden}>
       <LiquidGlassTabBar
         activeIndex={queuedIndex ?? (returning ? 0 : activeIndex)}
         onSelectSection={onSelectSection}

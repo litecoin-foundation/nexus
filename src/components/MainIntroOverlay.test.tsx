@@ -1,6 +1,6 @@
 import React from 'react';
 import {act, render} from '@testing-library/react-native';
-import {withDelay} from 'react-native-reanimated';
+import {withDelay, type SharedValue} from 'react-native-reanimated';
 import type {CanvasRef} from 'react-native-skia';
 
 import MainIntroOverlay from './MainIntroOverlay';
@@ -8,7 +8,7 @@ import {WalletCanvasesContext} from './glassChromeFeeds';
 
 jest.mock('react-native-reanimated', () => ({
   ...require('react-native-reanimated/mock'),
-  withDelay: jest.fn(),
+  withDelay: jest.fn((_: number, target: number) => target),
   withTiming: (target: number) => target,
 }));
 jest.mock('./FoldedSkinView', () => () => null);
@@ -35,12 +35,13 @@ const canvas = (presented: number) => ({
 
 const mount = (top: number, bottom: number) => {
   const canvases = {backdrop: canvas(top), rows: canvas(bottom)};
+  const sheetOpacity = {value: 1} as SharedValue<number>;
   const view = render(
     <WalletCanvasesContext.Provider value={canvases}>
-      <MainIntroOverlay online onDone={jest.fn()} />
+      <MainIntroOverlay online sheetOpacity={sheetOpacity} onDone={jest.fn()} />
     </WalletCanvasesContext.Provider>,
   );
-  return {...view, canvases};
+  return {...view, canvases, sheetOpacity};
 };
 
 const advance = (ms: number) => {
@@ -64,13 +65,15 @@ it('counts an early presentation towards the normal unlock timing', () => {
 it.each(['backdrop', 'rows'] as const)(
   'keeps the skin up until the %s canvas has presented',
   waiting => {
-    const {canvases} = mount(1, 1);
+    const {canvases, sheetOpacity} = mount(1, 1);
     canvases[waiting] = canvas(0);
     advance(352);
     expect(withDelay).not.toHaveBeenCalled();
+    expect(sheetOpacity.value).toBe(1);
     canvases[waiting] = canvas(1);
     advance(32);
     expect(delays()).toEqual([0, 120]);
+    expect(sheetOpacity.value).toBe(0);
   },
 );
 

@@ -12,6 +12,7 @@ import {
   TileMode,
   processUniforms,
   vec,
+  type CanvasRef,
   type SkImage,
   type SkRect,
 } from 'react-native-skia';
@@ -22,6 +23,7 @@ import {liquidGlassShader} from './liquidGlassShader';
 const FALLBACK_GRADIENT = ['#0A1628', '#122B5C', '#0E1F3C'];
 
 interface Props {
+  canvasRef?: React.Ref<CanvasRef>;
   snapshot: SkImage | null;
   snapshotBounds?: SkRect;
   left: number;
@@ -35,6 +37,7 @@ interface Props {
 // The parent animates the native view. Its glass is static and needs no
 // Reanimated mapper or new shader when the content changes.
 export const LiquidGlassModalSurface = memo(function LiquidGlassModalSurface({
+  canvasRef,
   snapshot,
   snapshotBounds,
   left,
@@ -66,7 +69,10 @@ export const LiquidGlassModalSurface = memo(function LiquidGlassModalSurface({
   }, [width, height, cornerRadius, darken]);
 
   return (
-    <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Canvas
+      ref={canvasRef}
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none">
       {snapshot ? (
         <Image
           image={snapshot}

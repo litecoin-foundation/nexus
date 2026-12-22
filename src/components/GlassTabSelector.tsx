@@ -1,7 +1,7 @@
 import React, {useContext, useMemo} from 'react';
-import {Platform, StyleSheet, View} from 'react-native';
+import {Platform, StyleSheet} from 'react-native';
 import {Gesture} from 'react-native-gesture-handler';
-import {SharedValue} from 'react-native-reanimated';
+import Animated, {SharedValue, useAnimatedStyle} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import GlassTabButton from './Buttons/GlassTabButton';
@@ -12,7 +12,8 @@ import {
 } from '../animations/useNewMainAnims';
 import {
   getGlassTabLayouts,
-  glassTabSplitProgressAt,
+  useGlassTabMotion,
+  GLASS_TAB_CLUSTER_HEIGHT_RATIO,
   GLASS_TAB_IDS,
 } from './glassTabLayout';
 
@@ -65,11 +66,26 @@ const GlassTabSelector: React.FC<Props> = props => {
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
 
-  const layouts = getGlassTabLayouts(SCREEN_WIDTH, SCREEN_HEIGHT, insets.top);
+  const layouts = useMemo(
+    () => getGlassTabLayouts(SCREEN_WIDTH, SCREEN_HEIGHT, insets.top),
+    [SCREEN_WIDTH, SCREEN_HEIGHT, insets.top],
+  );
   const {UNFOLD_SHEET_POINT, FOLD_SHEET_POINT} = getNewMainSheetPoints(
     SCREEN_HEIGHT,
     insets.top,
   );
+
+  const {expansion, split, top} = useGlassTabMotion(
+    mainSheetsTranslationY,
+    UNFOLD_SHEET_POINT,
+    FOLD_SHEET_POINT,
+    layouts[0],
+  );
+  // Translate all four touch targets and labels together. No per-button
+  // layout pass is needed for the vertical slide.
+  const rowStyle = useAnimatedStyle(() => ({
+    transform: [{translateY: top.value}],
+  }));
 
   // These handlers capture `folded`; rebuilding them for unrelated screen
   // renders needlessly serializes four new gesture configurations.
@@ -112,7 +128,13 @@ const GlassTabSelector: React.FC<Props> = props => {
   );
 
   return (
-    <View style={styles.overlay} pointerEvents="box-none">
+    <Animated.View
+      style={[
+        styles.overlay,
+        {height: SCREEN_HEIGHT * GLASS_TAB_CLUSTER_HEIGHT_RATIO},
+        rowStyle,
+      ]}
+      pointerEvents="box-none">
       {TAB_CONFIGS.map((config, i) => (
         <GlassTabButton
           key={config.tab}
@@ -124,33 +146,30 @@ const GlassTabSelector: React.FC<Props> = props => {
           lateSplitContent={config.lateSplitContent}
           pointerEvents={config.hideFoldedContent && folded ? 'none' : 'auto'}
           handlePress={() => {
-            if (config.hideFoldedContent) {
-              const splitProgress = glassTabSplitProgressAt(
-                mainSheetsTranslationY.value,
-                UNFOLD_SHEET_POINT,
-                FOLD_SHEET_POINT,
-              );
-              if (splitProgress < SPLIT_TOUCH_THRESHOLD) {
-                return;
-              }
-            }
+            if (config.hideFoldedContent && split.value < SPLIT_TOUCH_THRESHOLD)
+              return;
             onPressTab(config.tab);
           }}
           active={activeTab === config.tab}
           // Receive works offline, everything else needs a connection.
           disabled={config.tab === 5 ? false : !isInternetReachable}
-          mainSheetsTranslationY={mainSheetsTranslationY}
+          expansion={expansion}
+          split={split}
+          folded={folded}
           layout={layouts[i]}
           dragGesture={dragGestures[i]}
         />
       ))}
-    </View>
+    </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
   },
 });
 

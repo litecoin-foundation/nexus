@@ -225,13 +225,13 @@ const GlassTxCanvas: React.FC<Props> = props => {
       : 12;
   }, [showTxList, rowsDrift]);
 
-  // records visible rows into a UI-thread picture while scrolling
-  // tx details retain declarative static rows
+  // Disable recording under other cards without clearing the shaped rows.
+  // Switching back then only replays the cache unless the data changed.
   const rowContext = useGlassTxRowContext();
   const rowsReady = showTxList && rowContext !== null;
   const skiaList = useSkiaList({
     ...glassTxRowCallbacks,
-    data: rowsReady ? rowModels.models : EMPTY_ROWS,
+    data: rowContext ? rowModels.models : EMPTY_ROWS,
     context: rowContext,
     scrollY: txListScrollY,
     headerOffset: listHeaderOffset,
