@@ -6,7 +6,6 @@ const ELECTRUM_SERVERS = [
   'electrum-de.nexuswallet.com:50002',
   'electrum-ru.nexuswallet.com:50002',
   'ltc-electrum.cakewallet.com:50002',
-  'backup.electrum-ltc.org:443',
 ];
 
 const getMainnetConfig = (
