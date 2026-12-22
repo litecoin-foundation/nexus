@@ -350,7 +350,16 @@
     "tor_running": "Running",
     "tor_stopped": "Stopped",
     "tor_status_enabled": "Enabled:",
-    "restart_required_message": "Tor settings have been changed. Please restart the app for changes to take effect.",
+    "tor_restart_title": "Restarting Wallet",
+    "tor_restart_stopping": "Stopping wallet connections…",
+    "tor_restart_starting_tor": "Connecting to the Tor network. This may take up to two minutes.",
+    "tor_restart_stopping_tor": "Disconnecting from the Tor network…",
+    "tor_restart_starting": "Starting the wallet with your new connection settings…",
+    "tor_restart_keep_open": "Please keep Nexus Wallet open until the restart is complete.",
+    "tor_restart_tor_failed_title": "Unable to Connect to Tor",
+    "tor_restart_tor_failed": "Tor could not connect. Your wallet and connection settings are unchanged. If Tor is blocked in your region, try connecting to a VPN first.",
+    "tor_restart_failed_title": "Wallet Restart Failed",
+    "tor_restart_failed": "The wallet could not restart safely. Please close and reopen Nexus Wallet to try again.",
     "Setup Test Payment": "Setup Test Payment"
   },
   "convertTab": {

@@ -1,5 +1,5 @@
-import React, {useEffect, useContext, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import React, {useEffect, useContext, useRef, useState} from 'react';
+import {ActivityIndicator, Modal, StyleSheet, View} from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {StackNavigationProp} from '@react-navigation/stack';
 import {RouteProp} from '@react-navigation/native';
@@ -11,9 +11,11 @@ import ScreenHeader, {
   useScreenHeaderArrival,
   useScreenHeaderLayout,
 } from '../../components/ScreenHeader';
-import WarningModal from '../../components/Modals/WarningModal';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {setTorEnabled} from '../../reducers/settings';
+import {startLnd, stopLnd} from '../../reducers/lightning';
+import {reset} from '../../navigation/NavigationService';
+import {sleep} from '../../utils/poll';
 import {checkTorStatus} from '../../utils/tor';
 
 import TranslateText from '../../components/TranslateText';
@@ -46,8 +48,17 @@ const Tor: React.FC<Props> = props => {
   const torEnabled = useAppSelector(state => state.settings!.torEnabled);
 
   const [torStatus, setTorStatus] = useState('');
-  const [torSwitchInProcess, setTorSwitchInProcess] = useState(false);
-  const [showRestartModal, setShowRestartModal] = useState(false);
+  const [restartPhase, setRestartPhase] = useState<
+    | 'stopping'
+    | 'starting_tor'
+    | 'stopping_tor'
+    | 'starting'
+    | 'tor_failed'
+    | 'failed'
+    | null
+  >(null);
+  const restartInFlight = useRef(false);
+  const torSwitchInProcess = restartPhase !== null;
 
   // 1s timer
   const [tick, setTick] = useState(Math.floor(Date.now() / 1000));
@@ -101,16 +112,43 @@ const Tor: React.FC<Props> = props => {
   }, [tick, torSwitchInProcess]);
 
   const handleTorSwitch = async () => {
-    setTorSwitchInProcess(true);
-    if (torEnabled) {
-      setTorStatus('tor_stopping');
-    } else {
-      setTorStatus('tor_starting');
+    if (restartInFlight.current) {
+      return;
     }
-    const processed = await dispatch(setTorEnabled(!torEnabled));
-    if (processed) {
-      setTorSwitchInProcess(false);
-      setShowRestartModal(true);
+    restartInFlight.current = true;
+    let restartingWallet = false;
+    try {
+      // Bootstrap Tor before stopping the wallet. If Tor cannot connect,
+      // the existing LND instance and its connection settings stay unchanged.
+      if (!torEnabled) {
+        setRestartPhase('starting_tor');
+        if (!(await dispatch(setTorEnabled(true)))) {
+          throw new Error('Unable to connect to Tor');
+        }
+      }
+
+      restartingWallet = true;
+      setRestartPhase('stopping');
+      if (!(await dispatch(stopLnd()))) {
+        throw new Error('Unable to stop LND');
+      }
+      // As in the rescan flow, allow LND to release the wallet database.
+      await sleep(2000);
+      if (torEnabled) {
+        setRestartPhase('stopping_tor');
+        if (!(await dispatch(setTorEnabled(false)))) {
+          throw new Error('Unable to stop Tor');
+        }
+      }
+      setRestartPhase('starting');
+      if (!(await dispatch(startLnd()))) {
+        throw new Error('Unable to start LND');
+      }
+      // The normal unlock flow already waits for the wallet to be RPC ready.
+      reset([{name: 'AuthStack'}]);
+    } catch (error) {
+      console.error('Unable to restart wallet:', error);
+      setRestartPhase(restartingWallet ? 'failed' : 'tor_failed');
     }
   };
 
@@ -148,12 +186,64 @@ const Tor: React.FC<Props> = props => {
         />
       </View>
 
-      <WarningModal
-        isVisible={showRestartModal}
-        close={() => setShowRestartModal(false)}
-        textDomain="settingsTab"
-        textKey="restart_required_message"
-      />
+      <Modal
+        visible={torSwitchInProcess}
+        presentationStyle="fullScreen"
+        animationType="fade"
+        allowSwipeDismissal={false}
+        onRequestClose={() => {}}>
+        <GradientBackground style={styles.restartContainer}>
+          <View style={styles.restartBody} accessibilityViewIsModal>
+            <TranslateText
+              textKey={
+                restartPhase === 'tor_failed'
+                  ? 'tor_restart_tor_failed_title'
+                  : restartPhase === 'failed'
+                    ? 'tor_restart_failed_title'
+                    : 'tor_restart_title'
+              }
+              domain="settingsTab"
+              maxSizeInPixels={SCREEN_HEIGHT * 0.035}
+              textStyle={styles.restartTitle}
+              numberOfLines={3}
+            />
+            <TranslateText
+              textKey={`tor_restart_${restartPhase}`}
+              domain="settingsTab"
+              maxSizeInPixels={SCREEN_HEIGHT * 0.022}
+              textStyle={styles.restartSubtitle}
+              numberOfLines={6}
+            />
+            {restartPhase === 'tor_failed' ? (
+              <View style={styles.activityIndicator}>
+                <WhiteButtonV2
+                  textKey="ok"
+                  textDomain="settingsTab"
+                  onPress={() => {
+                    restartInFlight.current = false;
+                    setRestartPhase(null);
+                  }}
+                />
+              </View>
+            ) : restartPhase !== 'failed' ? (
+              <>
+                <ActivityIndicator
+                  size="large"
+                  color="#fff"
+                  style={styles.activityIndicator}
+                />
+                <TranslateText
+                  textKey="tor_restart_keep_open"
+                  domain="settingsTab"
+                  maxSizeInPixels={SCREEN_HEIGHT * 0.019}
+                  textStyle={styles.warningText}
+                  numberOfLines={3}
+                />
+              </>
+            ) : null}
+          </View>
+        </GradientBackground>
+      </Modal>
       <ScreenHeader
         rects={rects}
         paddingHorizontal={paddingHorizontal}
@@ -161,6 +251,7 @@ const Tor: React.FC<Props> = props => {
         titleDomain="settingsTab"
         onBack={() => navigation.popTo('Settings', {})}
         fadeStyle={headerFadeStyle}
+        interactive={!torSwitchInProcess}
       />
     </GradientBackground>
   );
@@ -177,6 +268,40 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       flex: 1,
       justifyContent: 'center',
       marginTop: screenHeight * 0.05 * -1,
+    },
+    restartContainer: {flex: 1},
+    restartBody: {
+      flex: 1,
+      padding: screenHeight * 0.03,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    restartTitle: {
+      color: '#fff',
+      fontFamily: 'Satoshi Variable',
+      fontWeight: '700',
+      fontSize: screenHeight * 0.03,
+      textAlign: 'center',
+    },
+    restartSubtitle: {
+      color: '#fff',
+      fontFamily: 'Satoshi Variable',
+      fontWeight: '700',
+      fontSize: screenHeight * 0.02,
+      textAlign: 'center',
+      opacity: 0.9,
+      marginTop: screenHeight * 0.04,
+    },
+    activityIndicator: {
+      marginTop: screenHeight * 0.05,
+    },
+    warningText: {
+      color: '#FFD700',
+      fontFamily: 'Satoshi Variable',
+      fontWeight: '700',
+      fontSize: screenHeight * 0.019,
+      textAlign: 'center',
+      marginTop: screenHeight * 0.03,
     },
     statusTitle: {
       textAlign: 'center',

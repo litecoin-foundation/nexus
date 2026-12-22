@@ -36,7 +36,7 @@ import {pollBalance} from './balance';
 import {pollTransactions} from './transaction';
 import {createConfig} from '../utils/config';
 import {stringToUint8Array} from '../utils';
-import {sleep} from '../utils/poll';
+import {sleep, stopAllPollers} from '../utils/poll';
 import {purgeStore} from '../store';
 import {resetPincode, unlockWalletAction} from './authentication';
 import {resetToLoading} from '../navigation/NavigationService';
@@ -109,7 +109,8 @@ const setMigrationProgressAction = createAction<{
 }>('lightning/setMigrationProgress');
 
 // functions
-export const startLnd = (): AppThunk => async (dispatch, getState) => {
+type LndThunk = AppThunk<Promise<boolean>>;
+export const startLnd = (): LndThunk => async (dispatch, getState) => {
   try {
     const {torEnabled, litecoinBackend} = getState().settings;
     await createConfig(torEnabled, litecoinBackend);
@@ -140,7 +141,7 @@ export const startLnd = (): AppThunk => async (dispatch, getState) => {
     await start(startFlags);
     traceWalletSetup('lnd started');
 
-    // Single state subscription for the entire app lifecycle
+    // One state subscription for each running instance of LND.
     _stateSub = subscribeState(
       async response => {
         traceWalletSetup(`wallet state ${WalletState[response.state]}`);
@@ -193,16 +194,20 @@ export const startLnd = (): AppThunk => async (dispatch, getState) => {
         console.error('subscribeState error:', error);
       },
     );
+    return true;
   } catch (err) {
     traceWalletSetupFailure('lnd start', err);
     console.error('CANT start LND');
     console.error(err);
+    return false;
   }
 };
 
-export const stopLnd = (): AppThunk => async dispatch => {
+export const stopLnd = (): LndThunk => async dispatch => {
+  let stopped = false;
   try {
     await stopDaemon();
+    stopped = true;
   } catch (err) {
     console.error('STOPLND: Error calling stopDaemon:', err);
   }
@@ -210,9 +215,13 @@ export const stopLnd = (): AppThunk => async dispatch => {
   _stateSub?.cancel();
   _stateSub = null;
   _pollersStarted = false;
+  stopAllPollers();
+  dispatch(subscribeTransactions(false));
 
   dispatch(lndState(false));
   dispatch(setWalletState(null));
+
+  return stopped;
 };
 
 export const resetLndState = (): AppThunk => async dispatch => {

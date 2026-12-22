@@ -45,7 +45,7 @@ export const startTor = async () => {
     await Tor.daemon.start({
       dataDirectory: torDataDir,
       socksPort: TOR_SOCKS_PORT,
-      bootstrapTimeoutMs: 60000,
+      bootstrapTimeoutMs: 300000,
     });
     if (__DEV__) {
       console.log('Tor initialized successfully');

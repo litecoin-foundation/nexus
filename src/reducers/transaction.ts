@@ -13,7 +13,12 @@ import {
   AddressType,
   ChangeAddressType,
 } from 'react-native-nitro-lndltc';
-import type {PreviousOutPoint, OutPoint, Utxo} from 'react-native-nitro-lndltc';
+import type {
+  PreviousOutPoint,
+  OutPoint,
+  Utxo,
+  Subscription,
+} from 'react-native-nitro-lndltc';
 
 import {AppThunk, AppThunkTxHashesWithExtraData} from './types';
 import {poll} from '../utils/poll';
@@ -485,36 +490,54 @@ export const labelTransaction = (txid: string, label: string) => async () => {
 
 // trailing-edge coalescing for subscription-triggered refreshes
 let txRefreshDebounce: ReturnType<typeof setTimeout> | undefined;
+let txSubscription: Subscription | null = null;
+let txSubscriptionGeneration = 0;
 
 export const subscribeTransactions =
-  (): AppThunk => async (dispatch, getState) => {
-    const {txSubscriptionStarted} = getState().transaction!;
-    try {
-      if (!txSubscriptionStarted) {
-        dispatch(txSubscriptionStartedAction(true));
+  (enabled = true): AppThunk =>
+  dispatch => {
+    if (!enabled) {
+      ++txSubscriptionGeneration;
+      txSubscription?.cancel();
+      txSubscription = null;
+      clearTimeout(txRefreshDebounce);
+      dispatch(txSubscriptionStartedAction(false));
+      return;
+    }
 
-        subscribeLndTransactions(
-          {},
-          async transaction => {
-            try {
-              console.log(`new tx detected!: ${transaction}`);
-              // rescans stream many txs in bursts; coalesce the refreshes
-              clearTimeout(txRefreshDebounce);
-              txRefreshDebounce = setTimeout(() => {
-                dispatch(getTransactions());
-                dispatch(getBalance());
-              }, 2000);
-            } catch (error) {
-              dispatch(txSubscriptionStartedAction(false));
-              throw new Error(String(error));
-            }
-          },
-          error => {
-            console.error(error);
-          },
-        );
-      }
+    // The persisted flag can outlive the daemon; only a live subscription
+    // should prevent a new stream from starting after an LND restart.
+    if (txSubscription) {
+      return;
+    }
+
+    const generation = ++txSubscriptionGeneration;
+    try {
+      txSubscription = subscribeLndTransactions(
+        {},
+        transaction => {
+          if (generation !== txSubscriptionGeneration) {
+            return;
+          }
+          console.log(`new tx detected!: ${transaction}`);
+          // rescans stream many txs in bursts; coalesce the refreshes
+          clearTimeout(txRefreshDebounce);
+          txRefreshDebounce = setTimeout(() => {
+            dispatch(getTransactions());
+            dispatch(getBalance());
+          }, 2000);
+        },
+        error => {
+          if (generation !== txSubscriptionGeneration) {
+            return;
+          }
+          dispatch(subscribeTransactions(false));
+          console.error(error);
+        },
+      );
+      dispatch(txSubscriptionStartedAction(true));
     } catch (error) {
+      dispatch(subscribeTransactions(false));
       console.error(error);
     }
   };

@@ -95,7 +95,7 @@ function ResizedView(props: any) {
 
 function ContextExecutable(props: any) {
   const dispatch = useAppDispatch();
-  const {languageCode, torEnabled} = useAppSelector(state => state.settings!);
+  const {languageCode} = useAppSelector(state => state.settings!);
   const {uniqueId} = useAppSelector(state => state.onboarding!);
   useLayoutEffect(() => {
     initI18N(languageCode);
@@ -113,14 +113,15 @@ function ContextExecutable(props: any) {
   }, [dispatch, languageCode, uniqueId, props.deviceToken]);
 
   useEffect(() => {
-    if (uniqueId && torEnabled) {
+    // Settings now handles Tor changes itself; only start it here on launch.
+    if (uniqueId && store.getState().settings.torEnabled) {
       if (__DEV__) {
         console.log('startTor');
       }
 
       startTor();
     }
-  }, [dispatch, torEnabled, uniqueId]);
+  }, [uniqueId]);
   return <></>;
 }
 

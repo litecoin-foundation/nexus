@@ -194,22 +194,11 @@ export const setManualCoinSelectionEnabled =
 export const setTorEnabled =
   (isEnabled: boolean): AppThunkBoolean<Promise<boolean>> =>
   async dispatch => {
-    if (!isEnabled) {
-      const result = await stopTor();
-      if (result) {
-        dispatch(enableTorAction(isEnabled));
-      } else {
-        dispatch(enableTorAction(false));
-      }
-    } else {
-      const result = await startTor();
-      if (result) {
-        dispatch(enableTorAction(isEnabled));
-      } else {
-        dispatch(enableTorAction(false));
-      }
+    const result = await (isEnabled ? startTor() : stopTor());
+    if (result) {
+      dispatch(enableTorAction(isEnabled));
     }
-    return true;
+    return result;
   };
 
 export const setTestPayment =
