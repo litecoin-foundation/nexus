@@ -30,7 +30,7 @@ import {ScreenSizeContext} from '../../context/screenSize';
 import {estimateMWEBTransaction} from '../../utils/estimateFee';
 import {NUMPAD_GAP_RATIO, PADDING_RATIO} from './cardLayout';
 
-// interface Props {}
+const DUST_THRESHOLD = 546;
 
 type RootStackParamList = {
   Convert: undefined;
@@ -68,6 +68,21 @@ const Convert: React.FC<Props> = ({containerHeight}) => {
   );
   const amountSymbol = useAppSelector(state => subunitSymbolSelector(state));
 
+  const amount = Number(
+    activeField === 'regular' ? regularAmount : privateAmount,
+  );
+  const balance = Number(
+    activeField === 'regular'
+      ? regularConfirmedBalance
+      : privateConfirmedBalance,
+  );
+  const isConvertDisabled =
+    !Number.isFinite(amount) ||
+    !(
+      amount >= convertToSubunit(DUST_THRESHOLD) &&
+      amount <= convertToSubunit(balance)
+    );
+
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
 
@@ -102,6 +117,7 @@ const Convert: React.FC<Props> = ({containerHeight}) => {
     } else if (activeField === 'private') {
       setActiveField('regular');
     }
+    dispatch(resetInputs());
   };
 
   // animation
@@ -226,6 +242,9 @@ const Convert: React.FC<Props> = ({containerHeight}) => {
   };
 
   const handleConvert = () => {
+    if (isConvertDisabled) {
+      return;
+    }
     navigation.navigate('ConfirmConvert', {
       isRegular: activeField === 'regular',
       regularAmount,
@@ -263,6 +282,7 @@ const Convert: React.FC<Props> = ({containerHeight}) => {
 
         <Animated.View style={[styles.arrowButtonContainer, motionStyle]}>
           <Pressable
+            testID="convert-direction"
             style={styles.arrowButton}
             onPress={pressArrow}
             onPressIn={onPressIn}
@@ -328,7 +348,8 @@ const Convert: React.FC<Props> = ({containerHeight}) => {
         <BlueButtonV2
           textKey="convert_button"
           textDomain="convertTab"
-          onPress={() => handleConvert()}
+          onPress={handleConvert}
+          disabled={isConvertDisabled}
         />
       </View>
     </View>
