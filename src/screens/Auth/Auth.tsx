@@ -6,6 +6,7 @@ import {WalletState} from 'react-native-nitro-lndltc';
 import Auth from '../../components/Auth';
 import {preloadSatoshiFontMgr} from '../../components/GlassBalanceGraphics';
 import {useGlassTxIcons} from '../../components/GlassTxRows';
+import {scheduleGlassWarmup} from '../../components/glassWarmup';
 import {UnlockPhase} from '../../components/PasscodeInput';
 import {requestMainIntro} from '../../components/MainIntroOverlay';
 import ScreenHeader, {
@@ -90,6 +91,7 @@ const AuthScreen: React.FC<Props> = props => {
       // shaping every visible transaction. Start both loads during the wave.
       preloadSatoshiFontMgr();
       useGlassTxIcons.preload();
+      return scheduleGlassWarmup('unlock');
     }
   }, [unlockPhase]);
 

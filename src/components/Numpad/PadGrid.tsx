@@ -3,6 +3,7 @@ import {Dimensions, StyleSheet, View} from 'react-native';
 import {Canvas, LinearGradient, Rect, vec} from 'react-native-skia';
 
 import {ScreenSizeContext} from '../../context/screenSize';
+import {WalletCardCanvasContext} from '../../animations/useWalletCardSwap';
 
 interface Props {
   small?: boolean;
@@ -11,6 +12,7 @@ interface Props {
 
 const PadGrid: React.FC<Props> = props => {
   const {small, extraSmall} = props;
+  const cardCanvas = useContext(WalletCardCanvasContext);
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
@@ -33,7 +35,7 @@ const PadGrid: React.FC<Props> = props => {
 
   return (
     <View pointerEvents="none">
-      <Canvas style={styles.container}>
+      <Canvas ref={cardCanvas} style={styles.container}>
         {h.map(y => (
           <Rect
             key={`y-${y}`}

@@ -1,7 +1,8 @@
 import React from 'react';
-import {Keyboard, type View} from 'react-native';
-import {act, render} from '@testing-library/react-native';
-import type {SharedValue} from 'react-native-reanimated';
+import {Keyboard, TouchableOpacity, type View} from 'react-native';
+import {act, fireEvent, render} from '@testing-library/react-native';
+import {withSpring, type SharedValue} from 'react-native-reanimated';
+import {Canvas} from 'react-native-skia';
 import type {IDisplayedTx} from '../../reducers/transaction';
 import {prepareTxGlass} from './glassModalShader';
 import GlassTxDetailModal from './GlassTxDetailModal';
@@ -29,12 +30,18 @@ jest.mock('react-native-skia', () => ({
   LinearGradient: 'Gradient',
   Shader: 'Shader',
   ImageShader: 'ImageShader',
-  Skia: {XYWHRect: jest.fn()},
+  Skia: {
+    get gpu() {
+      return mockGPU;
+    },
+    XYWHRect: jest.fn(),
+  },
   vec: jest.fn(),
 }));
 jest.mock('react-native-reanimated', () => ({
   ...require('react-native-reanimated/mock'),
   useSharedValue: (value: unknown) => require('react').useRef({value}).current,
+  withSpring: jest.fn((target: number) => target),
   withTiming: (target: number, _: unknown, finish?: () => void) => {
     if (finish) mockFinishClose = finish;
     return target;
@@ -107,8 +114,9 @@ it('waits for both surfaces and holds the glass through an interrupted close', a
   await advance();
   expect(presented.value).toBe(false);
   mockRows = 1;
-  await advance();
+  await advance(900);
   expect(presented.value).toBe(false);
+  expect(withSpring).not.toHaveBeenCalled();
   mockGlass = 1;
   await advance();
   expect(presented.value).toBe(true);
@@ -130,19 +138,54 @@ it('cancels an entrance before either surface presents', async () => {
   const view = render(modal(true));
   await advance();
   view.rerender(modal(false));
-  act(() => mockFinishClose!());
+  expect(mockFinishClose).toBeUndefined();
   mockGlass = mockRows = 1;
   await advance(320);
   expect(presented.value).toBe(false);
   expect(view.toJSON()).toBeNull();
 });
 
-it('does not hang if Metal never presents the row layer', async () => {
-  mockGlass = 1;
-  render(modal(true));
+it('allows dismissal while the transaction snapshot is still pending', async () => {
+  const view = render(modal(true));
+  fireEvent.press(view.UNSAFE_getByType(TouchableOpacity));
+  expect(props.close).toHaveBeenCalledTimes(1);
+  view.rerender(modal(false));
   await advance();
-  await advance(125);
+  expect(prepareTxGlass).not.toHaveBeenCalled();
+  expect(view.toJSON()).toBeNull();
+});
+
+it('keeps only the ready glass and skips motion if the rows never present', async () => {
+  mockGlass = 1;
+  const view = render(modal(true));
+  await advance();
+  await advance(2000);
   expect(presented.value).toBe(false);
-  await advance(160);
+  await advance(1100);
   expect(presented.value).toBe(true);
+  expect(withSpring).not.toHaveBeenCalled();
+  expect(view.UNSAFE_getAllByType(Canvas)).toHaveLength(1);
+  mockRows = 1;
+  await advance();
+  expect(withSpring).not.toHaveBeenCalled();
+  view.rerender(modal(false));
+  act(() => mockFinishClose!());
+  view.rerender(modal(true));
+  await advance();
+  expect(view.UNSAFE_getAllByType(Canvas)).toHaveLength(2);
+  expect(withSpring).toHaveBeenCalledTimes(1);
+});
+
+it('uses only the glass canvas over a native search list', async () => {
+  mockGlass = 1;
+  render(
+    <GlassTxDetailModal
+      {...props}
+      isOpened
+      mainSheetsTranslationY={undefined}
+    />,
+  );
+  await advance();
+  expect(presented.value).toBe(true);
+  expect(withSpring).toHaveBeenCalledTimes(1);
 });

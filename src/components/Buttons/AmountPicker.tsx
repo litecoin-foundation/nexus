@@ -13,6 +13,7 @@ import {Canvas, matchFont, Text as SkiaText, useFont} from 'react-native-skia';
 
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
+import {WalletCardCanvasContext} from '../../animations/useWalletCardSwap';
 
 interface Props {
   amount: string;
@@ -25,6 +26,7 @@ interface Props {
 
 const AmountPicker: React.FC<Props> = props => {
   const {amount, active, handlePress, fiatAmount, handleToggle, setMax} = props;
+  const cardCanvas = useContext(WalletCardCanvasContext);
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
@@ -168,7 +170,10 @@ const AmountPicker: React.FC<Props> = props => {
   // the two animated baselines directly on the UI thread.
   const amounts = useMemo(
     () => (
-      <Canvas style={styles.amountsContainer} pointerEvents="none">
+      <Canvas
+        ref={cardCanvas}
+        style={styles.amountsContainer}
+        pointerEvents="none">
         <SkiaText
           font={font}
           color={toggleLTC ? '#2C72FF' : '#747E87'}
@@ -185,7 +190,16 @@ const AmountPicker: React.FC<Props> = props => {
         />
       </Canvas>
     ),
-    [styles, font, toggleLTC, ltcFontY, fiatFontY, ltcText, fiatText],
+    [
+      cardCanvas,
+      styles,
+      font,
+      toggleLTC,
+      ltcFontY,
+      fiatFontY,
+      ltcText,
+      fiatText,
+    ],
   );
 
   return (

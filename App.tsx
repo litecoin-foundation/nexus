@@ -53,6 +53,7 @@ import {
 } from './src/reducers/buy';
 import {isAppFirstTimeOpened} from './src/reducers/info';
 import RootNavigator from './src/navigation/RootNavigator';
+import {scheduleGlassWarmup} from './src/components/glassWarmup';
 import MbsxResume from './src/components/BasicSwap/MbsxResume';
 import MbsxNotificationOpen from './src/components/BasicSwap/MbsxNotificationOpen';
 import Error from './src/components/Error';
@@ -273,17 +274,16 @@ const App: React.FC = () => {
   const [deviceIndex, setDeviceIndex] = useState(0);
 
   useEffect(() => {
-    async function prepare() {
-      try {
-        await new Promise(resolve => setTimeout(resolve, 1000)); // 1 sec loading
-      } catch (e) {
-        console.warn(e);
-      } finally {
-        await BootSplash.hide({fade: true});
-      }
-    }
-
-    prepare();
+    // The splash always leaves on its own clock, even on a cold GPU.
+    const timer = setTimeout(() => {
+      BootSplash.hide({fade: true});
+      cancelWarmup();
+    }, 1000);
+    const cancelWarmup = scheduleGlassWarmup('splash');
+    return () => {
+      clearTimeout(timer);
+      cancelWarmup();
+    };
   }, []);
 
   useEffect(() => {

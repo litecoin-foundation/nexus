@@ -8,9 +8,6 @@ import {
   LinearGradient,
   Rect,
   RoundedRect,
-  Skia,
-  TileMode,
-  processUniforms,
   vec,
   type CanvasRef,
   type SkImage,
@@ -18,7 +15,7 @@ import {
 } from 'react-native-skia';
 
 import {ScreenSizeContext} from '../../context/screenSize';
-import {liquidGlassShader} from './liquidGlassShader';
+import {makeLiquidGlassFilter} from './liquidGlassShader';
 
 const FALLBACK_GRADIENT = ['#0A1628', '#122B5C', '#0E1F3C'];
 
@@ -48,25 +45,10 @@ export const LiquidGlassModalSurface = memo(function LiquidGlassModalSurface({
   darken = 1,
 }: Props) {
   const screen = useContext(ScreenSizeContext);
-  const filter = useMemo(() => {
-    const builder = Skia.RuntimeShaderBuilder(liquidGlassShader);
-    processUniforms(
-      liquidGlassShader,
-      {
-        size: [width, height],
-        cornerR: cornerRadius,
-        resolution: [width, height],
-        darken,
-      },
-      builder,
-    );
-    return Skia.ImageFilter.MakeRuntimeShaderWithChildren(
-      builder,
-      0,
-      ['blurredImage'],
-      [Skia.ImageFilter.MakeBlur(8, 8, TileMode.Clamp)],
-    );
-  }, [width, height, cornerRadius, darken]);
+  const filter = useMemo(
+    () => makeLiquidGlassFilter(width, height, cornerRadius, darken),
+    [width, height, cornerRadius, darken],
+  );
 
   return (
     <Canvas

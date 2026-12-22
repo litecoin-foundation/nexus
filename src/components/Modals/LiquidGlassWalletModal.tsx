@@ -1,4 +1,4 @@
-import React, {useEffect, useContext, useMemo} from 'react';
+import React, {useEffect, useContext, useMemo, useRef, useState} from 'react';
 import {View, StyleSheet, TouchableOpacity} from 'react-native';
 import Animated, {
   SharedValue,
@@ -15,7 +15,7 @@ import {useTranslation} from 'react-i18next';
 import {BlurView} from 'expo-blur';
 import {Canvas, Skia, useCanvasRef} from 'react-native-skia';
 
-import {onModalReady} from './onModalReady';
+import {onFirstFrame, type CanvasHandle} from '../onFirstFrame';
 import {useModalSnapshot} from './useModalSnapshot';
 import {LiquidGlassModalSurface} from './LiquidGlassModalSurface';
 import WalletTab from '../Tabs/WalletTab';
@@ -113,6 +113,8 @@ export default function LiquidGlassWalletModal({
 
   const rowCanvas = useCanvasRef();
   const glassCanvas = useCanvasRef();
+  const [failed, setFailed] = useState<CanvasHandle[] | null>(null);
+  const entered = useRef(false);
   const translateY = useSharedValue(0);
   const dragOrigin = useSharedValue(0);
   const scale = useSharedValue(0.95);
@@ -125,8 +127,20 @@ export default function LiquidGlassWalletModal({
       return;
     }
     if (isOpened) {
-      return onModalReady([rowCanvas, glassCanvas], () => {
+      if (entered.current) return;
+      const enter = () => {
+        entered.current = true;
+        // The original rows sit above the navigator and would cover the
+        // modal if kept visible after a failed handoff.
         if (presented) presented.value = true;
+        if (failed) {
+          translateY.value = 0;
+          scale.value = 1;
+          modalOpacity.value = 1;
+          contentOpacity.value = 1;
+          backdropOpacity.value = 1;
+          return;
+        }
         translateY.value = withSpring(0, {duration: 400, dampingRatio: 0.8});
         scale.value = withSpring(1, {
           duration: 500,
@@ -136,7 +150,13 @@ export default function LiquidGlassWalletModal({
         modalOpacity.value = withTiming(1, {duration: 200});
         contentOpacity.value = withTiming(1, {duration: 300});
         backdropOpacity.value = withTiming(1, {duration: 250});
-      });
+      };
+      if (failed) return enter();
+      return onFirstFrame(
+        [showTxRows ? rowCanvas : null, snapshot ? glassCanvas : null],
+        enter,
+        setFailed,
+      );
     }
 
     // Retain the snapshot until the fade finishes. A reopen can overtake
@@ -146,8 +166,11 @@ export default function LiquidGlassWalletModal({
       if (cancelled) return;
       if (presented) presented.value = false;
       release();
+      setFailed(null);
       translateY.value = 0;
     };
+    if (!entered.current) return finishClose();
+    entered.current = false;
     scale.value = withTiming(0.95, {duration: 200});
     contentOpacity.value = withTiming(0, {duration: 150});
     backdropOpacity.value = withTiming(0, {duration: 200});
@@ -162,6 +185,9 @@ export default function LiquidGlassWalletModal({
     isMounted,
     release,
     presented,
+    showTxRows,
+    snapshot,
+    failed,
     rowCanvas,
     glassCanvas,
     translateY,
@@ -174,6 +200,7 @@ export default function LiquidGlassWalletModal({
   const animatedModalStyle = useAnimatedStyle(() => ({
     transform: [{translateY: translateY.value}, {scale: scale.value}],
     opacity: modalOpacity.value,
+    pointerEvents: isOpened && modalOpacity.value > 0 ? 'auto' : 'none',
   }));
   const animatedContentStyle = useAnimatedStyle(() => ({
     opacity: contentOpacity.value,
@@ -223,19 +250,30 @@ export default function LiquidGlassWalletModal({
     listHeaderOffset,
     enabled: (isOpened || isMounted) && showTxRows,
   });
-  const rowLayer = rows ? (
-    <Canvas
-      ref={rowCanvas}
-      style={StyleSheet.absoluteFill}
-      pointerEvents="none">
-      {rows}
-    </Canvas>
-  ) : null;
+  const rowLayer =
+    rows && !failed?.includes(rowCanvas) ? (
+      <Canvas
+        ref={rowCanvas}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none">
+        {rows}
+      </Canvas>
+    ) : null;
 
+  // Keep dismissal outside the fading layer. Even before capture finishes,
+  // a tap must cancel the opening rather than reach the wallet underneath.
+  const dismiss = (
+    <TouchableOpacity
+      activeOpacity={1}
+      style={StyleSheet.absoluteFill}
+      onPress={handleBackdropPress}
+    />
+  );
   if (!isMounted) {
-    return rowLayer ? (
-      <View style={styles.overlay} pointerEvents="none">
+    return isOpened ? (
+      <View style={styles.overlay} pointerEvents="box-none">
         {rowLayer}
+        {dismiss}
       </View>
     ) : null;
   }
@@ -246,19 +284,18 @@ export default function LiquidGlassWalletModal({
 
       {/* Backdrop */}
       <Animated.View
-        style={[StyleSheet.absoluteFill, animatedBackdropStyle]}
-        pointerEvents="box-none">
-        <TouchableOpacity
-          activeOpacity={1}
-          style={[StyleSheet.absoluteFill, styles.backdrop]}
-          onPress={handleBackdropPress}
-        />
-      </Animated.View>
+        style={[
+          StyleSheet.absoluteFill,
+          styles.backdrop,
+          animatedBackdropStyle,
+        ]}
+        pointerEvents="none"
+      />
+      {dismiss}
 
       {/* Liquid-glass modal */}
       <GestureDetector gesture={panGesture}>
         <Animated.View
-          pointerEvents={isOpened ? 'auto' : 'none'}
           style={[
             styles.modalContainer,
             {
@@ -270,7 +307,7 @@ export default function LiquidGlassWalletModal({
             },
             animatedModalStyle,
           ]}>
-          {snapshot ? (
+          {snapshot && !failed?.includes(glassCanvas) ? (
             <LiquidGlassModalSurface
               canvasRef={glassCanvas}
               snapshot={snapshot}

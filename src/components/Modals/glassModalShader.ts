@@ -154,6 +154,7 @@ export const makeGlassModalBlur = (
   sigma: number,
   drawsRows = false,
 ) => {
+  'worklet';
   const screen = Skia.XYWHRect(0, 0, width, height);
   const layers: (SkImageFilter | null)[] = [
     Skia.ImageFilter.MakeShader(Skia.Shader.MakeColor(Skia.Color(sheetColor))),
@@ -177,6 +178,8 @@ export const makeGlassModalBlur = (
     Skia.ImageFilter.MakeMerge(layers, screen),
   );
 };
+
+export const TX_GLASS_SIGMA = 14.9;
 
 // The wallet underneath the modal is stationary. Draw the exact same row
 // recording as the visible overlay, and merge and blur just once at one
@@ -206,7 +209,7 @@ export const prepareTxGlass = async (
         width,
         height,
         sheetColor,
-        14.9,
+        TX_GLASS_SIGMA,
         !!picture,
       );
       canvas.saveLayer(null, screen, blur);

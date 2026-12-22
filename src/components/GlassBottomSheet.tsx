@@ -123,8 +123,11 @@ const GlassBottomSheet: React.FC<Props> = props => {
   }, [folded, FOLD_SHEET_POINT, UNFOLD_SHEET_POINT, mainSheetsTranslationY]);
 
   const animatedCardOpacityStyle = useAnimatedStyle(() => {
+    const opacity = cardOpacity.value;
     return {
-      opacity: cardOpacity.value,
+      opacity,
+      // An incoming card can stay mounted and hidden until its first frame.
+      pointerEvents: opacity > 0 ? 'auto' : 'none',
     };
   });
 

@@ -4,6 +4,7 @@ import React, {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import {
   Image,
@@ -43,7 +44,7 @@ import {
   vec,
 } from 'react-native-skia';
 
-import {onModalReady} from './onModalReady';
+import {onFirstFrame, type CanvasHandle} from '../onFirstFrame';
 import {useModalSnapshot} from './useModalSnapshot';
 import {prepareTxGlass, txGlassShader} from './glassModalShader';
 import {WalletCanvasesContext} from '../glassChromeFeeds';
@@ -176,6 +177,8 @@ function GlassTxDetailModal(props: Props) {
 
   const rowCanvas = useCanvasRef();
   const glassCanvas = useCanvasRef();
+  const [failed, setFailed] = useState<CanvasHandle[] | null>(null);
+  const entered = useRef(false);
   const idleOffset = useSharedValue(0);
   const rowLayer = useGlassTxRowLayer({
     mainSheetsTranslationY: mainSheetsTranslationY ?? idleOffset,
@@ -266,10 +269,18 @@ function GlassTxDetailModal(props: Props) {
       return;
     }
     if (isOpened) {
-      return onModalReady([rowCanvas, glassCanvas], () => {
+      if (entered.current) return;
+      const enter = () => {
+        entered.current = true;
         if (presented) presented.value = true;
         contentX.value = 0;
         contentSwap.value = 1;
+        // Only show the static card after the missing layers have unmounted.
+        if (failed) {
+          ty.value = 0;
+          contentIntro.value = 1;
+          return;
+        }
         ty.value = withSpring(0, {
           duration: 520,
           dampingRatio: 0.85,
@@ -278,7 +289,13 @@ function GlassTxDetailModal(props: Props) {
         });
         contentIntro.value = 0;
         contentIntro.value = withDelay(100, withTiming(1, {duration: 320}));
-      });
+      };
+      if (failed) return enter();
+      return onFirstFrame(
+        [drawsRows ? rowCanvas : null, glass ? glassCanvas : null],
+        enter,
+        setFailed,
+      );
     } else {
       // A close mid-handover must not leave the gate down for the next open.
       clearTimeout(swipeTimeout.current);
@@ -288,20 +305,23 @@ function GlassTxDetailModal(props: Props) {
         swapRaf.current = undefined;
       }
       swapPending.current = false;
-      const closeMs = Math.round(
-        (CLOSE_ANIM_MS * Math.max(0, offscreenTy - ty.value)) / offscreenTy,
-      );
       let cancelled = false;
       const finishClose = () => {
         if (cancelled) return;
         if (presented) presented.value = false;
         ty.value = offscreenTy;
         release();
+        setFailed(null);
         contentX.value = 0;
         contentSwap.value = 1;
         contentScrollY.value = 0;
         kbShift.value = 0;
       };
+      if (!entered.current) return finishClose();
+      entered.current = false;
+      const closeMs = Math.round(
+        (CLOSE_ANIM_MS * Math.max(0, offscreenTy - ty.value)) / offscreenTy,
+      );
       // A gesture can interrupt the timing. Only a reopen (effect cleanup)
       // should prevent release of a sheet that has been dismissed.
       ty.value = withTiming(offscreenTy, {duration: closeMs}, () => {
@@ -312,7 +332,7 @@ function GlassTxDetailModal(props: Props) {
       };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpened, isMounted, release, presented]);
+  }, [isOpened, isMounted, release, presented, drawsRows, glass, failed]);
 
   useEffect(() => {
     return () => {
@@ -338,6 +358,7 @@ function GlassTxDetailModal(props: Props) {
     // Never lift the card's top past the safe area.
     const maxLift = cardTop - insets.top;
     const showSub = Keyboard.addListener(showEvent, e => {
+      if (!entered.current) return;
       const overlap = e.endCoordinates.height - bottomMargin + KEYBOARD_GAP;
       kbShift.value = withSpring(-Math.min(Math.max(overlap, 0), maxLift), {
         duration: 420,
@@ -346,6 +367,7 @@ function GlassTxDetailModal(props: Props) {
       });
     });
     const hideSub = Keyboard.addListener(hideEvent, () => {
+      if (!entered.current) return;
       kbShift.value = withSpring(0, {
         duration: 420,
         dampingRatio: 0.9,
@@ -696,6 +718,7 @@ function GlassTxDetailModal(props: Props) {
 
   const cardAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{translateY: ty.value + kbShift.value}],
+    pointerEvents: isOpened && ty.value < offscreenTy ? 'auto' : 'none',
   }));
 
   const contentAnimatedStyle = useAnimatedStyle(() => ({
@@ -760,13 +783,21 @@ function GlassTxDetailModal(props: Props) {
     );
   };
 
+  // Keep the area outside the card dismissible even during capture.
+  const dismiss = (
+    <TouchableOpacity
+      style={StyleSheet.absoluteFill}
+      activeOpacity={1}
+      onPress={animateClose}
+    />
+  );
   if (!isMounted) {
-    return null;
+    return isOpened ? <View style={styles.overlay}>{dismiss}</View> : null;
   }
 
   return (
     <View style={styles.overlay}>
-      {rowLayer ? (
+      {rowLayer && !failed?.includes(rowCanvas) ? (
         <Canvas
           ref={rowCanvas}
           style={StyleSheet.absoluteFill}
@@ -776,16 +807,10 @@ function GlassTxDetailModal(props: Props) {
       ) : null}
       <Animated.View style={[styles.dim, dimStyle]} pointerEvents="none" />
 
-      {/* Tapping anywhere off the card closes; the card sits above this. */}
-      <TouchableOpacity
-        style={StyleSheet.absoluteFill}
-        activeOpacity={1}
-        onPress={animateClose}
-      />
+      {dismiss}
 
       <GestureDetector gesture={cardGestures}>
         <Animated.View
-          pointerEvents={isOpened ? 'auto' : 'none'}
           style={[
             styles.card,
             {
@@ -797,7 +822,7 @@ function GlassTxDetailModal(props: Props) {
             },
             cardAnimatedStyle,
           ]}>
-          {glassLayer}
+          {failed?.includes(glassCanvas) ? null : glassLayer}
           <Animated.View style={[styles.cardContent, contentAnimatedStyle]}>
             <GlassTxDetailContent
               transaction={transaction}

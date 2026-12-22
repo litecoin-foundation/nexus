@@ -47,7 +47,10 @@ import Sell from '../components/Cards/Sell';
 import PlasmaModal from './../components/Modals/PlasmaModal';
 import GlassTxDetailModal from './../components/Modals/GlassTxDetailModal';
 import GlassBottomSheet from '../components/GlassBottomSheet';
-import {useWalletCardSwap} from '../animations/useWalletCardSwap';
+import {
+  useWalletCardSwap,
+  WalletCardCanvasContext,
+} from '../animations/useWalletCardSwap';
 import {
   DRAG_STRIP_HEIGHT_RATIO,
   GlassTxRowModels,
@@ -251,7 +254,7 @@ const NewMain: React.FC<Props> = props => {
     };
   });
 
-  const [activeTab, setActiveTab] = useState(0);
+  const [requestedTab, setRequestedTab] = useState(0);
   const [selectedTransaction, selectTransaction] = useState<any>({});
   const [isTxDetailModalOpened, setTxDetailModalOpened] = useState(false);
   const [isWalletsModalOpened, setWalletsModalOpened] = useState(false);
@@ -269,11 +272,13 @@ const NewMain: React.FC<Props> = props => {
   const pinModalAction = useRef<string>('view-seed-auth');
   const [loading, setLoading] = useState(false);
   const [triggerLester, setTriggerLester] = useState(0);
-  // Unlock hand-off: the intro skin covers the screen on mount and
-  // fades out; only the Auth screen requests it.
-  const [introDone, setIntroDone] = useState(() => !consumeMainIntro());
-  const introSheetOpacity = useSharedValue(introDone ? 0 : 1);
+  // A deep link may skip the fade. Keep the cover and queue the sheet
+  // until both wallet canvases have actually presented.
+  const [introRequested] = useState(consumeMainIntro);
+  const [introDone, setIntroDone] = useState(false);
+  const introSheetOpacity = useSharedValue(1);
   const finishIntro = useCallback(() => setIntroDone(true), []);
+  const activeTab = introDone ? requestedTab : 0;
 
   const recoveryMode = useAppSelector(state => state.info!.recoveryMode);
   const recoveryFinished = useAppSelector(
@@ -292,7 +297,8 @@ const NewMain: React.FC<Props> = props => {
   const tabBarActivity = useSharedValue(0);
   const txListScrollY = useSharedValue(0);
   const txListHeaderOffset = useSharedValue(0);
-  const {displayedTab, cardSwapOpacity} = useWalletCardSwap(activeTab);
+  const {displayedTab, cardSwapOpacity, cardCanvas} =
+    useWalletCardSwap(activeTab);
   const tabBarIdleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const barSuppressedRef = useRef(false);
   const contentTouchStart = useRef({x: 0, y: 0});
@@ -336,10 +342,11 @@ const NewMain: React.FC<Props> = props => {
     }
   }, [showTxRows, txListScrollY]);
 
-  const [isBottomSheetFolded, setBottomSheetFolded] = useState(true);
+  const [folded, setBottomSheetFolded] = useState(true);
+  const isBottomSheetFolded = !introDone || folded;
   // sheet cards unfold over the sheet
   const openTab = useCallback((tab: number) => {
-    setActiveTab(tab);
+    setRequestedTab(tab);
     setBottomSheetFolded(false);
   }, []);
   const foldUnfoldBottomSheet = useCallback((isFolded: boolean) => {
@@ -347,7 +354,7 @@ const NewMain: React.FC<Props> = props => {
       setBottomSheetFolded(false);
     } else {
       setBottomSheetFolded(true);
-      setActiveTab(0);
+      setRequestedTab(0);
     }
   }, []);
   useEffect(() => {
@@ -550,14 +557,10 @@ const NewMain: React.FC<Props> = props => {
 
   useEffect(() => {
     if (deeplinkSet) {
-      // A pending deeplink unfolds the sheet or navigates away
-      // immediately — skip the intro skin.
-      setIntroDone(true);
       if (uri.startsWith('litecoin:')) {
-        // pops the shop screen if it is presented
+        // Pop the shop and queue Send for the wallet's first frame.
         navigation.navigate('MainScreen');
-        setBottomSheetFolded(false);
-        setActiveTab(4);
+        openTab(4);
       } else if (uri.startsWith('nexus://verifyotp')) {
         const decodedDeeplink = decodeAppDeeplink(uri);
         if (
@@ -584,7 +587,7 @@ const NewMain: React.FC<Props> = props => {
         }
       }
     }
-  }, [deeplinkSet, uri, navigation]);
+  }, [deeplinkSet, uri, navigation, openTab]);
 
   const sendCardRef = useSendCardLink({
     uri: deeplinkSet ? uri : '',
@@ -602,7 +605,7 @@ const NewMain: React.FC<Props> = props => {
 
   const onHeaderBack = useCallback(() => {
     setBottomSheetFolded(true);
-    setActiveTab(0);
+    setRequestedTab(0);
   }, [setBottomSheetFolded]);
 
   const handleTabPress = useCallback(
@@ -820,7 +823,9 @@ const NewMain: React.FC<Props> = props => {
         isInternetReachable={!!isInternetReachable}
       />
 
-      {BottomSheetMemo}
+      <WalletCardCanvasContext.Provider value={cardCanvas}>
+        {BottomSheetMemo}
+      </WalletCardCanvasContext.Provider>
 
       {/* after the content so it draws over it, before the modals so they
           still cover it */}
@@ -845,6 +850,7 @@ const NewMain: React.FC<Props> = props => {
 
       {!introDone && (
         <MainIntroOverlay
+          animate={introRequested && !deeplinkSet}
           online={!!isInternetReachable}
           sheetOpacity={introSheetOpacity}
           onDone={finishIntro}

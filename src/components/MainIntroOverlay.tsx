@@ -19,14 +19,13 @@ import {SHEET_TOP_RADIUS_RATIO} from './GlassBottomSheet';
 import {getNewMainSheetPoints} from '../animations/useNewMainAnims';
 import {ScreenSizeContext} from '../context/screenSize';
 import {WalletCanvasesContext} from './glassChromeFeeds';
+import {onFirstFrame} from './onFirstFrame';
 
 // Empty skin of the folded Main screen, matching the lock screen's
 // final frame. Mounts opaque under the nav cross-fade, then fades out
 // (top half first) so the content appears to materialize in.
 const REVEAL_TOP_DELAY_MS = 200;
 const REVEAL_SHEET_STAGGER_MS = 120;
-// Never leave the intro blocking touches if a surface cannot present.
-const MAX_FIRST_FRAME_WAIT_MS = 600;
 const REVEAL_FADE_MS = 380;
 
 // Module flag rather than a route param: the Main stack doesn't forward
@@ -45,13 +44,14 @@ export const consumeMainIntro = () => {
 
 interface Props {
   online: boolean;
+  animate?: boolean;
   // The wallet rows are above the navigator. They fade in with this sheet.
   sheetOpacity: SharedValue<number>;
   onDone: () => void;
 }
 
 const MainIntroOverlay: React.FC<Props> = props => {
-  const {online, sheetOpacity, onDone} = props;
+  const {online, animate = true, sheetOpacity, onDone} = props;
   const canvases = useContext(WalletCanvasesContext);
 
   const insets = useSafeAreaInsets();
@@ -63,21 +63,20 @@ const MainIntroOverlay: React.FC<Props> = props => {
   const topOpacity = useSharedValue(1);
 
   useEffect(() => {
+    const skip = () => {
+      sheetOpacity.value = 0;
+      onDone();
+    };
+    if (!canvases) {
+      skip();
+      return;
+    }
+
     // Layout precedes Metal presentation. Let the actual wallet draw under
     // the skin, counting that work towards the normal intro delay.
     const started = performance.now();
-    let frame: number;
     const reveal = () => {
       const elapsed = performance.now() - started;
-      if (
-        canvases &&
-        elapsed < MAX_FIRST_FRAME_WAIT_MS &&
-        (!canvases.backdrop.current?.getStats().frames.presented ||
-          !canvases.rows.current?.getStats().frames.presented)
-      ) {
-        frame = requestAnimationFrame(reveal);
-        return;
-      }
       const delay = Math.max(0, REVEAL_TOP_DELAY_MS - elapsed);
       const fade = {duration: REVEAL_FADE_MS, easing: Easing.out(Easing.quad)};
       topOpacity.value = withDelay(delay, withTiming(0, fade));
@@ -88,13 +87,17 @@ const MainIntroOverlay: React.FC<Props> = props => {
         }),
       );
     };
-    frame = requestAnimationFrame(reveal);
+    const cancelWait = onFirstFrame(
+      [canvases.backdrop, canvases.rows],
+      animate ? reveal : skip,
+      skip,
+    );
     return () => {
-      cancelAnimationFrame(frame);
+      cancelWait();
       cancelAnimation(topOpacity);
       cancelAnimation(sheetOpacity);
     };
-  }, [canvases, onDone, sheetOpacity, topOpacity]);
+  }, [animate, canvases, onDone, sheetOpacity, topOpacity]);
 
   const topStyle = useAnimatedStyle(() => ({opacity: topOpacity.value}));
   const sheetStyle = useAnimatedStyle(() => ({opacity: sheetOpacity.value}));

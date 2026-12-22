@@ -14,7 +14,7 @@ import {
 // Adapted from react-native-edge-fade's native blur pipeline (MIT): render
 // independent Gaussian levels, then mask each result after it has been blurred.
 // https://github.com/AmatoGiulio/react-native-edge-fade
-const LEVEL_FRACTIONS = [0.35, 0.65, 1] as const;
+export const EDGE_BLUR_LEVELS = [0.35, 0.65, 1] as const;
 const LEVEL_BOUNDS = [0.35, 0.65, 1] as const;
 const MASK_STOP_COUNT = 32;
 
@@ -84,7 +84,7 @@ const buildLevelMask = (level: number) => {
   };
 };
 
-const LEVEL_MASKS = LEVEL_FRACTIONS.map((_, level) => buildLevelMask(level));
+const LEVEL_MASKS = EDGE_BLUR_LEVELS.map((_, level) => buildLevelMask(level));
 
 interface Props {
   // The content to frost, in canvas coordinates. The caller draws it plainly
@@ -110,7 +110,7 @@ const ProgressiveEdgeBlur: React.FC<Props> = props => {
 
   return (
     <>
-      {LEVEL_FRACTIONS.map((fraction, level) => {
+      {EDGE_BLUR_LEVELS.map((fraction, level) => {
         // Each stronger blur starts lower. Keep 3σ of input for sampling.
         const mask = LEVEL_MASKS[level];
         const clipTop = Math.max(

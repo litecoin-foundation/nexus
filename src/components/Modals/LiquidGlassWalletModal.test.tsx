@@ -1,7 +1,9 @@
 import React from 'react';
-import {act, render} from '@testing-library/react-native';
-import type {SharedValue} from 'react-native-reanimated';
+import {StyleSheet, TouchableOpacity} from 'react-native';
+import {act, fireEvent, render} from '@testing-library/react-native';
+import {withSpring, type SharedValue} from 'react-native-reanimated';
 
+import {LiquidGlassModalSurface} from './LiquidGlassModalSurface';
 import LiquidGlassWalletModal from './LiquidGlassWalletModal';
 import {useModalSnapshot} from './useModalSnapshot';
 
@@ -10,6 +12,7 @@ let mockRowFrames = 0;
 let mockFinishClose: (finished: boolean) => void;
 const mockRecordRows = jest.fn();
 const mockRelease = jest.fn();
+const mockClose = jest.fn();
 const mockSnapshot = {isMounted: true, snapshot: {}, release: mockRelease};
 
 jest.mock('./useModalSnapshot', () => ({
@@ -38,10 +41,15 @@ jest.mock('react-native-skia', () => ({
   Group: 'Group',
   Picture: 'Picture',
   Rect: 'Rect',
-  Skia: {XYWHRect: (x: number, y: number) => ({x, y})},
+  Skia: {
+    gpu: {isAvailable: true},
+    XYWHRect: (x: number, y: number) => ({x, y}),
+  },
 }));
 jest.mock('react-native-reanimated', () => ({
   ...require('react-native-reanimated/mock'),
+  useSharedValue: (value: unknown) => require('react').useRef({value}).current,
+  withSpring: jest.fn((target: number) => target),
   withTiming: (
     target: number,
     _: unknown,
@@ -87,7 +95,7 @@ const offset = {value: 0} as SharedValue<number>;
 const modal = (open: boolean, showTxRows = true, gapInPixels = 60) => (
   <LiquidGlassWalletModal
     isOpened={open}
-    close={jest.fn()}
+    close={mockClose}
     gapInPixels={gapInPixels}
     mainSheetsTranslationY={offset}
     txListScrollY={offset}
@@ -96,9 +104,9 @@ const modal = (open: boolean, showTxRows = true, gapInPixels = 60) => (
     presented={presented}
   />
 );
-const tick = () =>
+const tick = (ms = 32) =>
   act(() => {
-    jest.advanceTimersByTime(32);
+    jest.advanceTimersByTime(ms);
   });
 
 beforeEach(() => {
@@ -110,8 +118,9 @@ beforeEach(() => {
 it('waits for the visible wallet layers and retains the recording through a rapid reopen', () => {
   const view = render(modal(true));
   mockGlassFrames = 1;
-  tick();
+  tick(1000);
   expect(presented.value).toBe(false);
+  expect(withSpring).not.toHaveBeenCalled();
   mockRowFrames = 1;
   tick();
   expect(presented.value).toBe(true);
@@ -141,4 +150,60 @@ it('waits only for glass on a native sheet and uses the header before pill measu
   tick();
   expect(presented.value).toBe(true);
   expect(mockRecordRows).not.toHaveBeenCalled();
+});
+
+it('uses the native fallback without motion if glass never presents', () => {
+  mockRowFrames = 1;
+  const view = render(modal(true));
+  tick(2000);
+  expect(presented.value).toBe(false);
+  expect(view.UNSAFE_queryByType(LiquidGlassModalSurface)).not.toBeNull();
+  tick(1100);
+  expect(presented.value).toBe(true);
+  expect(view.UNSAFE_queryByType(LiquidGlassModalSurface)).toBeNull();
+  mockGlassFrames = 1;
+  tick();
+  expect(mockRecordRows).toHaveBeenCalledTimes(1);
+  expect(withSpring).not.toHaveBeenCalled();
+});
+
+it('releases a close before the first presentation immediately', () => {
+  const view = render(modal(true));
+  tick();
+  const card = view.UNSAFE_getByType(LiquidGlassModalSurface).parent!;
+  expect(StyleSheet.flatten(card.props.style).pointerEvents).toBe('none');
+  fireEvent.press(view.UNSAFE_getByType(TouchableOpacity));
+  expect(mockClose).toHaveBeenCalledTimes(1);
+  view.rerender(modal(false));
+  expect(mockRelease).toHaveBeenCalledTimes(1);
+  mockGlassFrames = mockRowFrames = 1;
+  tick(3200);
+  expect(presented.value).toBe(false);
+  expect(withSpring).not.toHaveBeenCalled();
+});
+
+it('allows dismissal while the wallet snapshot is still pending', () => {
+  jest.mocked(useModalSnapshot).mockReturnValueOnce({
+    isMounted: false,
+    snapshot: null,
+    snapshotBounds: undefined,
+    release: mockRelease,
+  });
+  const view = render(modal(true));
+  fireEvent.press(view.UNSAFE_getByType(TouchableOpacity));
+  expect(mockClose).toHaveBeenCalledTimes(1);
+  expect(presented.value).toBe(false);
+});
+
+it('does not restart the entrance when the active sheet changes', () => {
+  mockGlassFrames = mockRowFrames = 1;
+  const view = render(modal(true, false));
+  tick();
+  const entrances = jest.mocked(withSpring).mock.calls.length;
+  expect(entrances).toBeGreaterThan(0);
+  view.rerender(modal(true));
+  tick();
+  const card = view.UNSAFE_getByType(LiquidGlassModalSurface).parent!;
+  expect(StyleSheet.flatten(card.props.style).pointerEvents).toBe('auto');
+  expect(withSpring).toHaveBeenCalledTimes(entrances);
 });

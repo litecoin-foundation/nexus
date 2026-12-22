@@ -1,4 +1,4 @@
-import {Skia} from 'react-native-skia';
+import {processUniforms, Skia, TileMode} from 'react-native-skia';
 
 export const liquidGlassShader = Skia.RuntimeEffect.Make(`
 uniform vec2 size;
@@ -95,3 +95,29 @@ vec4 main(vec2 xy) {
   return color;
 }
 `);
+
+export const makeLiquidGlassFilter = (
+  width: number,
+  height: number,
+  cornerRadius: number,
+  darken: number,
+) => {
+  'worklet';
+  const builder = Skia.RuntimeShaderBuilder(liquidGlassShader);
+  processUniforms(
+    liquidGlassShader,
+    {
+      size: [width, height],
+      cornerR: cornerRadius,
+      resolution: [width, height],
+      darken,
+    },
+    builder,
+  );
+  return Skia.ImageFilter.MakeRuntimeShaderWithChildren(
+    builder,
+    0,
+    ['blurredImage'],
+    [Skia.ImageFilter.MakeBlur(8, 8, TileMode.Clamp)],
+  );
+};
