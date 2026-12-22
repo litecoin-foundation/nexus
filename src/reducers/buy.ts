@@ -1196,14 +1196,15 @@ export const moonpayCountries = [
   'SI',
   'SK',
   'FI',
-  // uk & usa
+  // UK, US, Australia and Canada
   'GB',
   'US',
+  'AU',
+  'CA',
 ];
 
 export const onramperCountries = [
-  // North America (excluding usa)
-  'CA',
+  // North America (excluding US and Canada)
   'MX',
   'BM',
   'GL',
@@ -1379,9 +1380,8 @@ export const onramperCountries = [
   'VN',
   'YE',
 
-  // Oceania
+  // Oceania (excluding Australia)
   'AS',
-  'AU',
   'CX',
   'CC',
   'CK',
