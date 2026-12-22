@@ -2306,7 +2306,7 @@ PODS:
     - Yoga
   - react-native-netinfo (11.4.1):
     - React-Core
-  - react-native-nitro-bsx (0.2.53):
+  - react-native-nitro-bsx (0.2.55):
     - boost
     - DoubleConversion
     - fast_float
@@ -4248,7 +4248,7 @@ SPEC CHECKSUMS:
   react-native-get-random-values: 21325b2244dfa6b58878f51f9aa42821e7ba3d06
   react-native-keyboard-controller: c00d45d824a23740eeb3d5bcff30e427a26e311d
   react-native-netinfo: f0a9899081c185db1de5bb2fdc1c88c202a059ac
-  react-native-nitro-bsx: 8f977ff0c3be29ddc92b5a46701397c216dd7454
+  react-native-nitro-bsx: 06cf073ac3c40f6f1a1b1f937594337aa749d201
   react-native-quick-base64: d87272898345e0fc3c3afb8e5dff335d51214f3e
   react-native-safe-area-context: 54d812805f3c4e08a4580ad086cbde1d8780c2e4
   react-native-segmented-control: 44d14c6899ee12de3384517f4fa1cf4a66ae105c

@@ -13,14 +13,6 @@ import {useNavigation} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
 import type {StackNavigationProp} from '@react-navigation/stack';
 import {NexusShopStackParamList} from '../../navigation/NexusShopStack';
-import LinearGradient from 'react-native-linear-gradient';
-import {
-  Canvas,
-  Image as SkiaImage,
-  useImage,
-  Fill,
-  Group,
-} from 'react-native-skia';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -48,6 +40,8 @@ import ScreenHeader, {
   useScreenHeaderLayout,
 } from '../../components/ScreenHeader';
 import {ScreenSizeContext} from '../../context/screenSize';
+import ShopHeaderBackground from '../../components/GiftCardShop/ShopHeaderBackground';
+import {SHEET_BACKGROUND} from '../../components/GlassTxRows';
 import Turnstile from '../../components/Turnstile';
 import WarningModal from '../../components/Modals/WarningModal';
 import {
@@ -73,18 +67,14 @@ const SignUp: React.FC<Props> = ({route}) => {
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
-  const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
+  const {headerHeight, rects, paddingHorizontal} = useScreenHeaderLayout();
+  const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT, headerHeight);
   const commonStyles = getCommonStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
-  const {rects, paddingHorizontal} = useScreenHeaderLayout();
   const headerFadeStyle = useScreenHeaderArrival();
 
   const dispatch = useAppDispatch();
   const navigation =
     useNavigation<StackNavigationProp<NexusShopStackParamList>>();
-
-  const shopCardImage = useImage(require('../../assets/images/shop-card.png'));
-  const canvasWidth = SCREEN_WIDTH * 0.9;
-  const canvasHeight = SCREEN_HEIGHT * 0.32;
 
   const [email, setEmail] = useState(shopUserEmail || '');
   const [emailError, setEmailError] = useState('');
@@ -297,36 +287,19 @@ const SignUp: React.FC<Props> = ({route}) => {
   }));
 
   return (
-    <LinearGradient
-      style={styles.container}
-      colors={['#F6F9FC', 'rgb(238,244,249)']}>
+    <View style={styles.container}>
       <CustomSafeAreaView
         styles={styles.safeArea}
         edges={Platform.OS === 'android' ? ['bottom'] : []}>
         <Animated.View style={[styles.topContainer, animatedTopStyle]}>
+          <ShopHeaderBackground />
           <Animated.View style={[styles.imageContainer, animatedImageStyle]}>
-            <Canvas style={styles.image}>
-              <Fill color={colors.primary} />
-              {shopCardImage && (
-                <Group blendMode="screen">
-                  <SkiaImage
-                    image={shopCardImage}
-                    x={0}
-                    y={0}
-                    width={canvasWidth}
-                    height={canvasHeight}
-                    fit="contain"
-                  />
-                </Group>
-              )}
-            </Canvas>
+            <Image
+              source={require('../../assets/images/shop-card.png')}
+              style={styles.image}
+              resizeMode="contain"
+            />
           </Animated.View>
-
-          <LinearGradient
-            style={styles.imageGradientOverlay}
-            colors={['#1162E600', '#1263E6']}
-            pointerEvents="none"
-          />
 
           <View style={styles.formContainer}>
             <View style={styles.titleContainer}>
@@ -462,14 +435,19 @@ const SignUp: React.FC<Props> = ({route}) => {
         titleDomain="nexusShop"
         fadeStyle={headerFadeStyle}
       />
-    </LinearGradient>
+    </View>
   );
 };
 
-const getStyles = (screenWidth: number, screenHeight: number) =>
+const getStyles = (
+  screenWidth: number,
+  screenHeight: number,
+  headerHeight: number,
+) =>
   StyleSheet.create({
     container: {
       flex: 1,
+      backgroundColor: SHEET_BACKGROUND,
     },
     safeArea: {
       flex: 1,
@@ -478,33 +456,21 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
     topContainer: {
       width: '100%',
       height: screenHeight * 0.6,
-      backgroundColor: colors.primary,
-      borderBottomLeftRadius: screenHeight * 0.04,
-      borderBottomRightRadius: screenHeight * 0.04,
       justifyContent: 'space-between',
       alignItems: 'center',
       zIndex: 1,
     },
     imageContainer: {
       width: '100%',
-      height: screenHeight * 0.32,
+      height: Math.min(screenHeight * 0.265, (screenWidth * 0.84 * 998) / 1575),
+      flexShrink: 1,
       alignItems: 'center',
       zIndex: 1,
-      marginTop: screenHeight * 0.08,
+      marginTop: headerHeight + screenHeight * 0.008,
     },
     image: {
-      width: '90%',
+      width: '84%',
       height: '100%',
-    },
-    imageGradientOverlay: {
-      position: 'absolute',
-      top: screenHeight * 0.08,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      zIndex: 1,
-      borderBottomLeftRadius: screenHeight * 0.04,
-      borderBottomRightRadius: screenHeight * 0.04,
     },
     formContainer: {
       width: '100%',
@@ -546,6 +512,9 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       justifyContent: 'center',
     },
     emailInput: {
+      borderRadius: screenHeight * 0.028,
+      borderCurve: 'continuous',
+      paddingHorizontal: screenWidth * 0.045,
       paddingRight: screenHeight * 0.05,
     },
     clearButton: {

@@ -319,6 +319,7 @@ const ShopAccountDrawerContent: React.FC<
                 keyExtractor={item => item.code}
                 renderItem={({item}) => (
                   <OptionCell
+                    key={item.code}
                     title={item.name}
                     onPress={() => handleCountrySelect(item.code)}
                     selected={shopCountry === item.code}
@@ -426,8 +427,11 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       marginBottom: screenHeight * 0.025,
     },
     regionButton: {
-      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-      borderRadius: screenHeight * 0.015,
+      backgroundColor: 'rgba(255, 255, 255, 0.12)',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: 'rgba(238, 235, 235, 0.45)',
+      borderRadius: screenHeight * 0.03,
+      borderCurve: 'continuous',
       paddingHorizontal: screenWidth * 0.04,
       paddingVertical: screenHeight * 0.018,
       flexDirection: 'row',

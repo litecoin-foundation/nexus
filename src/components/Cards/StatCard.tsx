@@ -36,8 +36,11 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
   StyleSheet.create({
     card: {
       flex: 1,
-      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-      borderRadius: screenHeight * 0.015,
+      backgroundColor: 'rgba(255, 255, 255, 0.12)',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: 'rgba(238, 235, 235, 0.45)',
+      borderRadius: screenHeight * 0.028,
+      borderCurve: 'continuous',
       paddingHorizontal: screenWidth * 0.03,
       paddingVertical: screenHeight * 0.02,
       alignItems: 'center',

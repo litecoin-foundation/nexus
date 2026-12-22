@@ -3,7 +3,7 @@ import {View, StyleSheet} from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import PlasmaModal from './PlasmaModal';
-import BlueButton from '../Buttons/BlueButton';
+import BlueButtonV2 from '../ButtonsV2/BlueButtonV2';
 
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
@@ -63,7 +63,11 @@ const WarningModal: React.FC<Props> = props => {
               )}
             </View>
             <View style={styles.button}>
-              <BlueButton textKey="got_it" textDomain="main" onPress={close} />
+              <BlueButtonV2
+                textKey="got_it"
+                textDomain="main"
+                onPress={close}
+              />
             </View>
           </Animated.View>
         )}
@@ -95,14 +99,14 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       position: 'absolute',
       bottom: screenHeight * 0.35,
       left: screenWidth * 0.1,
-      backgroundColor: '#fff',
+      backgroundColor: 'rgba(255, 255, 255, 0.96)',
+      borderCurve: 'continuous',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: 'rgba(255, 255, 255, 0.67)',
       width: screenWidth * 0.8,
       height: screenHeight * 0.3,
       alignItems: 'center',
-      borderTopLeftRadius: 30,
-      borderTopRightRadius: 30,
-      borderBottomLeftRadius: 30,
-      borderBottomRightRadius: 30,
+      borderRadius: screenHeight * 0.028,
       shadowColor: '#000',
       shadowOffset: {
         width: 0,
@@ -118,7 +122,8 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       padding: screenHeight * 0.025,
     },
     text: {
-      color: '#000',
+      color: '#2E2E2E',
+      fontFamily: 'Satoshi Variable',
       fontSize: screenHeight * 0.02,
       fontWeight: 'bold',
       textAlign: 'center',

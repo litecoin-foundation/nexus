@@ -3,13 +3,13 @@ import {View, StyleSheet} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {StackNavigationProp} from '@react-navigation/stack';
 
-import BlueButtonV2 from '../../components/ButtonsV2/BlueButtonV2';
+import WhiteButtonV2 from '../../components/ButtonsV2/WhiteButtonV2';
+import GradientBackground from '../../components/GradientBackground';
+import {useFixedBottomStyle} from '../../components/ButtonsV2/fixedBottomStyle';
 import {NewWalletStackParamList} from '../../navigation/types';
 import {
-  colors,
   getFontSize,
   getCommonStyles,
-  getSpacing,
 } from '../../components/GiftCardShop/theme';
 
 import TranslateText from '../../components/TranslateText';
@@ -18,7 +18,8 @@ import {ScreenSizeContext} from '../../context/screenSize';
 const OTPVerified: React.FC = () => {
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
-  const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
+  const styles = getStyles(SCREEN_HEIGHT);
+  const fixedBottomStyle = useFixedBottomStyle();
   const commonStyles = getCommonStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
 
   const navigation =
@@ -44,7 +45,7 @@ const OTPVerified: React.FC = () => {
   };
 
   return (
-    <View style={[commonStyles.container, commonStyles.centered]}>
+    <GradientBackground style={[commonStyles.container, commonStyles.centered]}>
       <TranslateText
         textKey="verified"
         domain="nexusShop"
@@ -52,30 +53,26 @@ const OTPVerified: React.FC = () => {
         textStyle={styles.verifiedText}
         numberOfLines={1}
       />
-      <View style={styles.buttonContainer}>
-        <BlueButtonV2
+      <View style={fixedBottomStyle}>
+        <WhiteButtonV2
           textKey="to_the_shop"
           textDomain="nexusShop"
           onPress={handleGoBack}
         />
       </View>
-    </View>
+    </GradientBackground>
   );
 };
 
-const getStyles = (screenWidth: number, screenHeight: number) =>
+const getStyles = (screenHeight: number) =>
   StyleSheet.create({
     verifiedText: {
       width: '100%',
       fontSize: getFontSize(screenHeight).xxxl,
       fontWeight: '600',
-      color: colors.lightBlack,
+      fontFamily: 'Satoshi Variable',
+      color: '#fff',
       textAlign: 'center',
-    },
-    buttonContainer: {
-      width: '100%',
-      paddingTop: getSpacing(screenWidth, screenHeight).xxl,
-      paddingHorizontal: getSpacing(screenWidth, screenHeight).xl,
     },
   });
 

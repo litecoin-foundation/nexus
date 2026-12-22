@@ -1,7 +1,13 @@
 import React, {useContext, useMemo, useState, useEffect, useRef} from 'react';
 import {View, StyleSheet} from 'react-native';
 import type {StackNavigationOptions} from '@react-navigation/stack';
-import LinearGradient from 'react-native-linear-gradient';
+import ShopHeaderBackground from '../../components/GiftCardShop/ShopHeaderBackground';
+import {SHEET_BACKGROUND} from '../../components/GlassTxRows';
+import {
+  GlassCard,
+  GlassCardHairline,
+  GlassCardRow,
+} from '../../components/Cells/GlassCard';
 
 import {GiftCardClient, formatCurrency} from '../../services/giftcards';
 import BlueButtonV2 from '../../components/ButtonsV2/BlueButtonV2';
@@ -139,10 +145,9 @@ const PendingGCDetails: React.FC<Props> = ({route, navigation}) => {
   };
 
   return (
-    <LinearGradient
-      style={styles.container}
-      colors={['#F6F9FC', 'rgb(238,244,249)']}>
+    <View style={styles.container}>
       <View style={styles.topContainer}>
+        <ShopHeaderBackground />
         <CustomSafeAreaView styles={styles.safeAreaTop} edges={['top']}>
           <View style={styles.titles}>
             <TranslateText
@@ -154,57 +159,30 @@ const PendingGCDetails: React.FC<Props> = ({route, navigation}) => {
             />
           </View>
 
-          <View style={styles.paymentDetails}>
-            <View style={styles.detailRow}>
-              <TranslateText
-                textKey="brand"
-                domain="nexusShop"
-                maxSizeInPixels={SCREEN_HEIGHT * 0.016}
-                textStyle={styles.detailLabel}
-                numberOfLines={1}
-              />
-              <TranslateText
-                textValue={brand}
-                maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-                textStyle={styles.detailValue}
-                numberOfLines={1}
-              />
-            </View>
-
-            <View style={styles.detailRow}>
-              <TranslateText
-                textKey="amount"
-                domain="nexusShop"
-                maxSizeInPixels={SCREEN_HEIGHT * 0.016}
-                textStyle={styles.detailLabel}
-                numberOfLines={1}
-              />
-              <TranslateText
-                textValue={`${formatCurrency(currency)}${amount}`}
-                maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-                textStyle={styles.detailValue}
-                numberOfLines={1}
-              />
-            </View>
-
+          <GlassCard>
+            <GlassCardRow
+              titleTextKey="brand"
+              titleDomain="nexusShop"
+              value={brand}
+            />
+            <GlassCardHairline />
+            <GlassCardRow
+              titleTextKey="amount"
+              titleDomain="nexusShop"
+              value={`${formatCurrency(currency)}${amount}`}
+            />
             {!!paymentAmountLtc && (
-              <View style={styles.detailRow}>
-                <TranslateText
-                  textKey="price_ltc"
-                  domain="nexusShop"
-                  maxSizeInPixels={SCREEN_HEIGHT * 0.016}
-                  textStyle={styles.detailLabel}
-                  numberOfLines={1}
+              <>
+                <GlassCardHairline />
+                <GlassCardRow
+                  titleTextKey="price_ltc"
+                  titleDomain="nexusShop"
+                  value={paymentAmountLtc}
+                  emphasized
                 />
-                <TranslateText
-                  textValue={paymentAmountLtc}
-                  maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-                  textStyle={styles.detailValue}
-                  numberOfLines={1}
-                />
-              </View>
+              </>
             )}
-          </View>
+          </GlassCard>
         </CustomSafeAreaView>
       </View>
 
@@ -295,7 +273,7 @@ const PendingGCDetails: React.FC<Props> = ({route, navigation}) => {
         onBack={navigateToMyCards}
         fadeStyle={headerFadeStyle}
       />
-    </LinearGradient>
+    </View>
   );
 };
 
@@ -303,21 +281,17 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
   StyleSheet.create({
     container: {
       flex: 1,
+      backgroundColor: SHEET_BACKGROUND,
     },
     safeAreaTop: {
       width: '100%',
-      height: '100%',
-      justifyContent: 'space-between',
+      gap: screenHeight * 0.02,
       alignItems: 'center',
     },
     topContainer: {
       width: '100%',
-      height: screenHeight * 0.45,
-      backgroundColor: colors.primary,
-      borderBottomLeftRadius: screenHeight * 0.04,
-      borderBottomRightRadius: screenHeight * 0.04,
       paddingHorizontal: getSpacing(screenWidth, screenHeight).lg,
-      paddingBottom: getSpacing(screenWidth, screenHeight).lg,
+      paddingBottom: getSpacing(screenWidth, screenHeight).sm,
     },
     titles: {
       width: '100%',
@@ -325,37 +299,13 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
     title: {
       paddingTop: getHeaderRowHeight(screenWidth, screenHeight),
     },
-    paymentDetails: {
-      width: '100%',
-      backgroundColor: colors.white,
-      borderRadius: screenHeight * 0.025,
-      paddingTop: getSpacing(screenWidth, screenHeight).xl,
-      paddingHorizontal: getSpacing(screenWidth, screenHeight).lg,
-    },
-    detailRow: {
-      width: '100%',
-      minHeight: screenHeight * 0.04,
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'flex-start',
-      marginBottom: getSpacing(screenWidth, screenHeight).md,
-    },
-    detailLabel: {
-      flexBasis: '35%',
-      fontSize: getFontSize(screenHeight).md,
-      fontWeight: '600',
-      color: colors.text,
-    },
-    detailValue: {
-      flexBasis: '65%',
-      fontSize: getFontSize(screenHeight).lg,
-      fontWeight: '600',
-      color: colors.text,
-      textAlign: 'right',
-    },
     statusContainer: {
-      paddingHorizontal: getSpacing(screenWidth, screenHeight).xl,
-      paddingTop: getSpacing(screenWidth, screenHeight).xl,
+      marginTop: screenHeight * 0.018,
+      marginHorizontal: screenWidth * 0.04,
+      padding: screenWidth * 0.045,
+      backgroundColor: 'rgba(255,255,255,0.96)',
+      borderRadius: screenHeight * 0.028,
+      borderCurve: 'continuous',
     },
     statusTitle: {
       fontSize: getFontSize(screenHeight).lg,

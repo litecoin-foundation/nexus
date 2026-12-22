@@ -1,6 +1,12 @@
 import React, {useContext, useState, useRef, useEffect} from 'react';
 import {View, StyleSheet, DeviceEventEmitter} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import ShopHeaderBackground from '../../components/GiftCardShop/ShopHeaderBackground';
+import {SHEET_BACKGROUND} from '../../components/GlassTxRows';
+import {
+  GlassCard,
+  GlassCardHairline,
+  GlassCardRow,
+} from '../../components/Cells/GlassCard';
 
 import PlasmaModal from '../../components/Modals/PlasmaModal';
 import PinModalContent from '../../components/Modals/PinModalContent';
@@ -163,10 +169,9 @@ const PayForGiftCardScreen: React.FC<PayForGiftCardScreenProps> = ({
   };
 
   return (
-    <LinearGradient
-      style={styles.container}
-      colors={['#F6F9FC', 'rgb(238,244,249)']}>
+    <View style={styles.container}>
       <View style={styles.topContainer}>
+        <ShopHeaderBackground />
         <CustomSafeAreaView styles={styles.safeAreaTop} edges={['top']}>
           <View style={styles.titles}>
             <TranslateText
@@ -178,55 +183,26 @@ const PayForGiftCardScreen: React.FC<PayForGiftCardScreenProps> = ({
             />
           </View>
 
-          <View style={styles.paymentDetails}>
-            <View style={styles.detailRow}>
-              <TranslateText
-                textKey="brand"
-                domain="nexusShop"
-                maxSizeInPixels={SCREEN_HEIGHT * 0.016}
-                textStyle={styles.detailLabel}
-                numberOfLines={1}
-              />
-              <TranslateText
-                textValue={brandName}
-                maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-                textStyle={styles.detailValue}
-                numberOfLines={1}
-              />
-            </View>
-
-            <View style={styles.detailRow}>
-              <TranslateText
-                textKey="amount"
-                domain="nexusShop"
-                maxSizeInPixels={SCREEN_HEIGHT * 0.016}
-                textStyle={styles.detailLabel}
-                numberOfLines={1}
-              />
-              <TranslateText
-                textValue={`${initiateResponse.amount} ${initiateResponse.currency}`}
-                maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-                textStyle={styles.detailValue}
-                numberOfLines={1}
-              />
-            </View>
-
-            <View style={styles.detailRow}>
-              <TranslateText
-                textKey="price_ltc"
-                domain="nexusShop"
-                maxSizeInPixels={SCREEN_HEIGHT * 0.016}
-                textStyle={styles.detailLabel}
-                numberOfLines={1}
-              />
-              <TranslateText
-                textValue={initiateResponse.paymentAmountLtc}
-                maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-                textStyle={styles.detailValue}
-                numberOfLines={1}
-              />
-            </View>
-          </View>
+          <GlassCard>
+            <GlassCardRow
+              titleTextKey="brand"
+              titleDomain="nexusShop"
+              value={brandName}
+            />
+            <GlassCardHairline />
+            <GlassCardRow
+              titleTextKey="amount"
+              titleDomain="nexusShop"
+              value={`${initiateResponse.amount} ${initiateResponse.currency}`}
+            />
+            <GlassCardHairline />
+            <GlassCardRow
+              titleTextKey="price_ltc"
+              titleDomain="nexusShop"
+              value={initiateResponse.paymentAmountLtc}
+              emphasized
+            />
+          </GlassCard>
         </CustomSafeAreaView>
       </View>
 
@@ -279,7 +255,7 @@ const PayForGiftCardScreen: React.FC<PayForGiftCardScreenProps> = ({
         isFromBottomToTop={true}
         animDuration={250}
         gapInPixels={0}
-        backSpecifiedStyle={{backgroundColor: 'rgba(19,58,138, 0.6)'}}
+        backSpecifiedStyle={styles.modalBackdrop}
         renderBody={(_, __, ___, ____, cardTranslateAnim: any) => (
           <PinModalContent
             cardTranslateAnim={cardTranslateAnim}
@@ -307,7 +283,7 @@ const PayForGiftCardScreen: React.FC<PayForGiftCardScreenProps> = ({
         titleDomain="nexusShop"
         fadeStyle={headerFadeStyle}
       />
-    </LinearGradient>
+    </View>
   );
 };
 
@@ -315,59 +291,23 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
   StyleSheet.create({
     container: {
       flex: 1,
+      backgroundColor: SHEET_BACKGROUND,
     },
     safeAreaTop: {
       width: '100%',
-      height: '100%',
-      justifyContent: 'space-between',
+      gap: screenHeight * 0.02,
       alignItems: 'center',
     },
     topContainer: {
       width: '100%',
-      height: screenHeight * 0.5,
-      backgroundColor: colors.primary,
-      borderBottomLeftRadius: screenHeight * 0.04,
-      borderBottomRightRadius: screenHeight * 0.04,
       paddingHorizontal: getSpacing(screenWidth, screenHeight).lg,
-      paddingBottom: getSpacing(screenWidth, screenHeight).lg,
+      paddingBottom: getSpacing(screenWidth, screenHeight).sm,
     },
     titles: {
       width: '100%',
     },
     title: {
       paddingTop: getHeaderRowHeight(screenWidth, screenHeight),
-    },
-    paymentDetails: {
-      width: '100%',
-      backgroundColor: colors.white,
-      borderRadius: screenHeight * 0.025,
-      paddingTop: getSpacing(screenWidth, screenHeight).xl,
-      paddingHorizontal: getSpacing(screenWidth, screenHeight).lg,
-    },
-    detailRow: {
-      width: '100%',
-      minHeight: screenHeight * 0.04,
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'flex-start',
-      marginBottom: getSpacing(screenWidth, screenHeight).md,
-    },
-    detailLabel: {
-      flexBasis: '35%',
-      fontSize: getFontSize(screenHeight).md,
-      fontWeight: '600',
-      color: colors.text,
-    },
-    detailValue: {
-      flexBasis: '65%',
-      fontSize: getFontSize(screenHeight).lg,
-      fontWeight: '600',
-      color: colors.text,
-      textAlign: 'right',
-    },
-    addressText: {
-      fontSize: getFontSize(screenHeight).sm,
-      fontFamily: 'monospace',
     },
     errorContainer: {
       backgroundColor: colors.dangerLight,
@@ -382,8 +322,12 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
     buttons: {
       gap: screenHeight * BUTTONS_GAP_RATIO,
     },
+    modalBackdrop: {
+      backgroundColor: 'rgba(19,58,138, 0.6)',
+    },
     countdownText: {
-      color: '#000',
+      color: colors.text,
+      fontFamily: 'Satoshi Variable',
       fontSize: screenHeight * 0.017,
       fontWeight: '600',
       textAlign: 'center',

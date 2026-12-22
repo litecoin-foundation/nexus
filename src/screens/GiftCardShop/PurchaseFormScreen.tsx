@@ -4,6 +4,7 @@ import React, {
   useState,
   useMemo,
   useCallback,
+  useRef,
 } from 'react';
 import {
   View,
@@ -16,10 +17,11 @@ import {
   InputAccessoryView,
   Keyboard,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import {useTranslation} from 'react-i18next';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withTiming,
   withSpring,
 } from 'react-native-reanimated';
 
@@ -33,12 +35,9 @@ import {
   GiftCardProvider,
   usePurchaseFlow,
 } from '../../components/GiftCardShop/hooks';
-import {
-  colors,
-  getSpacing,
-  getBorderRadius,
-  getFontSize,
-} from '../../components/GiftCardShop/theme';
+import {colors} from '../../components/GiftCardShop/theme';
+import ShopHeaderBackground from '../../components/GiftCardShop/ShopHeaderBackground';
+import {SHEET_BACKGROUND} from '../../components/GlassTxRows';
 import BlueButtonV2 from '../../components/ButtonsV2/BlueButtonV2';
 import {GAP_RATIO} from '../../components/ButtonsV2/fixedBottomStyle';
 import TOSCheckModal from '../../components/Modals/TOSCheckModal';
@@ -76,18 +75,31 @@ interface PurchaseFormContentProps {
   navigation: any;
 }
 
+// Match the frosted finish of the denomination rail and V2 clear buttons.
+const GLASS_SHEEN = [
+  'rgba(255,255,255,0.16)',
+  'rgba(255,255,255,0.025)',
+  'rgba(255,255,255,0.08)',
+];
+
 const AnimatedPressable: React.FC<{
   onPress: () => void;
   disabled?: boolean;
+  selected?: boolean;
+  containerStyle?: any;
   style?: any;
   children: React.ReactNode;
-}> = ({onPress, disabled, style, children}) => {
+}> = ({onPress, disabled, selected, containerStyle, style, children}) => {
   const scaler = useSharedValue(1);
   const motionStyle = useAnimatedStyle(() => ({
     transform: [{scale: scaler.value}],
   }));
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{selected, disabled: !!disabled}}
+      hitSlop={{top: 3, bottom: 3, left: 0, right: 0}}
+      style={containerStyle}
       onPress={onPress}
       disabled={disabled}
       onPressIn={() => {
@@ -151,6 +163,7 @@ const PurchaseFormContent: React.FC<PurchaseFormContentProps> = ({
   onInitiate,
   navigation,
 }) => {
+  const {t} = useTranslation('nexusShop');
   const {
     amount,
     setAmount,
@@ -191,7 +204,8 @@ const PurchaseFormContent: React.FC<PurchaseFormContentProps> = ({
   const [amountText, setAmountText] = useState(
     amount > 0 ? amount.toString() : '',
   );
-  const [showInputAmount, setShowInputAmount] = useState(false);
+  const [amountFocused, setAmountFocused] = useState(false);
+  const amountInputRef = useRef<TextInput>(null);
   const [accessoryKey, setAccessoryKey] = useState(0);
   const accessoryId = `amountInputDone_${accessoryKey}`;
 
@@ -201,40 +215,6 @@ const PurchaseFormContent: React.FC<PurchaseFormContentProps> = ({
     });
     return () => sub.remove();
   }, []);
-  const [inputContentHeight, setInputContentHeight] = useState<number | null>(
-    null,
-  );
-  const inputHeightAnim = useSharedValue(0);
-  const inputOpacityAnim = useSharedValue(0);
-
-  const onInputContentLayout = useCallback(
-    (e: {nativeEvent: {layout: {height: number}}}) => {
-      const h = e.nativeEvent.layout.height;
-      if (h > 0 && inputContentHeight === null) {
-        setInputContentHeight(h);
-      }
-    },
-    [inputContentHeight],
-  );
-
-  useEffect(() => {
-    if (inputContentHeight !== null) {
-      if (showInputAmount) {
-        inputHeightAnim.value = withTiming(inputContentHeight, {duration: 300});
-        inputOpacityAnim.value = withTiming(1, {duration: 250});
-      } else {
-        inputHeightAnim.value = withTiming(0, {duration: 300});
-        inputOpacityAnim.value = withTiming(0, {duration: 200});
-      }
-    }
-  }, [showInputAmount, inputContentHeight, inputHeightAnim, inputOpacityAnim]);
-
-  const inputAnimatedStyle = useAnimatedStyle(() => ({
-    height: inputHeightAnim.value,
-    opacity: inputOpacityAnim.value,
-    overflow: 'hidden' as const,
-  }));
-
   // Sync text when amount changes externally (e.g., denomination buttons)
   useEffect(() => {
     const parsedText = parseFloat(amountText.replace(',', '.'));
@@ -338,11 +318,41 @@ const PurchaseFormContent: React.FC<PurchaseFormContentProps> = ({
   };
 
   const errorTextValue = error && error !== 'Unauthorized' ? error : undefined;
+  const validationError =
+    !validation.valid && amount > 0 ? validation.error : undefined;
+  const isCustomAmount = !brand.denominations;
+  const currencySymbol = formatCurrency(currency);
+  const amountFontSize = styles.amountInput.fontSize;
+  // The amount stays beside the brand, even when a longer value is entered.
+  const maxAmountWidth = styles.amountDisplay.width - 46;
+  const inputFontSize = Math.max(
+    14,
+    Math.min(
+      amountFontSize,
+      maxAmountWidth / (Math.max(amountText.length, 1) * 0.65),
+    ),
+  );
+
+  const handleAmountChange = (text: string) => {
+    // Normalize decimal separators and cap the fraction at two digits.
+    let normalized = text.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+    const firstDot = normalized.indexOf('.');
+    if (firstDot !== -1) {
+      normalized = `${normalized.slice(0, firstDot)}.${normalized
+        .slice(firstDot + 1)
+        .replace(/\./g, '')
+        .slice(0, 2)}`;
+    }
+    setAmountText(normalized);
+    const parsed = parseFloat(normalized);
+    setAmount(isNaN(parsed) ? 0 : parsed);
+  };
 
   return (
     <View style={styles.container}>
-      <View style={styles.blueHeader}>
-        <View style={styles.headerCard}>
+      <View style={styles.blueHeader} testID="gift-card-purchase-header">
+        <ShopHeaderBackground radiusRatio={0.06} />
+        <View style={styles.headerCard} testID="gift-card-purchase-summary">
           <View
             style={
               hasLogo ? styles.logoContainer : styles.logoContainerPlaceholder
@@ -355,7 +365,7 @@ const PurchaseFormContent: React.FC<PurchaseFormContentProps> = ({
               <View style={[styles.brandLogo, styles.brandLogoPlaceholder]}>
                 <TranslateText
                   textValue={brand.name.charAt(0)}
-                  maxSizeInPixels={SCREEN_HEIGHT * 0.024}
+                  maxSizeInPixels={styles.brandLogoText.fontSize}
                   textStyle={styles.brandLogoText}
                   numberOfLines={1}
                 />
@@ -365,10 +375,9 @@ const PurchaseFormContent: React.FC<PurchaseFormContentProps> = ({
           <View style={styles.brandInfo}>
             <TranslateText
               textValue={brand.name}
-              maxSizeInPixels={SCREEN_HEIGHT * 0.016}
+              maxSizeInPixels={styles.brandName.fontSize}
               textStyle={styles.brandName}
               numberOfLines={2}
-              maxLengthInPixels={SCREEN_WIDTH * 0.5}
             />
             <TranslateText
               textValue={
@@ -376,131 +385,126 @@ const PurchaseFormContent: React.FC<PurchaseFormContentProps> = ({
                   ? `${formatCurrency(currency)}${minAmount}`
                   : `${formatCurrency(currency)}${minAmount} - ${formatCurrency(currency)}${maxAmount}`
               }
-              maxSizeInPixels={SCREEN_HEIGHT * 0.018}
+              maxSizeInPixels={styles.brandPrice.fontSize}
               textStyle={styles.brandPrice}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
             />
           </View>
-        </View>
-
-        <View
-          style={[
-            styles.denominationsRow,
-            denominations.length < 5 && styles.denominationsRowLeft,
-          ]}>
-          {denominations.map(denom => (
-            <AnimatedPressable
-              key={denom}
+          <Pressable
+            accessible={false}
+            disabled={!isCustomAmount}
+            onPress={() => amountInputRef.current?.focus()}
+            style={styles.amountDisplay}>
+            <TranslateText
+              textKey={isCustomAmount ? 'enter_amount' : 'amount'}
+              domain="nexusShop"
+              maxSizeInPixels={13}
+              textStyle={styles.amountLabel}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            />
+            <View
               style={[
-                styles.denominationButton,
-                amount === Number(denom) && styles.denominationButtonSelected,
+                styles.amountValueRow,
+                isCustomAmount && styles.editableAmount,
+                isCustomAmount && amountFocused && styles.editableAmountFocused,
               ]}
-              onPress={() => setAmount(Number(denom))}>
+              testID="gift-card-amount-field">
+              {isCustomAmount && (
+                <LinearGradient
+                  pointerEvents="none"
+                  style={styles.amountFieldSheen}
+                  colors={GLASS_SHEEN}
+                />
+              )}
               <TranslateText
-                textValue={`${formatCurrency(currency)}${denom}`}
-                maxSizeInPixels={SCREEN_HEIGHT * 0.017}
-                textStyle={[
-                  styles.denominationText,
-                  amount === Number(denom) && styles.denominationTextSelected,
-                ]}
+                textValue={currency}
+                maxSizeInPixels={12}
+                textStyle={styles.currencyCode}
                 numberOfLines={1}
               />
-            </AnimatedPressable>
-          ))}
+              {isCustomAmount ? (
+                <TextInput
+                  ref={amountInputRef}
+                  style={[styles.amountInput, {fontSize: inputFontSize}]}
+                  value={amountText}
+                  onChangeText={handleAmountChange}
+                  onFocus={() => setAmountFocused(true)}
+                  onBlur={() => setAmountFocused(false)}
+                  placeholder="0"
+                  keyboardType="decimal-pad"
+                  accessibilityLabel={`${t('enter_amount')} (${currency})`}
+                  placeholderTextColor="rgba(255,255,255,0.7)"
+                  selectionColor="#AFCBFF"
+                  cursorColor="#FFFFFF"
+                  inputAccessoryViewID={
+                    Platform.OS === 'ios' ? accessoryId : undefined
+                  }
+                  testID="gift-card-amount-input"
+                />
+              ) : (
+                <TranslateText
+                  textValue={amount > 0 ? String(amount) : '—'}
+                  maxSizeInPixels={amountFontSize}
+                  maxLengthInPixels={maxAmountWidth}
+                  textStyle={styles.amountReadout}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                />
+              )}
+            </View>
+          </Pressable>
         </View>
-
-        {!brand.denominations ? (
-          <View style={styles.amountInputSection}>
-            <AnimatedPressable
-              style={styles.otherAmountToggle}
-              onPress={() => setShowInputAmount(!showInputAmount)}>
-              <TranslateText
-                textKey="other_amount"
-                domain="nexusShop"
-                maxSizeInPixels={SCREEN_HEIGHT * 0.016}
-                textStyle={styles.otherAmountToggleText}
-                numberOfLines={1}
-              />
-              <TranslateText
-                textValue={'\u25BC'}
-                maxSizeInPixels={SCREEN_HEIGHT * 0.01}
-                textStyle={[
-                  styles.otherAmountChevron,
-                  showInputAmount && styles.otherAmountChevronOpen,
-                ]}
-                numberOfLines={1}
-              />
-            </AnimatedPressable>
-            <Animated.View
-              style={
-                inputContentHeight === null
-                  ? {position: 'absolute', opacity: 0, zIndex: -1}
-                  : inputAnimatedStyle
-              }>
-              <View
-                onLayout={onInputContentLayout}
-                style={styles.amountInputContent}>
-                <TranslateText
-                  textKey="enter_amount"
-                  domain="nexusShop"
-                  maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-                  textStyle={styles.enterAmountTitle}
-                  numberOfLines={1}
-                />
-                <View style={styles.amountInputContainer}>
+        {denominations.length > 0 && (
+          <View
+            style={styles.denominationTrack}
+            testID="gift-card-denomination-selector">
+            <LinearGradient
+              pointerEvents="none"
+              style={styles.trackSheen}
+              colors={GLASS_SHEEN}
+            />
+            {denominations.map(denom => {
+              const selected = amount === Number(denom);
+              return (
+                <AnimatedPressable
+                  key={denom}
+                  containerStyle={styles.denominationSlot}
+                  selected={selected}
+                  style={[
+                    styles.denominationButton,
+                    selected && styles.denominationButtonSelected,
+                  ]}
+                  onPress={() => {
+                    setAmountText(String(denom));
+                    setAmount(Number(denom));
+                    Keyboard.dismiss();
+                  }}>
+                  {selected && (
+                    <LinearGradient
+                      pointerEvents="none"
+                      style={styles.pillSheen}
+                      colors={['#FFFFFF', '#E8F0FF']}
+                    />
+                  )}
                   <TranslateText
-                    textValue={formatCurrency(currency)}
-                    maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-                    textStyle={styles.currencySymbol}
+                    textValue={`${currencySymbol}${denom}`}
+                    maxSizeInPixels={Math.max(13, SCREEN_HEIGHT * 0.019)}
+                    textStyle={[
+                      styles.denominationText,
+                      selected && styles.denominationTextSelected,
+                    ]}
                     numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.65}
                   />
-                  <TextInput
-                    style={styles.amountInput}
-                    value={amountText}
-                    onChangeText={text => {
-                      // Normalize as the user types: unify the decimal
-                      // separator to '.', strip any other characters, collapse
-                      // repeated separators to a single one, and cap the
-                      // fraction at 2 digits to match the decimal(10, 2) column.
-                      let normalized = text
-                        .replace(/,/g, '.')
-                        .replace(/[^0-9.]/g, '');
-                      const firstDot = normalized.indexOf('.');
-                      if (firstDot !== -1) {
-                        const intPart = normalized.slice(0, firstDot);
-                        const decPart = normalized
-                          .slice(firstDot + 1)
-                          .replace(/\./g, '')
-                          .slice(0, 2);
-                        normalized = `${intPart}.${decPart}`;
-                      }
-                      setAmountText(normalized);
-                      const parsed = parseFloat(normalized);
-                      setAmount(isNaN(parsed) ? 0 : parsed);
-                    }}
-                    placeholder={`${minAmount} - ${maxAmount}`}
-                    keyboardType="decimal-pad"
-                    placeholderTextColor={colors.grayMedium}
-                    inputAccessoryViewID={accessoryId}
-                  />
-                </View>
-                <TranslateText
-                  textKey="enter_amount_hint"
-                  domain="nexusShop"
-                  interpolationObj={{
-                    currencySymbol: formatCurrency(currency),
-                    min: minAmount,
-                    max: maxAmount,
-                  }}
-                  maxSizeInPixels={SCREEN_HEIGHT * 0.02}
-                  textStyle={styles.amountHint}
-                  numberOfLines={1}
-                />
-              </View>
-            </Animated.View>
+                </AnimatedPressable>
+              );
+            })}
           </View>
-        ) : (
-          <></>
         )}
       </View>
 
@@ -518,55 +522,62 @@ const PurchaseFormContent: React.FC<PurchaseFormContentProps> = ({
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.formContainer}>
-        <View style={styles.section}>
-          <TranslateText
-            textKey="description_title"
-            domain="nexusShop"
-            maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-            textStyle={styles.sectionTitle}
-            numberOfLines={1}
-          />
-          {brand.description ? (
+        contentContainerStyle={styles.formContainer}
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag">
+        <View style={styles.detailsCard} testID="gift-card-purchase-details">
+          <View style={styles.section}>
             <TranslateText
-              textValue={brand.description}
-              interpolationObj={{brandName: brand.name}}
-              maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-              textStyle={styles.sectionText}
-            />
-          ) : (
-            <TranslateText
-              textKey="gift_card_description"
+              textKey="description_title"
               domain="nexusShop"
-              interpolationObj={{brandName: brand.name}}
-              maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-              textStyle={styles.sectionText}
+              maxSizeInPixels={Math.max(14, SCREEN_HEIGHT * 0.018)}
+              textStyle={styles.sectionTitle}
+              numberOfLines={1}
             />
-          )}
-        </View>
-
-        <View style={styles.section}>
-          <TranslateText
-            textKey="redeem_instructions_title"
-            domain="nexusShop"
-            maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-            textStyle={styles.sectionTitle}
-            numberOfLines={1}
-          />
-          {brand.terms ? (
+            {brand.description ? (
+              <TranslateText
+                textValue={brand.description}
+                interpolationObj={{brandName: brand.name}}
+                maxSizeInPixels={Math.max(14, SCREEN_HEIGHT * 0.018)}
+                textStyle={styles.sectionText}
+              />
+            ) : (
+              <TranslateText
+                textKey="gift_card_description"
+                domain="nexusShop"
+                interpolationObj={{brandName: brand.name}}
+                maxSizeInPixels={Math.max(14, SCREEN_HEIGHT * 0.018)}
+                textStyle={styles.sectionText}
+              />
+            )}
+          </View>
+          <View style={styles.detailDivider} />
+          <View style={styles.section}>
             <TranslateText
-              textValue={brand.terms}
-              maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-              textStyle={styles.sectionText}
-            />
-          ) : (
-            <TranslateText
-              textKey="redeem_instructions_text"
+              textKey="redeem_instructions_title"
               domain="nexusShop"
-              maxSizeInPixels={SCREEN_HEIGHT * 0.018}
-              textStyle={styles.sectionText}
+              maxSizeInPixels={Math.max(14, SCREEN_HEIGHT * 0.018)}
+              textStyle={styles.sectionTitle}
+              numberOfLines={1}
             />
-          )}
+            {brand.terms ? (
+              <TranslateText
+                textValue={brand.terms}
+                maxSizeInPixels={Math.max(14, SCREEN_HEIGHT * 0.018)}
+                textStyle={styles.sectionText}
+              />
+            ) : (
+              <TranslateText
+                textKey="redeem_instructions_text"
+                domain="nexusShop"
+                maxSizeInPixels={Math.max(14, SCREEN_HEIGHT * 0.018)}
+                textStyle={styles.sectionText}
+              />
+            )}
+          </View>
         </View>
       </ScrollView>
 
@@ -574,6 +585,26 @@ const PurchaseFormContent: React.FC<PurchaseFormContentProps> = ({
         <CustomSafeAreaView
           styles={styles.safeArea}
           edges={Platform.OS === 'android' ? ['bottom'] : []}>
+          {(errorTextValue || validationError) && (
+            <View style={styles.feedback} accessibilityLiveRegion="polite">
+              {errorTextValue && (
+                <TranslateText
+                  textValue={errorTextValue}
+                  domain="nexusShop"
+                  maxSizeInPixels={Math.max(13, SCREEN_HEIGHT * 0.017)}
+                  textStyle={styles.feedbackText}
+                />
+              )}
+              {validationError && validationError !== errorTextValue && (
+                <TranslateText
+                  textValue={validationError}
+                  domain="nexusShop"
+                  maxSizeInPixels={Math.max(13, SCREEN_HEIGHT * 0.017)}
+                  textStyle={styles.feedbackText}
+                />
+              )}
+            </View>
+          )}
           <BlueButtonV2
             textKey="continue_purchase"
             textDomain="nexusShop"
@@ -581,24 +612,6 @@ const PurchaseFormContent: React.FC<PurchaseFormContentProps> = ({
             disabled={!validation.valid || loading}
             loading={loading}
           />
-
-          {errorTextValue && (
-            <TranslateText
-              textValue={errorTextValue}
-              domain="nexusShop"
-              maxSizeInPixels={SCREEN_HEIGHT * 0.02}
-              textStyle={styles.underButtonText}
-            />
-          )}
-
-          {!validation.valid && validation.error && amount > 0 && (
-            <TranslateText
-              textValue={validation.error}
-              domain="nexusShop"
-              maxSizeInPixels={SCREEN_HEIGHT * 0.02}
-              textStyle={styles.underButtonText}
-            />
-          )}
         </CustomSafeAreaView>
       </View>
 
@@ -685,65 +698,70 @@ const getStyles = (
   headerHeight: number,
   logoAspectRatio: number,
 ) => {
-  const logoBoxHeight = screenWidth * 0.22;
-  const logoPadding = screenHeight * 0.01;
+  const logoBoxHeight = Math.min(screenWidth * 0.12, 44);
+  const logoPadding = logoBoxHeight * 0.16;
   const logoBoxWidth = Math.min(
-    (logoBoxHeight - logoPadding * 2) * logoAspectRatio,
-    screenWidth * 0.4,
+    Math.max(
+      logoBoxHeight,
+      (logoBoxHeight - logoPadding * 2) * logoAspectRatio + logoPadding * 2,
+    ),
+    Math.min(screenWidth * 0.16, 64),
   );
+  const radius = screenHeight * 0.043;
+  const trackHeight = 44;
+  const trackPadding = 3;
+  const segmentRadius = (trackHeight - trackPadding * 2) / 2;
+  const amountFontSize = 22;
+  const contentPadding = screenWidth * 0.04;
 
   return StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: '#f7f7f7',
+      backgroundColor: SHEET_BACKGROUND,
     },
     blueHeader: {
       width: screenWidth,
-      backgroundColor: '#0070F0',
-      paddingTop: headerHeight + screenHeight * 0.02,
-      paddingHorizontal: screenWidth * 0.04,
-      paddingBottom: screenHeight * 0.02,
-      borderBottomLeftRadius: screenHeight * 0.04,
-      borderBottomRightRadius: screenHeight * 0.04,
+      paddingTop: headerHeight + 4,
+      paddingHorizontal: screenWidth * 0.05,
+      paddingBottom: Math.max(15, screenHeight * 0.019),
+      gap: 10,
     },
     scrollView: {
       flex: 1,
-      zIndex: 1,
     },
     formContainer: {
-      padding: screenWidth * 0.04,
+      padding: contentPadding,
       paddingBottom: screenHeight * 0.02,
     },
     headerCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.white,
-      borderRadius: screenHeight * 0.02,
-      paddingHorizontal: screenHeight * 0.015,
-      shadowColor: colors.black,
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.08,
-      shadowRadius: 8,
-      elevation: 3,
+      gap: Math.min(screenWidth * 0.026, 12),
     },
     logoContainer: {
       width: logoBoxWidth,
       height: logoBoxHeight,
-      borderRadius: screenHeight * 0.012,
+      borderRadius: logoBoxHeight * 0.36,
+      borderCurve: 'continuous',
+      backgroundColor: 'rgba(255,255,255,0.98)',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: 'rgba(255,255,255,0.8)',
       justifyContent: 'center',
       alignItems: 'center',
       overflow: 'hidden',
-      paddingVertical: logoPadding,
+      padding: logoPadding,
     },
     logoContainerPlaceholder: {
-      width: screenWidth * 0.24,
-      height: screenWidth * 0.16,
-      backgroundColor: colors.grayLight,
-      borderRadius: screenHeight * 0.012,
+      width: logoBoxHeight,
+      height: logoBoxHeight,
+      borderRadius: logoBoxHeight * 0.36,
+      borderCurve: 'continuous',
+      backgroundColor: 'rgba(255,255,255,0.98)',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: 'rgba(255,255,255,0.8)',
       justifyContent: 'center',
       alignItems: 'center',
       overflow: 'hidden',
-      marginVertical: screenWidth * 0.02,
     },
     brandLogo: {
       width: '100%',
@@ -751,155 +769,183 @@ const getStyles = (
       objectFit: 'contain',
     },
     brandLogoPlaceholder: {
-      width: '100%',
-      height: '100%',
-      backgroundColor: colors.grayLight,
       justifyContent: 'center',
       alignItems: 'center',
     },
     brandLogoText: {
-      fontSize: getFontSize(screenHeight).xl,
+      fontSize: logoBoxHeight * 0.44,
       fontWeight: '700',
-      color: colors.gray,
+      color: '#1162E6',
     },
     brandInfo: {
       flex: 1,
-      marginLeft: screenHeight * 0.02,
+      minWidth: 0,
+      gap: 2,
     },
     brandName: {
-      fontSize: getFontSize(screenHeight).md,
-      fontWeight: '500',
-      color: colors.textSecondary,
+      fontFamily: 'Satoshi Variable',
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.white,
     },
     brandPrice: {
-      fontSize: getFontSize(screenHeight).lg,
-      fontWeight: '600',
-      color: colors.text,
-      marginTop: getSpacing(screenWidth, screenHeight).xs,
-    },
-    denominationsRow: {
-      flexDirection: 'row',
-      justifyContent: 'center',
-      gap: screenWidth * 0.025,
-      marginTop: screenHeight * 0.015,
-      marginBottom: screenHeight * 0.005,
-    },
-    denominationsRowLeft: {
-      gap: screenWidth * 0.03,
-    },
-    denominationButton: {
-      minWidth: screenWidth * 0.15,
-      minHeight: screenWidth * 0.12,
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.3)',
-      backgroundColor: 'rgba(255,255,255,0.15)',
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: screenHeight * 0.012,
-    },
-    denominationButtonSelected: {
-      backgroundColor: colors.white,
-      borderColor: colors.white,
-    },
-    denominationText: {
-      fontSize: screenHeight * 0.017,
+      fontSize: 12,
       fontWeight: '500',
-      color: colors.white,
+      color: 'rgba(255,255,255,0.82)',
     },
-    denominationTextSelected: {
-      color: colors.primary,
-    },
-    amountInputSection: {
-      marginBottom: screenHeight * 0.005,
-    },
-    otherAmountToggle: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      alignSelf: 'center',
+    amountDisplay: {
+      width: Math.min(132, screenWidth * 0.32),
       justifyContent: 'center',
-      paddingVertical: screenHeight * 0.012,
-      paddingHorizontal: screenWidth * 0.08,
+      gap: 3,
     },
-    otherAmountToggleText: {
-      fontSize: screenHeight * 0.016,
-      fontWeight: '600',
+    amountLabel: {
+      fontSize: 12,
+      fontWeight: '700',
       color: colors.white,
+      paddingHorizontal: 10,
     },
-    otherAmountChevron: {
-      fontSize: screenHeight * 0.01,
-      color: 'rgba(255,255,255,0.7)',
-      marginLeft: screenWidth * 0.02,
+    currencyCode: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: 'rgba(255,255,255,0.88)',
     },
-    otherAmountChevronOpen: {
-      transform: [{rotate: '180deg'}],
-    },
-    amountInputContent: {
-      paddingTop: screenHeight * 0.015,
-    },
-    amountInputContainer: {
+    amountValueRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.white,
-      borderRadius: getBorderRadius(screenHeight).md,
-      borderWidth: 1,
-      borderColor: colors.grayLight,
-      overflow: 'hidden',
+      justifyContent: 'space-between',
+      paddingHorizontal: 10,
+      gap: 4,
+      height: 38,
     },
-    currencySymbol: {
-      paddingHorizontal: getSpacing(screenWidth, screenHeight).md,
-      paddingVertical: getSpacing(screenWidth, screenHeight).md,
-      fontSize: getFontSize(screenHeight).lg,
-      fontWeight: '600',
-      color: colors.text,
+    editableAmount: {
+      borderRadius: 19,
+      borderCurve: 'continuous',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: 'rgba(238,235,235,0.45)',
+      backgroundColor: 'rgba(255,255,255,0.12)',
+    },
+    editableAmountFocused: {
+      borderColor: 'rgba(255,255,255,0.9)',
+      backgroundColor: 'rgba(255,255,255,0.18)',
+    },
+    amountFieldSheen: {
+      ...StyleSheet.absoluteFillObject,
+      borderRadius: 19,
+      borderCurve: 'continuous',
     },
     amountInput: {
       flex: 1,
-      paddingHorizontal: getSpacing(screenWidth, screenHeight).md,
-      paddingVertical: getSpacing(screenWidth, screenHeight).md,
-      fontSize: getFontSize(screenHeight).lg,
-      color: colors.text,
-    },
-    enterAmountTitle: {
-      fontSize: screenHeight * 0.016,
+      minWidth: 0,
+      paddingVertical: 0,
+      paddingHorizontal: 0,
+      textAlign: 'right',
+      includeFontPadding: false,
+      fontFamily: 'Satoshi Variable',
+      fontSize: amountFontSize,
       fontWeight: '700',
       color: colors.white,
-      marginBottom: getSpacing(screenWidth, screenHeight).sm,
-      letterSpacing: 0.5,
+      fontVariant: ['tabular-nums'],
     },
-    amountHint: {
-      marginTop: getSpacing(screenWidth, screenHeight).sm,
-      fontSize: screenHeight * 0.016,
-      color: 'rgba(255,255,255,0.7)',
+    amountReadout: {
+      fontFamily: 'Satoshi Variable',
+      fontSize: amountFontSize,
+      fontWeight: '700',
+      color: colors.white,
+      fontVariant: ['tabular-nums'],
+      textAlign: 'right',
+    },
+    denominationTrack: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      height: trackHeight,
+      padding: trackPadding,
+      borderRadius: trackHeight / 2,
+      borderCurve: 'continuous',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: 'rgba(255,255,255,0.32)',
+      backgroundColor: 'rgba(255,255,255,0.10)',
+    },
+    trackSheen: {
+      ...StyleSheet.absoluteFillObject,
+      borderRadius: trackHeight / 2,
+      borderCurve: 'continuous',
+    },
+    denominationSlot: {
+      flex: 1,
+      minWidth: 0,
+      height: '100%',
+    },
+    denominationButton: {
+      flex: 1,
+      paddingHorizontal: 3,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: segmentRadius,
+      borderCurve: 'continuous',
+    },
+    pillSheen: {
+      ...StyleSheet.absoluteFillObject,
+      borderRadius: segmentRadius,
+      borderCurve: 'continuous',
+    },
+    denominationButtonSelected: {
+      backgroundColor: '#fff',
+      boxShadow: [
+        {offsetX: 0, offsetY: 2, blurRadius: 6, color: 'rgba(0,0,0,0.14)'},
+      ],
+    },
+    denominationText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: 'rgba(255,255,255,0.86)',
+    },
+    denominationTextSelected: {
+      color: '#1162E6',
+      fontWeight: '700',
+    },
+    detailsCard: {
+      backgroundColor: colors.white,
+      borderRadius: radius,
+      borderCurve: 'continuous',
+      paddingHorizontal: screenWidth * 0.045,
     },
     section: {
-      marginBottom: screenHeight * 0.015,
-      paddingBottom: screenHeight * 0.01,
+      paddingVertical: 12,
+      gap: 6,
+    },
+    detailDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: 'rgba(60,60,67,0.14)',
     },
     sectionTitle: {
-      fontSize: screenHeight * 0.016,
+      fontSize: Math.max(14, screenHeight * 0.017),
       fontWeight: '700',
-      color: colors.primary,
-      marginBottom: getSpacing(screenWidth, screenHeight).sm,
+      color: '#747E87',
       letterSpacing: 0.5,
     },
     sectionText: {
-      fontSize: screenHeight * 0.016,
-      color: colors.text,
-      lineHeight: getFontSize(screenHeight).md * 1.5,
+      fontSize: Math.max(14, screenHeight * 0.017),
+      color: '#404650',
+      lineHeight: Math.max(20, screenHeight * 0.024),
     },
     buttonContainer: {
+      backgroundColor: SHEET_BACKGROUND,
       paddingHorizontal: screenWidth * GAP_RATIO,
-      paddingTop: screenHeight * 0.01,
+      paddingTop: screenHeight * 0.012,
       paddingBottom: screenWidth * GAP_RATIO,
     },
-    safeArea: {},
-    underButtonText: {
-      color: '#747E87',
+    safeArea: {
+      gap: screenHeight * 0.008,
+    },
+    feedback: {
+      alignItems: 'center',
+    },
+    feedbackText: {
+      color: '#A44934',
       fontFamily: 'Satoshi Variable',
-      fontWeight: '700',
-      fontSize: screenHeight * 0.012,
+      fontWeight: '600',
+      fontSize: Math.max(13, screenHeight * 0.015),
       textAlign: 'center',
-      marginTop: screenHeight * 0.01,
     },
     inputAccessory: {
       width: screenWidth,

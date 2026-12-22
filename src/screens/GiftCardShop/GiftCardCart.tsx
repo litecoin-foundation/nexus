@@ -9,7 +9,9 @@ import {
 } from 'react-native';
 import {useDispatch, useSelector} from 'react-redux';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import BlueButton from '../../components/Buttons/BlueButton';
+import BlueButtonV2 from '../../components/ButtonsV2/BlueButtonV2';
+import ShopHeaderBackground from '../../components/GiftCardShop/ShopHeaderBackground';
+import {SHEET_BACKGROUND} from '../../components/GlassTxRows';
 import TranslateText from '../../components/TranslateText';
 import {ScreenSizeContext} from '../../context/screenSize';
 import {
@@ -35,6 +37,7 @@ const GiftCardCart: React.FC = () => {
   const dispatch = useDispatch();
   const insets = useSafeAreaInsets();
   const {height: SCREEN_HEIGHT} = useContext(ScreenSizeContext);
+  const styles = getStyles(SCREEN_HEIGHT);
 
   const {items, checkoutLoading, error} = useSelector(
     (state: any) => state.giftcardcart,
@@ -158,7 +161,8 @@ const GiftCardCart: React.FC = () => {
 
   return (
     <View style={[styles.container, {paddingBottom: insets.bottom}]}>
-      <View style={styles.header}>
+      <View style={[styles.header, {paddingTop: insets.top + 20}]}>
+        <ShopHeaderBackground />
         <TranslateText
           textValue="Gift Card Cart"
           textStyle={styles.headerTitle}
@@ -203,11 +207,12 @@ const GiftCardCart: React.FC = () => {
               />
             )}
 
-            <BlueButton
+            <BlueButtonV2
               textKey="preview_purchase"
               textDomain="buyTab"
               onPress={handleCheckout}
               disabled={checkoutLoading || items.length === 0}
+              loading={checkoutLoading}
             />
           </View>
         </>
@@ -216,151 +221,153 @@ const GiftCardCart: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f7f7f7',
-  },
-  header: {
-    padding: 20,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#2E2E2E',
-    textAlign: 'center',
-  },
-  cartList: {
-    flex: 1,
-    paddingHorizontal: 20,
-  },
-  cartItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    padding: 16,
-    marginVertical: 8,
-    borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 1,
+const getStyles = (screenHeight: number) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: SHEET_BACKGROUND,
     },
-    shadowOpacity: 0.07,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  itemInfo: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  brandLogo: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    marginRight: 12,
-  },
-  itemDetails: {
-    flex: 1,
-  },
-  brandName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#2E2E2E',
-    marginBottom: 4,
-  },
-  itemAmount: {
-    fontSize: 14,
-    color: '#747E87',
-  },
-  quantityControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  quantityButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#2C72FF',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  quantityButtonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  quantity: {
-    marginHorizontal: 12,
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#2E2E2E',
-    minWidth: 24,
-    textAlign: 'center',
-  },
-  removeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#ff4444',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  removeButtonText: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  footer: {
-    padding: 20,
-    backgroundColor: '#fff',
-    borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
-  },
-  totalSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  totalLabel: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#2E2E2E',
-  },
-  totalAmount: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#20BB74',
-  },
-  errorText: {
-    color: '#ff4444',
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  emptyCart: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 40,
-  },
-  emptyCartText: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#2E2E2E',
-    marginBottom: 8,
-  },
-  emptyCartSubtext: {
-    fontSize: 16,
-    color: '#747E87',
-    textAlign: 'center',
-  },
-});
+    header: {
+      padding: 20,
+    },
+    headerTitle: {
+      fontSize: 24,
+      fontWeight: 'bold',
+      color: '#fff',
+      fontFamily: 'Satoshi Variable',
+      textAlign: 'center',
+    },
+    cartList: {
+      flex: 1,
+      paddingHorizontal: 20,
+    },
+    cartItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: '#fff',
+      padding: 16,
+      marginVertical: 8,
+      borderRadius: screenHeight * 0.028,
+      borderCurve: 'continuous',
+      shadowColor: '#000',
+      shadowOffset: {
+        width: 0,
+        height: 1,
+      },
+      shadowOpacity: 0.07,
+      shadowRadius: 3,
+      elevation: 2,
+    },
+    itemInfo: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    brandLogo: {
+      width: 40,
+      height: 40,
+      borderRadius: 8,
+      marginRight: 12,
+    },
+    itemDetails: {
+      flex: 1,
+    },
+    brandName: {
+      fontSize: 16,
+      fontWeight: '600',
+      color: '#2E2E2E',
+      marginBottom: 4,
+    },
+    itemAmount: {
+      fontSize: 14,
+      color: '#747E87',
+    },
+    quantityControls: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginRight: 12,
+    },
+    quantityButton: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: '#F2F6FD',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: 'rgba(60, 60, 67, 0.12)',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    quantityButtonText: {
+      color: '#1162E6',
+      fontSize: 18,
+      fontWeight: 'bold',
+    },
+    quantity: {
+      marginHorizontal: 12,
+      fontSize: 16,
+      fontWeight: '600',
+      color: '#2E2E2E',
+      minWidth: 24,
+      textAlign: 'center',
+    },
+    removeButton: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: '#FFF1F0',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: 'rgba(239, 51, 41, 0.15)',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    removeButtonText: {
+      color: '#ef3329',
+      fontSize: 20,
+      fontWeight: 'bold',
+    },
+    footer: {
+      padding: 20,
+      backgroundColor: SHEET_BACKGROUND,
+    },
+    totalSection: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 20,
+    },
+    totalLabel: {
+      fontSize: 18,
+      fontWeight: '600',
+      color: '#2E2E2E',
+    },
+    totalAmount: {
+      fontSize: 24,
+      fontWeight: 'bold',
+      color: '#20BB74',
+    },
+    errorText: {
+      color: '#ff4444',
+      fontSize: 14,
+      textAlign: 'center',
+      marginBottom: 12,
+    },
+    emptyCart: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 40,
+    },
+    emptyCartText: {
+      fontSize: 20,
+      fontWeight: '600',
+      color: '#2E2E2E',
+      marginBottom: 8,
+    },
+    emptyCartSubtext: {
+      fontSize: 16,
+      color: '#747E87',
+      textAlign: 'center',
+    },
+  });
 
 export default GiftCardCart;

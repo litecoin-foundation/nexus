@@ -11,6 +11,7 @@ import {GAP_RATIO} from '../ButtonsV2/fixedBottomStyle';
 import {ScreenSizeContext} from '../../context/screenSize';
 
 const BUTTONS_GAP_RATIO = 0.015;
+export const NUMPAD_SHEET_HEIGHT_RATIO = 0.68;
 
 interface Props {
   currentCode: string;
@@ -140,11 +141,13 @@ const getStyles = (
     bottomSheet: {
       position: 'absolute',
       bottom: 0,
+      left: 0,
       width: screenWidth,
-      height: screenHeight * 0.68,
+      height: screenHeight * NUMPAD_SHEET_HEIGHT_RATIO,
       backgroundColor: '#ffffff',
       borderTopLeftRadius: screenHeight * 0.03,
       borderTopRightRadius: screenHeight * 0.03,
+      borderCurve: 'continuous',
     },
     safeArea: {
       flex: 1,

@@ -6,14 +6,17 @@ import React, {
   useMemo,
   useRef,
 } from 'react';
-import {View, StyleSheet, Alert, Platform, AppState} from 'react-native';
+import {StyleSheet, Alert, Platform, AppState} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import Clipboard from '@react-native-clipboard/clipboard';
 
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {verifyOtpCode, loginToNexusShop} from '../../reducers/nexusshopaccount';
 import {unsetDeeplink} from '../../reducers/deeplinks';
-import NumpadInput from '../../components/Numpad/NumpadInput';
+import NumpadInput, {
+  NUMPAD_SHEET_HEIGHT_RATIO,
+} from '../../components/Numpad/NumpadInput';
+import GradientBackground from '../../components/GradientBackground';
 import BlueButtonV2 from '../../components/ButtonsV2/BlueButtonV2';
 import TimerGrayButtonV2 from '../../components/ButtonsV2/TimerGrayButtonV2';
 import WarningModal from '../../components/Modals/WarningModal';
@@ -70,7 +73,7 @@ const VerifyOTP: React.FC<VerifyOTPProps> = ({route}) => {
   const account = useAppSelector(
     (state: any) => state.nexusshopaccount.account,
   );
-  const [loading, setLoading] = useState(false);
+  const [loading] = useState(false);
   const {uniqueId} = useAppSelector((state: any) => state.onboarding);
 
   const validateOtpCode = useCallback((code: string): boolean => {
@@ -329,7 +332,9 @@ const VerifyOTP: React.FC<VerifyOTPProps> = ({route}) => {
   );
 
   return (
-    <View style={styles.container}>
+    <GradientBackground
+      style={styles.container}
+      sheetTop={1 - NUMPAD_SHEET_HEIGHT_RATIO}>
       <CustomSafeAreaView styles={styles.safeArea} edges={['top']}>
         <TranslateText
           textKey="check_email"
@@ -384,7 +389,7 @@ const VerifyOTP: React.FC<VerifyOTPProps> = ({route}) => {
         titleDomain="nexusShop"
         fadeStyle={headerFadeStyle}
       />
-    </View>
+    </GradientBackground>
   );
 };
 
@@ -395,15 +400,17 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
     },
     container: {
       flex: 1,
-      backgroundColor: '#0070F0',
-      paddingHorizontal: screenWidth * 0.05,
     },
     title: {
+      fontFamily: 'Satoshi Variable',
       fontWeight: '700',
       paddingTop: getHeaderRowHeight(screenWidth, screenHeight),
+      paddingHorizontal: screenWidth * 0.05,
     },
     subtitle: {
+      fontFamily: 'Satoshi Variable',
       paddingTop: getSpacing(screenWidth, screenHeight).xs,
+      paddingHorizontal: screenWidth * 0.05,
     },
   });
 

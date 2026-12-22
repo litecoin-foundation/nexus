@@ -10,7 +10,7 @@ import Animated from 'react-native-reanimated';
 import {useNavigation, useIsFocused} from '@react-navigation/native';
 
 import PlasmaModal from './PlasmaModal';
-import BlueButton from '../Buttons/BlueButton';
+import BlueButtonV2 from '../ButtonsV2/BlueButtonV2';
 import AnimatedCheckbox from '../AnimatedCheckbox';
 
 import TranslateText from '../TranslateText';
@@ -101,12 +101,11 @@ const TOSCheckModal: React.FC<Props> = ({isVisible, close, onContinue}) => {
             </Pressable>
 
             <View style={styles.button}>
-              <BlueButton
+              <BlueButtonV2
                 textKey="continue"
                 textDomain="nexusShop"
                 onPress={handleContinue}
                 disabled={!agreed}
-                rounded
               />
             </View>
           </Animated.View>
@@ -138,9 +137,12 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       position: 'absolute',
       bottom: screenWidth * 0.05,
       left: screenWidth * 0.05,
-      backgroundColor: '#fff',
+      backgroundColor: 'rgba(255, 255, 255, 0.96)',
+      borderCurve: 'continuous',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: 'rgba(255, 255, 255, 0.67)',
       width: screenWidth * 0.9,
-      borderRadius: 40,
+      borderRadius: screenHeight * 0.037,
       shadowColor: '#000',
       shadowOffset: {width: 0, height: 1},
       shadowOpacity: 0.07,
@@ -152,7 +154,8 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       paddingLeft: 5,
     },
     title: {
-      color: '#000',
+      color: '#2E2E2E',
+      fontFamily: 'Satoshi Variable',
       fontSize: screenHeight * 0.022,
       fontWeight: 'bold',
       letterSpacing: -0.18,
@@ -172,12 +175,14 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       gap: 4,
     },
     checkboxText: {
-      color: '#000',
+      color: '#2E2E2E',
+      fontFamily: 'Satoshi Variable',
       fontSize: screenHeight * 0.018,
       letterSpacing: -0.18,
     },
     link: {
-      color: '#0070F0',
+      color: '#1162E6',
+      fontFamily: 'Satoshi Variable',
       fontSize: screenHeight * 0.018,
       letterSpacing: -0.18,
       textDecorationLine: 'underline',
@@ -186,7 +191,7 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       width: '100%',
     },
     semiBlackBackground: {
-      backgroundColor: 'rgba(100, 100, 100, 0.5)',
+      backgroundColor: 'rgba(19,58,138, 0.6)',
     },
   });
 
