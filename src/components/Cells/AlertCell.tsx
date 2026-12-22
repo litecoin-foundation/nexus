@@ -1,8 +1,10 @@
 import React, {useState, useContext, useLayoutEffect, useCallback} from 'react';
 import {View, TouchableOpacity, StyleSheet} from 'react-native';
+import {useTranslation} from 'react-i18next';
 
 import LitecoinIcon from '../LitecoinIcon';
 import GlassSwitch from '../Buttons/GlassSwitch';
+import {SECONDARY_TEXT} from './GlassCard';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {setAlertAvailability, updateLastTimePrice} from '../../reducers/alerts';
 import {formatTxDate} from '../../utils/date';
@@ -35,6 +37,7 @@ const AlertCell: React.FC<Props> = props => {
 
   const {width, height} = useContext(ScreenSizeContext);
   const styles = getStyles(width, height);
+  const {t} = useTranslation('alertsTab');
 
   const dispatch = useAppDispatch();
   const currencySymbol = useAppSelector(
@@ -107,57 +110,41 @@ const AlertCell: React.FC<Props> = props => {
   }, [dispatch, data, torEnabled]);
 
   return (
-    <TouchableOpacity style={styles.container} onPress={handlePress}>
-      <View style={styles.topContainer}>
-        <View style={styles.subContainer}>
-          <LitecoinIcon size={height * 0.046} />
-          <View>
-            <View style={styles.subContainer}>
-              <TranslateText
-                textKey="when_ltc"
-                domain="alertsTab"
-                maxSizeInPixels={height * 0.02}
-                textStyle={styles.text}
-                numberOfLines={1}
-              />
-              <TranslateText
-                textValue={' '}
-                maxSizeInPixels={height * 0.02}
-                textStyle={styles.text}
-                numberOfLines={1}
-              />
-              <TranslateText
-                textKey={data.isPositive ? 'above' : 'below'}
-                domain="alertsTab"
-                maxSizeInPixels={height * 0.02}
-                textStyle={styles.lowercaseText}
-                numberOfLines={1}
-              />
-            </View>
-            <TranslateText
-              textValue={`${currencySymbol}${data.valueInLocal}`}
-              maxSizeInPixels={height * 0.025}
-              textStyle={styles.valueText}
-              numberOfLines={1}
-            />
-          </View>
-        </View>
-        <View style={styles.switchContainer}>
-          <GlassSwitch initialValue={!data.isFired} onPress={handleSwitch} />
-        </View>
-      </View>
-      <View style={styles.bottomContainer}>
+    <TouchableOpacity
+      style={styles.container}
+      activeOpacity={0.75}
+      onPress={handlePress}>
+      <LitecoinIcon size={Math.max(height * 0.046, 32)} />
+      <View style={styles.details}>
+        <TranslateText
+          textValue={`${t('when_ltc')} ${t(data.isPositive ? 'above' : 'below').toLocaleLowerCase()}`}
+          maxSizeInPixels={height * 0.017}
+          textStyle={styles.text}
+          numberOfLines={2}
+        />
+        <TranslateText
+          textValue={`${currencySymbol}${data.valueInLocal}`}
+          maxSizeInPixels={height * 0.027}
+          textStyle={styles.valueText}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        />
         {lastTimePrice ? (
           <TranslateText
             textKey="last_time"
             domain="alertsTab"
             maxSizeInPixels={height * 0.015}
             textStyle={styles.dateText}
-            numberOfLines={1}
+            numberOfLines={2}
             interpolationObj={{date: lastTimePrice}}
           />
         ) : null}
       </View>
+      <GlassSwitch
+        scheme="light"
+        initialValue={!data.isFired}
+        onPress={handleSwitch}
+      />
     </TouchableOpacity>
   );
 };
@@ -165,55 +152,40 @@ const AlertCell: React.FC<Props> = props => {
 const getStyles = (screenWidth: number, screenHeight: number) =>
   StyleSheet.create({
     container: {
-      height: screenHeight * 0.12,
-      marginHorizontal: screenWidth * 0.02,
-      marginTop: screenWidth * 0.02,
-      borderRadius: screenHeight * 0.03,
+      minHeight: Math.max(screenHeight * 0.1, 68),
+      marginHorizontal: screenWidth * 0.04,
+      marginTop: screenWidth * 0.025,
+      paddingVertical: Math.max(screenHeight * 0.014, 10),
+      paddingRight: screenWidth * 0.04,
+      borderRadius: screenHeight * 0.028,
       borderCurve: 'continuous',
-      backgroundColor: '#0e0921',
-    },
-    topContainer: {
-      flexBasis: '75%',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-    },
-    bottomContainer: {
-      flexBasis: '25%',
-      justifyContent: 'flex-start',
-      paddingHorizontal: screenWidth * 0.04,
-    },
-    subContainer: {
+      backgroundColor: 'rgba(255,255,255,0.96)',
       flexDirection: 'row',
       alignItems: 'center',
     },
-    switchContainer: {
-      justifyContent: 'center',
-      paddingRight: screenWidth * 0.04,
+    details: {
+      flex: 1,
+      minWidth: 0,
+      marginRight: screenWidth * 0.03,
+      gap: screenHeight * 0.003,
     },
     text: {
-      color: '#8E8E93',
-      fontSize: screenHeight * 0.015,
-      fontWeight: '700',
+      color: SECONDARY_TEXT,
+      fontSize: screenHeight * 0.016,
+      fontWeight: '600',
       letterSpacing: -0.18,
     },
     valueText: {
-      color: '#fff',
-      fontSize: screenHeight * 0.03,
+      color: '#1162E6',
+      fontSize: screenHeight * 0.027,
       fontWeight: '700',
       letterSpacing: -0.39,
     },
     dateText: {
-      color: '#8E8E93',
+      color: SECONDARY_TEXT,
       fontSize: screenHeight * 0.013,
-      fontWeight: '600',
+      fontWeight: '500',
       letterSpacing: -0.28,
-    },
-    lowercaseText: {
-      color: '#8E8E93',
-      fontSize: screenHeight * 0.015,
-      fontWeight: '700',
-      letterSpacing: -0.18,
-      textTransform: 'lowercase',
     },
   });
 
