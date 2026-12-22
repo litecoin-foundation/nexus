@@ -14,8 +14,7 @@ type Animation = {
   node: {value: number};
   from: number;
   to: number;
-  duration: number;
-  config: object;
+  config: {duration: number};
   complete?: (finished: boolean) => void;
 };
 const mockAnimations: Animation[] = [];
@@ -65,7 +64,6 @@ jest.mock('react-native-reanimated', () => ({
               node,
               from: value,
               to: next.target,
-              duration: next.config.duration,
               config: next.config,
               complete: next.complete,
             });
@@ -151,9 +149,8 @@ it.each([
   'travels from the visible %s-point tab header to %s on the search curve',
   (origin, target) => {
     const {result} = mount(origin, target);
-    expect(mockAnimations.map(animation => animation.duration)).toEqual([
-      TAB_SWITCH.duration,
-    ]);
+    expect(mockAnimations).toHaveLength(1);
+    expect(mockAnimations[0].config).toBe(TAB_SWITCH);
     expect(result.current.headerHeight.value).toBe(origin);
     expect(result.current.surfaceOpacity.value).toBe(1);
     act(() => {
@@ -186,9 +183,8 @@ it('keeps the wallet header inactive on direct tab entry until a swipe back', ()
 
 it('reveals Wallet progressively before popping the outgoing route', () => {
   const {result, onClosed} = mount(null);
-  expect(mockAnimations.map(animation => animation.duration)).toEqual([
-    TAB_OPEN.duration,
-  ]);
+  expect(mockAnimations).toHaveLength(1);
+  expect(mockAnimations[0].config).toBe(TAB_OPEN);
   act(() => {
     result.current.transition.value = 1;
   });
@@ -254,7 +250,7 @@ it('cancels a pending navigation frame when switching tabs after expansion finis
 it('expands toward the wallet when swiping back after arriving from the other tab', () => {
   const {result} = mount(220);
   const entry = mockAnimations.find(
-    animation => animation.duration === TAB_SWITCH.duration,
+    animation => animation.config === TAB_SWITCH,
   )!;
   act(() => {
     result.current.transition.value = 1;
@@ -298,12 +294,14 @@ it('holds a switch until the incoming page has finished mounting', () => {
   expect(mockAnimations).toHaveLength(0);
   expect(result.current.headerHeight.value).toBe(220);
   setReady(true);
-  expect(mockAnimations.map(animation => animation.duration)).toEqual([
-    TAB_SWITCH.duration,
-  ]);
+  expect(mockAnimations).toHaveLength(1);
+  expect(mockAnimations[0].config).toBe(TAB_SWITCH);
 });
 
-it('does not wait for a page entered from the wallet', () => {
+it('opens from Wallet immediately with the same duration as switching tabs and returning', () => {
   mount(null, 170, null, false);
   expect(mockAnimations).toHaveLength(1);
+  const {duration} = mockAnimations[0].config;
+  expect(duration).toBe(TAB_SWITCH.duration);
+  expect(duration).toBe(TAB_CLOSE.duration);
 });
