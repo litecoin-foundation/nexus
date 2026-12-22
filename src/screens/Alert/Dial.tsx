@@ -1,11 +1,10 @@
 import React, {useState, useContext, useCallback, useMemo} from 'react';
-import {View, StyleSheet, Platform} from 'react-native';
+import {View, StyleSheet, Platform, Image} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {StackNavigationProp} from '@react-navigation/stack';
 
 import SlideRuler from '../../components/SlideRuler';
 import BlueButtonV2 from '../../components/ButtonsV2/BlueButtonV2';
-import MegaphoneArt from '../../components/MegaphoneArt';
 import {addAlert} from '../../reducers/alerts';
 import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {convertLocalFiatToUSD, ltcRateSelector} from '../../reducers/ticker';
@@ -36,8 +35,8 @@ const Dial: React.FC<Props> = props => {
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
-  const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT);
-  const {rects, paddingHorizontal} = useScreenHeaderLayout();
+  const {headerHeight, rects, paddingHorizontal} = useScreenHeaderLayout();
+  const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT, headerHeight);
   const headerFadeStyle = useScreenHeaderArrival();
 
   const dispatch = useAppDispatch();
@@ -111,9 +110,12 @@ const Dial: React.FC<Props> = props => {
             style={styles.topContainer}
             colors={SKIN_GRADIENT_COLORS}
             locations={SKIN_GRADIENT_LOCATIONS}>
-            <View style={styles.imageContainer}>
-              <MegaphoneArt />
-            </View>
+            <Image
+              source={require('../../assets/images/alert-megaphone.png')}
+              style={styles.image}
+              resizeMode="contain"
+              accessible={false}
+            />
             <TranslateText
               textKey="alert_me"
               domain="alertsTab"
@@ -177,7 +179,11 @@ const Dial: React.FC<Props> = props => {
   );
 };
 
-const getStyles = (screenWidth: number, screenHeight: number) =>
+const getStyles = (
+  screenWidth: number,
+  screenHeight: number,
+  headerHeight: number,
+) =>
   StyleSheet.create({
     container: {
       flex: 1,
@@ -198,11 +204,11 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       justifyContent: 'flex-start',
       alignItems: 'center',
     },
-    imageContainer: {
-      width: '100%',
-      height: screenHeight * 0.55,
-      marginTop: screenHeight * 0.047,
-      marginBottom: screenHeight * (0.12 + 0.047) * -1,
+    image: {
+      width: screenWidth * 0.88,
+      height: Math.max(0, screenHeight * 0.42 - headerHeight),
+      marginTop: headerHeight,
+      marginBottom: screenHeight * 0.01,
     },
     text: {
       color: '#fff',
