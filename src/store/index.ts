@@ -4,6 +4,7 @@ import * as RNFS from '@dr.pogodin/react-native-fs';
 import {
   persistStore,
   persistReducer,
+  type PersistedState,
   FLUSH,
   REHYDRATE,
   PAUSE,
@@ -15,12 +16,69 @@ import {
 import reducer from '../reducers';
 import {storage} from './mmkv';
 import {getBalance} from '../reducers/balance';
+import {resolveCurrency} from '../reducers/settings';
 import {clearTransactionCache, getTransactions} from '../reducers/transaction';
 import {clearSupportSession} from '../services/support';
+
+type SavedState = NonNullable<PersistedState> &
+  Partial<ReturnType<typeof reducer>>;
+
+const restoreCurrency = async (saved?: SavedState) => {
+  if (!saved?.settings) return saved;
+
+  // Always take the symbol from the current list, even if the code is unchanged.
+  const settings = {
+    ...saved.settings,
+    ...resolveCurrency(saved.settings.currencyCode),
+  };
+  if (settings.testPaymentFiat) {
+    settings.testPaymentFiat = resolveCurrency(
+      settings.testPaymentFiat,
+    ).currencyCode;
+  }
+  const restored = {...saved, settings};
+  if (settings.currencyCode === saved.settings.currencyCode) return restored;
+
+  // Use the new currency's cached LTC rate until fresh quotes arrive.
+  const rates = saved.ticker?.rates;
+  const cachedRate = Number(rates?.[settings.currencyCode]);
+  const rate = Number.isFinite(cachedRate) && cachedRate > 0 ? cachedRate : 0;
+  if (saved.ticker) {
+    restored.ticker = {
+      ...saved.ticker,
+      ltcRate: rate,
+      buyRate: rate,
+      sellRate: rate,
+      isBuyRateApprox: true,
+      isSellRateApprox: true,
+    };
+  }
+  if (saved.input) {
+    restored.input = {...saved.input, amount: '', fiatAmount: ''};
+  }
+  // Price targets are stored in USD. Only their display amounts change.
+  const localPerUSD =
+    settings.currencyCode === 'USD' ? 1 : rate / Number(rates?.USD);
+  if (
+    Number.isFinite(localPerUSD) &&
+    localPerUSD > 0 &&
+    Array.isArray(saved.alerts?.alerts)
+  ) {
+    restored.alerts = {
+      ...saved.alerts,
+      alerts: saved.alerts.alerts.map((alert: {value: number}) => ({
+        ...alert,
+        valueInLocal: Number((alert.value * localPerUSD).toFixed(1)),
+      })),
+    };
+  }
+  return restored;
+};
 
 const persistConfig = {
   key: 'root',
   storage,
+  migrate: restoreCurrency,
   timeout: 0,
   // mbsx holds a live message log and a running flag that describes the native
   // core right now. Rehydrating either would report a core that is not running.

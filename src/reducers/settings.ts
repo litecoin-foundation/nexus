@@ -62,12 +62,13 @@ type OpenedNotificationType = {
   };
 } | null;
 
+const defaultCurrency = {currencyCode: 'USD', currencySymbol: '$'};
+
 // initial state
 const initialState = {
   lastViewSeed: null,
   subunit: 0,
-  currencyCode: 'USD',
-  currencySymbol: '$',
+  ...defaultCurrency,
   defaultExplorer: 'Litecoin Space',
   mwebDefaultExplorer: 'MWEB Explorer',
   languageCode: 'en',
@@ -122,12 +123,39 @@ const setLitecoinBackendAction = createAction<'neutrino' | 'electrum'>(
   'settings/setLitecoinBackendAction',
 );
 
-// functions
+// Codes previously offered by Nexus can also come from older device locales.
+const replacementCodes: Record<string, string> = {
+  BGN: 'EUR',
+  BYR: 'BYN',
+  EEK: 'EUR',
+  HRK: 'EUR',
+  LTL: 'EUR',
+  LVL: 'EUR',
+  VEF: 'VES',
+  ZMK: 'ZMW',
+};
+
+const fiatByCode = new Map(fiat.map(item => [item.code, item]));
+
+export const resolveCurrency = (...codes: string[]): CurrencyCodeType => {
+  for (const code of codes) {
+    if (typeof code !== 'string') continue;
+    const key = code.toUpperCase();
+    const currency = fiatByCode.get(replacementCodes[key] ?? key);
+    if (currency) {
+      return {
+        currencyCode: currency.code,
+        currencySymbol: currency.symbol_native,
+      };
+    }
+  }
+  return defaultCurrency;
+};
+
+// Historical trades retain their original denomination.
 export const getCurrencySymbol = (code: string): string => {
-  const codeFormatted = code.toUpperCase();
-  const currencySymbolObject = fiat.find(e => e.code === codeFormatted);
-  const currencySymbol = currencySymbolObject?.symbol_native || '';
-  return currencySymbol;
+  const key = code.toUpperCase();
+  return fiatByCode.get(key)?.symbol_native ?? `${key} `;
 };
 
 export const updateLastViewSeed = (): AppThunk => dispatch => {
@@ -142,16 +170,13 @@ export const updateSubunit =
   };
 
 export const detectCurrencyCode = (): AppThunk => dispatch => {
-  const currencyCode = getCurrencies()[0];
-  const currencySymbolObject = fiat.find(e => e.code === currencyCode);
-  const currencySymbol = currencySymbolObject!.symbol_native;
-  dispatch(setCurrencyCodeAction({currencyCode, currencySymbol}));
+  dispatch(setCurrencyCodeAction(resolveCurrency(...getCurrencies())));
 };
 
 export const setCurrencyCode =
-  (currencyCode: string, currencySymbol: string): AppThunk =>
+  (currencyCode: string): AppThunk =>
   dispatch => {
-    dispatch(setCurrencyCodeAction({currencyCode, currencySymbol}));
+    dispatch(setCurrencyCodeAction(resolveCurrency(currencyCode)));
   };
 
 export const setExplorer =

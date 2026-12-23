@@ -25,6 +25,7 @@ type TGranulatedPriceData = {
 };
 
 interface ITicker {
+  rates: IRates;
   ltcRate: number;
   buyRate: number;
   sellRate: number;
@@ -180,7 +181,7 @@ const fetchGranulatedHistoricalRates = async (
   try {
     const {data} = await fetchResolve(url, fetchOptions, useTor);
     return data;
-  } catch (error) {
+  } catch {
     return {
       latestPrice: [0, 0, 0, 0, 0, 0],
       fifteenMins: [],

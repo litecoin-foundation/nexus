@@ -1,4 +1,4 @@
-import React, {useState, useCallback} from 'react';
+import React, {useCallback} from 'react';
 import {useTranslation} from 'react-i18next';
 
 import OptionListScreen from '../../components/OptionListScreen';
@@ -7,11 +7,7 @@ import {useAppDispatch, useAppSelector} from '../../store/hooks';
 import {setCurrencyCode} from '../../reducers/settings';
 import {callRates} from '../../reducers/ticker';
 
-type CurrencyCodeType = {
-  name: string;
-  key: string;
-  symbol_native: string;
-};
+type CurrencyCodeType = (typeof fiat)[number];
 
 const currencyKey = (item: CurrencyCodeType) => item.key;
 const currencyTitle = (item: CurrencyCodeType) =>
@@ -25,13 +21,11 @@ const Currency: React.FC = () => {
   const dispatch = useAppDispatch();
   const {t} = useTranslation('settingsTab');
 
-  const {currencyCode} = useAppSelector(state => state.settings);
-  const [selectedCurrency, setSelectedCurrency] = useState(currencyCode);
+  const selectedCurrency = useAppSelector(state => state.settings.currencyCode);
 
   const handleSelect = useCallback(
     (item: CurrencyCodeType): void => {
-      setSelectedCurrency(item.key);
-      dispatch(setCurrencyCode(item.key, item.symbol_native));
+      dispatch(setCurrencyCode(item.key));
       dispatch(callRates());
     },
     [dispatch],
