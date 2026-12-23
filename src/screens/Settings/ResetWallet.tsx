@@ -137,11 +137,10 @@ const ResetWallet: React.FC<Props> = () => {
       <PlasmaModal
         isOpened={isPinModalOpened}
         close={() => setIsPinModalOpened(false)}
-        isFromBottomToTop={true}
         animDuration={250}
         gapInPixels={0}
         backSpecifiedStyle={{backgroundColor: 'rgba(19,58,138, 0.6)'}}
-        renderBody={(_, __, ___, ____, cardTranslateAnim: any) => (
+        renderBody={cardTranslateAnim => (
           <PinModalContent
             cardTranslateAnim={cardTranslateAnim}
             close={() => setIsPinModalOpened(false)}

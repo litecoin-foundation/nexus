@@ -31,27 +31,6 @@ const decode = (uri, urnScheme) => {
   return {address: address, options: options};
 };
 
-const encode = (address, options, urnScheme) => {
-  options = options || {};
-  var scheme = urnScheme || 'litecoin';
-  var query = qs.stringify(options);
-
-  if (options.amount) {
-    if (!isFinite(options.amount)) {
-      throw new TypeError('Invalid amount');
-    }
-    if (options.amount < 0) {
-      throw new TypeError('Invalid amount');
-    }
-  }
-
-  return scheme + ':' + address + (query ? '?' : '') + query;
-};
-
 export const decodeBIP21 = uri => {
   return decode(uri, 'litecoin');
-};
-
-export const encodeBIP21 = (address, options) => {
-  return encode(address, options, 'litecoin');
 };

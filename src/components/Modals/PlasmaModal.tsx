@@ -1,444 +1,133 @@
-import React, {ReactNode, useEffect, useState, useRef, useContext} from 'react';
-import {TouchableOpacity, StyleSheet, Platform} from 'react-native';
+import React, {ReactNode, useContext, useEffect, useState} from 'react';
+import {Platform, StyleSheet, TouchableOpacity, ViewStyle} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Animated, {
-  interpolate,
-  useAnimatedProps,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-  withSpring,
   ReduceMotion,
   runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
-import {
-  Gesture,
-  GestureDetector,
-  PanGestureHandlerEventPayload,
-} from 'react-native-gesture-handler';
+import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import {BlurView} from 'expo-blur';
 
 import {useAppSelector} from '../../store/hooks';
-
 import {ScreenSizeContext} from '../../context/screenSize';
 
 interface Props {
   isOpened: boolean;
   close: () => void;
-  isFromBottomToTop: boolean;
-  isSwiperActive?: boolean;
   animDuration: number;
   gapInPixels: number;
-  backSpecifiedStyle?: {};
-  gapSpecifiedStyle?: {};
-  contentBodySpecifiedStyle?: {};
-  rotateWalletButtonArrow?: () => void;
-  swipeToPrevTx?: () => void;
-  swipeToNextTx?: () => void;
+  backSpecifiedStyle?: ViewStyle;
+  gapSpecifiedStyle?: ViewStyle;
   disableBlur?: boolean;
-  renderBody: (
-    isOpened: boolean,
-    showAnim: boolean,
-    animDelay: number,
-    animDuration: number,
-    cardTranslateAnim: any,
-    cardOpacityAnim: any,
-    prevNextCardOpacityAnim: any,
-    paginationOpacityAnim: any,
-  ) => ReactNode;
+  renderBody: (cardTranslateAnim: ViewStyle) => ReactNode;
 }
 
-// NOTE: We have to detect old phones since they cannot handle fast animations
 const SPRING_BACK_ANIM_DURATION =
   Platform.OS === 'android' && Platform.Version <= 31 ? 200 : 100;
-// Shared with GlassTxDetailModal so the old-phone tuning cannot diverge.
-export const SWIPE_CARDS_ANIM_DURATION =
-  Platform.OS === 'android' && Platform.Version <= 31
-    ? 350
-    : Platform.OS === 'android'
-      ? 250
-      : 200;
 
-export default function PlasmaModal(props: Props) {
+export default function PlasmaModal({
+  isOpened,
+  close,
+  animDuration,
+  gapInPixels,
+  backSpecifiedStyle,
+  gapSpecifiedStyle,
+  disableBlur,
+  renderBody,
+}: Props) {
   const insets = useSafeAreaInsets();
-
-  const {
-    isOpened,
-    close,
-    isFromBottomToTop,
-    isSwiperActive,
-    animDuration,
-    gapInPixels,
-    backSpecifiedStyle,
-    gapSpecifiedStyle,
-    contentBodySpecifiedStyle,
-    rotateWalletButtonArrow,
-    swipeToPrevTx,
-    swipeToNextTx,
-    disableBlur,
-    renderBody,
-  } = props;
-
   const bottomInsetPadding = Platform.OS === 'ios' ? 0 : insets.bottom;
-
-  const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
-    useContext(ScreenSizeContext);
-  const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT, bottomInsetPadding);
-
-  const swipeTriggerHeightRange = SCREEN_HEIGHT * 0.15;
-  const swipeTriggerWidthRange = SCREEN_WIDTH * 0.15;
-  const snapPoints = [
-    isFromBottomToTop ? gapInPixels : SCREEN_HEIGHT,
-    isFromBottomToTop
-      ? gapInPixels + swipeTriggerHeightRange
-      : SCREEN_HEIGHT - swipeTriggerHeightRange,
-  ];
-  const fullyOpenSnapPoint = snapPoints[0];
-  const closedSnapPoint = snapPoints[snapPoints.length - 1];
-
+  const {width, height} = useContext(ScreenSizeContext);
+  const styles = getStyles(width, height, bottomInsetPadding);
+  const bodyHeight = height - gapInPixels - bottomInsetPadding;
   const isInternetReachable = useAppSelector(
     state => state.info.isInternetReachable,
   );
-
-  const bodyTranslateY = useSharedValue(0);
-  const bodyTranslateYStart = useSharedValue(0);
-  const bodyTranslateX = useSharedValue(0);
-  const bodyTranslateXStart = useSharedValue(0);
-  const backOpacity = useSharedValue(0);
-  const cardScale = useSharedValue(1);
-  const prevNextCardOpacity = useSharedValue(0);
-  const prevNextCardScale = useSharedValue(0.7);
-  const paginationOpacity = useSharedValue(1);
-
-  function goPrevNextCard(isPrev: boolean) {
-    bodyTranslateX.value = withTiming(
-      isPrev ? SCREEN_WIDTH : SCREEN_WIDTH * -1,
-      {duration: SWIPE_CARDS_ANIM_DURATION},
-    );
-    prevNextCardOpacity.value = withTiming(1, {
-      duration: SWIPE_CARDS_ANIM_DURATION,
-    });
-    cardScale.value = withTiming(0.7, {duration: SWIPE_CARDS_ANIM_DURATION});
-    prevNextCardScale.value = withTiming(1, {
-      duration: SWIPE_CARDS_ANIM_DURATION,
-    });
-
-    setTimeout(() => {
-      bodyTranslateX.value = 0;
-      prevNextCardOpacity.value = 0;
-      cardScale.value = 1;
-      prevNextCardScale.value = 0.7;
-    }, SWIPE_CARDS_ANIM_DURATION);
-  }
-
-  const closeTrigger = ({
-    translationY,
-    velocityY,
-  }: PanGestureHandlerEventPayload) => {
-    'worklet';
-    const dragToss = 0.05;
-    const destSnapPoint =
-      translationY + bodyTranslateYStart.value + velocityY * dragToss;
-
-    bodyTranslateY.value = withSpring(destSnapPoint, {
-      mass: 0.1,
-    });
-    if (rotateWalletButtonArrow) {
-      runOnJS(rotateWalletButtonArrow)();
-    }
-    runOnJS(close)();
-  };
-
-  const swipeToPrevTxTrigger = ({
-    translationX,
-    velocityX,
-  }: PanGestureHandlerEventPayload) => {
-    'worklet';
-    const dragToss = 0.1;
-    const destSnapPoint =
-      translationX + bodyTranslateXStart.value + velocityX * dragToss;
-
-    bodyTranslateX.value = withSpring(destSnapPoint, {
-      mass: 0.1,
-    });
-
-    if (swipeToPrevTx) {
-      runOnJS(goPrevNextCard)(true);
-      runOnJS(swipeToPrevTx)();
-    }
-  };
-
-  const swipeToNextTxTrigger = ({
-    translationX,
-    velocityX,
-  }: PanGestureHandlerEventPayload) => {
-    'worklet';
-    const dragToss = 0.1;
-    const destSnapPoint =
-      translationX + bodyTranslateXStart.value + velocityX * dragToss;
-
-    bodyTranslateX.value = withSpring(destSnapPoint, {
-      mass: 0.1,
-    });
-
-    if (swipeToNextTx) {
-      runOnJS(goPrevNextCard)(false);
-      runOnJS(swipeToNextTx)();
-    }
-  };
-
-  const panYGesture = Gesture.Pan()
-    .activeOffsetX(
-      Platform.OS === 'android' && !isSwiperActive ? [-10, 10] : [0, 0],
-    )
-    .onUpdate(e => {
-      if (bodyTranslateX.value === 0 || !isSwiperActive) {
-        if (isFromBottomToTop) {
-          if (e.translationY > 0) {
-            bodyTranslateY.value = e.translationY + bodyTranslateYStart.value;
-          }
-        } else {
-          if (e.translationY < 0) {
-            bodyTranslateY.value = e.translationY + bodyTranslateYStart.value;
-          }
-        }
-      }
-    })
-    .onEnd(e => {
-      if (bodyTranslateX.value === 0 || !isSwiperActive) {
-        if (isFromBottomToTop) {
-          if (e.translationY + fullyOpenSnapPoint > closedSnapPoint) {
-            closeTrigger(e);
-          } else {
-            bodyTranslateY.value = withTiming(bodyTranslateYStart.value, {
-              duration: SPRING_BACK_ANIM_DURATION,
-            });
-          }
-        } else {
-          if (e.translationY + fullyOpenSnapPoint < closedSnapPoint) {
-            closeTrigger(e);
-          } else {
-            bodyTranslateY.value = withTiming(bodyTranslateYStart.value, {
-              duration: SPRING_BACK_ANIM_DURATION,
-            });
-          }
-        }
-      }
-    });
-
-  const panXGesture = Gesture.Pan()
-    .onUpdate(e => {
-      if (bodyTranslateY.value === 0) {
-        bodyTranslateX.value = e.translationX + bodyTranslateXStart.value;
-        prevNextCardOpacity.value = interpolate(
-          e.translationX,
-          [SCREEN_WIDTH * -2, 0, SCREEN_WIDTH * 2],
-          [1, 0, 1],
-        );
-        cardScale.value = interpolate(
-          e.translationX,
-          [SCREEN_WIDTH * -2, 0, SCREEN_WIDTH * 2],
-          [0.7, 1, 0.7],
-        );
-        prevNextCardScale.value = interpolate(
-          e.translationX,
-          [SCREEN_WIDTH * -2, 0, SCREEN_WIDTH * 2],
-          [1, 0.7, 1],
-        );
-      }
-    })
-    .onEnd(e => {
-      if (bodyTranslateY.value === 0) {
-        if (e.translationX > swipeTriggerWidthRange) {
-          swipeToPrevTxTrigger(e);
-        } else if (Math.abs(e.translationX) > swipeTriggerWidthRange) {
-          swipeToNextTxTrigger(e);
-        } else {
-          bodyTranslateX.value = withTiming(bodyTranslateXStart.value, {
-            duration: SPRING_BACK_ANIM_DURATION,
-          });
-          prevNextCardOpacity.value = withTiming(0, {
-            duration: SPRING_BACK_ANIM_DURATION,
-          });
-          cardScale.value = withTiming(1, {
-            duration: SPRING_BACK_ANIM_DURATION,
-          });
-          prevNextCardScale.value = withTiming(0.7, {
-            duration: SPRING_BACK_ANIM_DURATION,
-          });
-        }
-      }
-    });
-
-  const panSimultaneousGestures = Gesture.Simultaneous(
-    panXGesture,
-    panYGesture,
-  );
-
-  const animatedContentBodyTranslateStyle = useAnimatedProps(() => {
-    return {
-      transform: [
-        {translateX: bodyTranslateX.value},
-        {translateY: bodyTranslateY.value},
-      ],
-    };
-  });
-
-  const animatedBackOpacityStyle = useAnimatedStyle(() => {
-    return {
-      opacity: backOpacity.value,
-    };
-  });
-
-  const animatedCardOpacityStyle = useAnimatedProps(() => {
-    return {
-      // NOTE: too much flickering by making data cells transparent
-      // in tx details modal, especially on android
-      // opacity: cardOpacity.value,
-      transform: [{scale: cardScale.value}],
-    };
-  });
-
-  const animatedPrevNextCardOpacityStyle = useAnimatedProps(() => {
-    return {
-      opacity: prevNextCardOpacity.value,
-      transform: [{scale: prevNextCardScale.value}],
-    };
-  });
-
-  const animatedPaginationOpacityStyle = useAnimatedProps(() => {
-    return {
-      opacity: paginationOpacity.value,
-    };
-  });
-
   const [isVisible, setVisible] = useState(false);
+  const bodyTranslateY = useSharedValue(0);
+  const backOpacity = useSharedValue(0);
 
-  // Make content render after modal starts rendering
-  const contentBodyAnimDelay = animDuration - 100;
-  // Make conter render a bit faster than modal
-  const contentBodyAnimDuration = animDuration - 50;
+  const panGesture = Gesture.Pan()
+    .activeOffsetX(Platform.OS === 'android' ? [-10, 10] : [0, 0])
+    .onUpdate(e => {
+      if (e.translationY > 0) {
+        bodyTranslateY.value = e.translationY;
+      }
+    })
+    .onEnd(e => {
+      if (e.translationY > height * 0.15) {
+        bodyTranslateY.value = withSpring(e.translationY + e.velocityY * 0.05, {
+          mass: 0.1,
+        });
+        runOnJS(close)();
+      } else {
+        bodyTranslateY.value = withTiming(0, {
+          duration: SPRING_BACK_ANIM_DURATION,
+        });
+      }
+    });
 
-  const animTimeout = useRef<NodeJS.Timeout | undefined>(undefined);
+  const bodyStyle = useAnimatedStyle(() => ({
+    transform: [{translateY: bodyTranslateY.value}],
+  }));
+  const backStyle = useAnimatedStyle(() => ({opacity: backOpacity.value}));
 
   useEffect(() => {
-    // Wait for animation to finish before hiding modal
     if (isOpened) {
-      setVisible(isOpened);
-    } else {
-      animTimeout.current = setTimeout(() => {
-        setVisible(isOpened);
-      }, animDuration);
-    }
-
-    // Play opening/closing animation
-    if (isOpened) {
+      setVisible(true);
       bodyTranslateY.value = withSpring(0, {
         duration: animDuration + 200,
         dampingRatio: 1,
         mass: 0.5,
         reduceMotion: ReduceMotion.Never,
       });
-
       backOpacity.value = withTiming(1, {duration: animDuration});
-      paginationOpacity.value = withTiming(1, {duration: animDuration});
-    } else {
-      bodyTranslateY.value = withTiming(
-        (SCREEN_HEIGHT - gapInPixels - bottomInsetPadding) *
-          (isFromBottomToTop ? 1 : -1),
-        {duration: animDuration},
-      );
-
-      backOpacity.value = withTiming(0, {duration: animDuration - 50});
-      paginationOpacity.value = withTiming(0, {duration: animDuration - 50});
+      return;
     }
 
-    return () => {
-      clearTimeout(animTimeout.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    bodyTranslateY,
-    backOpacity,
-    animDuration,
-    gapInPixels,
-    isFromBottomToTop,
-    isOpened,
-  ]);
+    bodyTranslateY.value = withTiming(bodyHeight, {duration: animDuration});
+    backOpacity.value = withTiming(0, {duration: animDuration - 50});
+    const timeout = setTimeout(() => setVisible(false), animDuration);
+    return () => clearTimeout(timeout);
+  }, [animDuration, backOpacity, bodyHeight, bodyTranslateY, isOpened]);
 
-  const containerJustifyContent = isFromBottomToTop ? 'flex-end' : 'flex-start';
-  const gapBgColor = isInternetReachable ? '#1162e6' : '#f36f56';
-  const contentBodyConditionStyle = {
-    flex: isFromBottomToTop ? 1 : 0,
-    height: SCREEN_HEIGHT - gapInPixels - bottomInsetPadding,
-  };
+  if (!isVisible) return null;
 
   return (
-    <>
-      {isVisible ? (
-        <GestureDetector
-          gesture={isSwiperActive ? panSimultaneousGestures : panYGesture}>
-          <Animated.View
-            style={[
-              styles.container,
-              {justifyContent: containerJustifyContent},
-            ]}>
-            <Animated.View
-              style={[
-                styles.back,
-                backSpecifiedStyle,
-                animatedBackOpacityStyle,
-              ]}>
-              <BlurView
-                intensity={disableBlur ? 0 : 14}
-                style={StyleSheet.absoluteFillObject}
-              />
-            </Animated.View>
-            <Animated.View
-              style={[
-                styles.gap,
-                {
-                  flexBasis: gapInPixels,
-                  backgroundColor: gapBgColor,
-                },
-                gapSpecifiedStyle,
-              ]}>
-              <TouchableOpacity
-                activeOpacity={1}
-                style={styles.closeArea}
-                onPress={() => {
-                  if (rotateWalletButtonArrow) {
-                    rotateWalletButtonArrow();
-                  }
-                  close();
-                }}
-              />
-            </Animated.View>
-            <Animated.View style={styles.safeArea}>
-              <Animated.View
-                style={[
-                  styles.contentBody,
-                  contentBodyConditionStyle,
-                  contentBodySpecifiedStyle,
-                ]}>
-                {renderBody(
-                  isOpened,
-                  true,
-                  contentBodyAnimDelay,
-                  contentBodyAnimDuration,
-                  animatedContentBodyTranslateStyle,
-                  animatedCardOpacityStyle,
-                  animatedPrevNextCardOpacityStyle,
-                  animatedPaginationOpacityStyle,
-                )}
-              </Animated.View>
-            </Animated.View>
+    <GestureDetector gesture={panGesture}>
+      <Animated.View style={styles.container}>
+        <Animated.View style={[styles.back, backSpecifiedStyle, backStyle]}>
+          <BlurView
+            intensity={disableBlur ? 0 : 14}
+            style={StyleSheet.absoluteFillObject}
+          />
+        </Animated.View>
+        <Animated.View
+          style={[
+            styles.gap,
+            {
+              flexBasis: gapInPixels,
+              backgroundColor: isInternetReachable ? '#1162e6' : '#f36f56',
+            },
+            gapSpecifiedStyle,
+          ]}>
+          <TouchableOpacity
+            activeOpacity={1}
+            style={styles.closeArea}
+            onPress={close}
+          />
+        </Animated.View>
+        <Animated.View style={styles.safeArea}>
+          <Animated.View style={[styles.contentBody, {height: bodyHeight}]}>
+            {renderBody(bodyStyle)}
           </Animated.View>
-        </GestureDetector>
-      ) : (
-        <></>
-      )}
-    </>
+        </Animated.View>
+      </Animated.View>
+    </GestureDetector>
   );
 }
 
@@ -455,6 +144,7 @@ const getStyles = (
       height: screenHeight,
       margin: 0,
       zIndex: 10,
+      justifyContent: 'flex-end',
     },
     back: {
       position: 'absolute',
@@ -473,6 +163,7 @@ const getStyles = (
       width: '100%',
     },
     contentBody: {
+      flex: 1,
       width: '100%',
       backgroundColor: 'transparent',
       zIndex: 1,

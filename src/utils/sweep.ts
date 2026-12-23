@@ -246,7 +246,6 @@ const createRawTxsFromHDWallet = async (
       const rawTx = createTopUpTx(
         inputsWithKeyPairs,
         receiveAddress,
-        0,
         totalBalance,
         unspentsLength,
         'P2PKH',
@@ -391,7 +390,6 @@ export const sweepWIF = async (
       const rawTx = createTopUpTx(
         inputsWithKeyPairs,
         receiveAddress,
-        0,
         totalBalance,
         unspentsLength,
         'P2PKH',
@@ -410,105 +408,6 @@ export const sweepWIF = async (
   }
 };
 
-const sweepAddress = (
-  address: string,
-  keyPair: ECPairInterface,
-  inputScript: string,
-  useTor: boolean = false,
-): Promise<SweptAddress> => {
-  return new Promise(async (resolve, reject) => {
-    const headers = {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    };
-
-    try {
-      const unspents = await fetchResolve(
-        `https://litecoinspace.org/api/address/${address}/utxo`,
-        {
-          method: 'GET',
-          headers,
-        },
-        useTor,
-      );
-
-      if (!unspents && !Array.isArray(unspents)) {
-        reject(
-          'Failed to connect with API Server - try using a VPN. (UTXO Fetch)',
-        );
-        return;
-      }
-      let inputsArr: any[] = [];
-      let addressBalance = 0;
-
-      await Promise.all(
-        unspents.map(async (utxo: any) => {
-          addressBalance += utxo.value;
-
-          const utxoHex = await fetchResolve(
-            `https://litecoinspace.org/api/tx/${utxo.txid}/hex`,
-            {
-              method: 'GET',
-              headers,
-            },
-            useTor,
-          );
-
-          if (!utxoHex) {
-            reject(
-              `Failed to connect with API Server - try using a VPN. (TxHex)`,
-            );
-            return;
-          }
-
-          switch (inputScript) {
-            case 'P2PKH':
-              inputsArr.push(
-                getTxInputData(
-                  utxo.txid,
-                  utxo.vout,
-                  utxoHex,
-                  utxo.value,
-                  false,
-                  inputScript,
-                  keyPair.publicKey,
-                ),
-              );
-              break;
-            case 'P2SH':
-            case 'P2WPKH':
-            case 'P2SH-P2WPKH':
-            case 'P2WSH':
-            case 'P2SH-P2WSH':
-              inputsArr.push(
-                getTxInputData(
-                  utxo.txid,
-                  utxo.vout,
-                  utxoHex,
-                  utxo.value,
-                  true,
-                  inputScript,
-                  keyPair.publicKey,
-                ),
-              );
-              break;
-          }
-        }),
-      );
-
-      resolve({
-        inputsArr,
-        addressBalance,
-        addressUnspentsLength: unspents.length,
-      });
-    } catch (error) {
-      reject('Failed to connect with API Server - try using a VPN.');
-    }
-  });
-};
-
-// NOTE: new endpoint required, the `https://litecoinspace.org/api/address/${address}/utxo-hex`
-// endpoint should return uxto data with the hex value appended to every unspent
 const sweepAddressViaLitecoinspace = (
   address: string,
   keyPair: ECPairInterface,
@@ -587,7 +486,7 @@ const sweepAddressViaLitecoinspace = (
         addressBalance,
         addressUnspentsLength: unspents.length,
       });
-    } catch (error) {
+    } catch {
       reject('Failed to connect with API Server, try using VPN.');
     }
   });
@@ -596,7 +495,6 @@ const sweepAddressViaLitecoinspace = (
 const createTopUpTx = (
   inputsWithKeyPairs: InputWithKeyPair[],
   receiveAddress: string,
-  feeRate: number,
   totalSum: number,
   unspentsLength: number,
   inputScript: string,

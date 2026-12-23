@@ -892,11 +892,10 @@ const NewMain: React.FC<Props> = props => {
       <PlasmaModal
         isOpened={isPinModalOpened}
         close={() => setIsPinModalOpened(false)}
-        isFromBottomToTop={true}
         animDuration={250}
         gapInPixels={0}
         backSpecifiedStyle={plasmaModal_PinModalContent_backSpecifiedStyle}
-        renderBody={(_, __, ___, ____, cardTranslateAnim: any) => (
+        renderBody={cardTranslateAnim => (
           <PinModalContent
             cardTranslateAnim={cardTranslateAnim}
             close={() => setIsPinModalOpened(false)}

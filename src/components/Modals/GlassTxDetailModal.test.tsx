@@ -66,7 +66,6 @@ jest.mock('../glassTxRowOverlay', () => {
 jest.mock('../captureViewImage', () => ({
   captureViewImage: async () => ({image: {}, dispose: jest.fn()}),
 }));
-jest.mock('./PlasmaModal', () => ({SWIPE_CARDS_ANIM_DURATION: 200}));
 jest.mock('./GlassTxDetailContent', () => 'DetailContent');
 jest.mock('./glassModalShader', () => ({
   prepareTxGlass: jest.fn(async () => ({dispose: jest.fn()})),

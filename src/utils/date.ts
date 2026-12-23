@@ -49,22 +49,6 @@ export const formatTime = (time: number) => {
   });
 };
 
-export const formatMonths = (date: number) => {
-  const state = store.getState();
-  const {languageTag} = state.settings;
-  const jsDate = new Date(date);
-  const time = new Date();
-
-  if (jsDate.getFullYear() === time.getFullYear()) {
-    return jsDate.toLocaleDateString(languageTag, {month: 'long'});
-  }
-
-  return jsDate.toLocaleDateString(languageTag, {
-    month: 'long',
-    year: 'numeric',
-  });
-};
-
 export const formatTxDate = (timestampInSec: number) => {
   const state = store.getState();
   const {languageTag} = state.settings;

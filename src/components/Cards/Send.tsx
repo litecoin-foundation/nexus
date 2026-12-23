@@ -476,7 +476,6 @@ const Send = forwardRef<URIHandlerRef, Props>((props, ref) => {
     dispatch(updateSendAddress(address));
     dispatch(updateSendDomain(addressDomain));
     dispatch(updateSendLabel(description));
-    // dispatch(updateSendFee(recommendedFeeInSatsVByte));
 
     navigation.navigate('ConfirmSend', {
       sendAll,
@@ -520,13 +519,12 @@ const Send = forwardRef<URIHandlerRef, Props>((props, ref) => {
     <PlasmaModal
       isOpened={modalVisible}
       close={closeManualSelectionModal}
-      isFromBottomToTop={true}
       animDuration={250}
       gapInPixels={SCREEN_HEIGHT * 0.15}
       backSpecifiedStyle={{backgroundColor: 'transparent'}}
       gapSpecifiedStyle={{backgroundColor: 'transparent'}}
       disableBlur={false}
-      renderBody={(_, __, ___, ____, cardTranslateAnim) => (
+      renderBody={cardTranslateAnim => (
         <SelectCoinsModalContent
           close={closeManualSelectionModal}
           cardTranslateAnim={cardTranslateAnim}

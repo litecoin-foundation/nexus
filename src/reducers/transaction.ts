@@ -133,7 +133,7 @@ const getPriceOnDate = (
   timestamp: number,
   torEnabled: boolean,
 ): Promise<number | null> => {
-  return new Promise(async (resolve, reject) => {
+  return new Promise(async resolve => {
     try {
       const res = await fetchResolve(
         'https://api.nexuswallet.com/api/prices/dateprice',
@@ -153,10 +153,9 @@ const getPriceOnDate = (
       if (res && res.hasOwnProperty('datePrice')) {
         resolve(res.datePrice);
       } else {
-        // NOTE: resolve null so this request won't break math for the TransactionList
         resolve(null);
       }
-    } catch (error) {
+    } catch {
       resolve(null);
     }
   });
@@ -354,113 +353,6 @@ export const sendConvertWithPsbt =
       throw error;
     }
   };
-
-export const sendConvertWithCoinControl = async (
-  amount: number,
-  destination: 'regular' | 'private',
-) => {
-  try {
-    // new destination address
-    const type =
-      destination === 'private'
-        ? AddressType.MWEB
-        : AddressType.UNUSED_WITNESS_PUBKEY_HASH;
-    const destinationAddress = await newLndAddress({type});
-
-    if (!destinationAddress || destinationAddress === undefined) {
-      throw new Error('No destination address!');
-    }
-
-    // lookup utxos
-    const listUnspentResponse = await walletKitListUnspent({});
-
-    if (!listUnspentResponse || !listUnspentResponse.utxos) {
-      throw new Error('Invalid response from ListUnspent');
-    }
-    const {utxos} = listUnspentResponse;
-
-    // filter mweb and non mweb utxos, sort by largest
-    // coin selection will use first largest available
-    const mwebUtxos = utxos
-      .filter(utxo => utxo.addressType === AddressType.MWEB)
-      .sort((a, b) => Number(b.amountSat) - Number(a.amountSat));
-    const nonMwebUtxos = utxos
-      .filter(utxo => utxo.addressType !== AddressType.MWEB)
-      .sort((a, b) => Number(b.amountSat) - Number(a.amountSat));
-
-    const sourceUtxos = destination === 'private' ? nonMwebUtxos : mwebUtxos;
-    const targetAmount = BigInt(amount);
-
-    // Select only enough UTXOs to cover the amount (not all of them)
-    const selectedOutpoints: OutPoint[] = [];
-    let totalSelected = BigInt(-2000); // fee buffer
-
-    for (const utxo of sourceUtxos) {
-      if (!utxo.outpoint) {
-        continue;
-      }
-      selectedOutpoints.push(utxo.outpoint);
-      totalSelected += utxo.amountSat;
-
-      if (totalSelected >= targetAmount) {
-        break;
-      }
-    }
-
-    if (selectedOutpoints.length < 1) {
-      throw new Error('Outpoints empty!');
-    }
-
-    if (totalSelected < targetAmount) {
-      throw new Error(
-        `Insufficient funds: need ${targetAmount}, have ${totalSelected}`,
-      );
-    }
-
-    if (destination === 'private') {
-      // Regular -> MWEB: use FundPsbt with selected outpoints
-      const psbt = await walletKitFundPsbt({
-        template: {
-          case: 'raw',
-          value: {
-            inputs: selectedOutpoints as any,
-            outputs: {
-              [destinationAddress.address]: targetAmount,
-            },
-          },
-        },
-        fees: {
-          case: 'targetConf',
-          value: 3,
-        },
-        changeType: ChangeAddressType.UNSPECIFIED,
-      });
-
-      const signedPsbt = await walletKitFinalizePsbt({
-        fundedPsbt: psbt.fundedPsbt,
-      });
-
-      if (!signedPsbt || !signedPsbt.rawFinalTx) {
-        throw new Error('Failed to finalize PSBT: rawFinalTx is undefined');
-      }
-
-      const txHex = Buffer.from(signedPsbt.rawFinalTx).toString('hex');
-      const txid = await publishTransaction(txHex);
-      return {txid};
-    } else {
-      // MWEB -> Regular: use sendCoins with selected MWEB outpoints
-      const txid = await sendCoins({
-        addr: destinationAddress.address,
-        amount: targetAmount,
-        outpoints: selectedOutpoints,
-        label: ' ',
-      });
-      return txid;
-    }
-  } catch (error) {
-    throw new Error(String(error));
-  }
-};
 
 const changeEndianness = (string: string) => {
   const result = [];
@@ -835,7 +727,7 @@ export const getTransactions = (): AppThunk => async (dispatch, getState) => {
         ) {
           try {
             await publishTransaction(tx.rawTxHex, torEnabled);
-          } catch (error) {
+          } catch {
             console.log('remove tx');
           }
         }
@@ -980,7 +872,6 @@ export const sendOnchainPayment =
     address: string,
     amount: number,
     label: string | undefined = undefined,
-    fee: number | undefined = undefined,
   ): AppThunk<Promise<string>> =>
   (dispatch, getState) => {
     return new Promise(async (resolve, reject) => {
@@ -997,7 +888,7 @@ export const sendOnchainPayment =
             const response = await sendCoins({
               sendAll: true,
               addr: address,
-              satPerVbyte: fee ? BigInt(fee) : undefined,
+              satPerVbyte: undefined,
               // Set ghost label if it's undefined in order to prevent default labeling
               label: label || ' ',
             });
@@ -1007,7 +898,7 @@ export const sendOnchainPayment =
             const response = await sendCoins({
               addr: address,
               amount: BigInt(amount),
-              satPerVbyte: fee ? BigInt(fee) : undefined,
+              satPerVbyte: undefined,
               // Set ghost label if it's undefined in order to prevent default labeling
               label: label || ' ',
             });
@@ -1057,8 +948,6 @@ export const sendAllOnchainPayment =
 export const sendOnchainWithCoinSelectionPayment = (
   address: string,
   amount: number,
-  label: string | undefined = undefined,
-  fee: number | undefined = undefined,
   coinSelectionUtxos: Utxo[],
 ): Promise<string> => {
   return new Promise(async (resolve, reject) => {

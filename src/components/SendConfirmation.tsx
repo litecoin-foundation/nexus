@@ -131,9 +131,6 @@ const SendConfirmation: React.FC<Props> = props => {
           txid = await sendOnchainWithCoinSelectionPayment(
             toAddress,
             Math.trunc(amount),
-            // Set ghost label if it's undefined in order to prevent default labeling
-            label || ' ',
-            undefined,
             coinSelectionUtxos,
           );
         } else {
@@ -272,11 +269,10 @@ const SendConfirmation: React.FC<Props> = props => {
         close={() => {
           setIsPinModalOpened(false);
         }}
-        isFromBottomToTop={true}
         animDuration={250}
         gapInPixels={0}
         backSpecifiedStyle={{backgroundColor: 'rgba(19,58,138, 0.6)'}}
-        renderBody={(_, __, ___, ____, cardTranslateAnim: any) => (
+        renderBody={cardTranslateAnim => (
           <PinModalContent
             cardTranslateAnim={cardTranslateAnim}
             close={() => setIsPinModalOpened(false)}

@@ -63,10 +63,6 @@ export const popupScheduleSlice = createSlice({
   name: 'popupschedule',
   initialState,
   reducers: {
-    setPopups: (state, action: PayloadAction<IPopup[]>) => ({
-      ...state,
-      popups: action.payload,
-    }),
     addPopup: (state, action: PayloadAction<IPopup>) => ({
       ...state,
       popups: [...state.popups, action.payload],
@@ -74,17 +70,6 @@ export const popupScheduleSlice = createSlice({
     removePopup: (state, action: PayloadAction<number>) => ({
       ...state,
       popups: state.popups.filter((_, index) => index !== action.payload),
-    }),
-    markPopupFired: (
-      state,
-      action: PayloadAction<{index: number; firedAt: number}>,
-    ) => ({
-      ...state,
-      popups: state.popups.map((popup, index) =>
-        index === action.payload.index
-          ? {...popup, isFired: true, firedAt: action.payload.firedAt}
-          : popup,
-      ),
     }),
   },
   extraReducers: builder => {
@@ -94,8 +79,7 @@ export const popupScheduleSlice = createSlice({
   },
 });
 
-export const {setPopups, addPopup, removePopup, markPopupFired} =
-  popupScheduleSlice.actions;
+export const {addPopup, removePopup} = popupScheduleSlice.actions;
 
 // thunks
 export const firePopup =
@@ -120,7 +104,6 @@ export const firePopup =
       .sort((a, b) => a.popup.priority - b.popup.priority);
 
     if (duePopups.length > 0) {
-      // dispatch(markPopupFired({index: duePopups[0].index, firedAt: now}));
       dispatch(removePopup(duePopups[0].index));
       return duePopups[0].popup;
     }

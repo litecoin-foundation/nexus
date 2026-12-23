@@ -1,7 +1,6 @@
 import {createAction, createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {PURGE} from 'redux-persist';
 import {AppThunk} from './types';
-import {decodeBIP21} from '../utils/bip21';
 import qs from 'qs';
 
 // types
@@ -50,8 +49,6 @@ export function decodeAppDeeplink(deeplink: string): IDeeplinkDecoded {
           screen = 'VerifyOTP';
           break;
         default:
-          // stack = 'OnboardingStack';
-          // screen = 'Initial';
           stack = 'NewWalletStack';
           screen = 'Main';
           break;
@@ -69,7 +66,6 @@ export const setDeeplink =
   (link: string): AppThunk =>
   dispatch => {
     try {
-      // decodeAppDeeplink(link);
       dispatch(setDeeplinkAction(link));
     } catch (error) {
       console.error(error);

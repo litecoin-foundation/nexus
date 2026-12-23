@@ -57,11 +57,10 @@ const TOSCheckModal: React.FC<Props> = ({isVisible, close, onContinue}) => {
       <PlasmaModal
         isOpened={showModal}
         close={handleClose}
-        isFromBottomToTop={true}
         animDuration={250}
         gapInPixels={0}
         backSpecifiedStyle={styles.semiBlackBackground}
-        renderBody={(_, __, ___, ____, cardTranslateAnim) => (
+        renderBody={cardTranslateAnim => (
           <Animated.View style={[styles.modal, cardTranslateAnim]}>
             <View style={styles.titleContainer}>
               <TranslateText

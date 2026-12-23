@@ -245,27 +245,6 @@ export function calculateMWEBFee(
 }
 
 /**
- * Calculate total transaction fee (regular + MWEB)
- * Based on CFeeRate::GetTotalFee() from Litecoin Core
- *
- * IMPORTANT: The fee calculation appears to work as follows:
- * - For peg-out: The total fee is split between regular (vsize) and MWEB weight
- * - The actual fee paid is not simply regular_fee + mweb_fee
- */
-export function calculateTotalFee(
-  virtualSizeBytes: number,
-  mwebWeight: number,
-  feeRateSatsPerVB: number = 1,
-  mwebFeeRate: number = MWEB_CONSTANTS.DEFAULT_MWEB_FEE_RATE,
-): number {
-  // For transactions with both regular and MWEB components,
-  // the fee appears to be calculated as a weighted combination
-  const regularFee = virtualSizeBytes * feeRateSatsPerVB;
-  const mwebFee = calculateMWEBFee(mwebWeight, mwebFeeRate);
-  return regularFee + mwebFee;
-}
-
-/**
  * Main function to estimate transaction size and fees for MWEB transactions
  *
  * @param transaction Transaction details

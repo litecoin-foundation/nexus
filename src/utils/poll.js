@@ -40,8 +40,3 @@ export const stopAllPollers = () => {
   });
   activePollers.clear();
 };
-
-// Get count of active pollers (for debugging)
-export const getActivePollerCount = () => {
-  return activePollers.size;
-};

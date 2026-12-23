@@ -48,7 +48,6 @@ import {onFirstFrame, type CanvasHandle} from '../onFirstFrame';
 import {useModalSnapshot} from './useModalSnapshot';
 import {prepareTxGlass, txGlassShader} from './glassModalShader';
 import {WalletCanvasesContext} from '../glassChromeFeeds';
-import {SWIPE_CARDS_ANIM_DURATION} from './PlasmaModal';
 import GlassTxDetailContent from './GlassTxDetailContent';
 import {SHEET_BACKGROUND} from '../GlassTxRows';
 import {useGlassTxRowLayer} from '../GlassTxRowLayer';
@@ -58,6 +57,13 @@ import {
 } from '../LiquidGlassBackdrop';
 import {IDisplayedTx} from '../../reducers/transaction';
 import {ScreenSizeContext} from '../../context/screenSize';
+
+const SWIPE_CARDS_ANIM_DURATION =
+  Platform.OS === 'android' && Platform.Version <= 31
+    ? 350
+    : Platform.OS === 'android'
+      ? 250
+      : 200;
 
 const DIM_COLOR = 'rgba(0, 0, 0, 0.25)';
 // Let the native compositor fade the content under the page control without

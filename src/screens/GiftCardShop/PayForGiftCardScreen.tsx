@@ -252,11 +252,10 @@ const PayForGiftCardScreen: React.FC<PayForGiftCardScreenProps> = ({
         close={() => {
           setIsPinModalOpened(false);
         }}
-        isFromBottomToTop={true}
         animDuration={250}
         gapInPixels={0}
         backSpecifiedStyle={styles.modalBackdrop}
-        renderBody={(_, __, ___, ____, cardTranslateAnim: any) => (
+        renderBody={cardTranslateAnim => (
           <PinModalContent
             cardTranslateAnim={cardTranslateAnim}
             close={() => setIsPinModalOpened(false)}

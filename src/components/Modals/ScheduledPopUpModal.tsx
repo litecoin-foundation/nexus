@@ -110,11 +110,10 @@ const ScheduledPopUpModal: React.FC<Props> = ({blocked, onGoToScreen}) => {
       <PlasmaModal
         isOpened={isVisible}
         close={close}
-        isFromBottomToTop={true}
         animDuration={250}
         gapInPixels={0}
         backSpecifiedStyle={styles.semiBlackBackground}
-        renderBody={(_, __, ___, ____, cardTranslateAnim) => (
+        renderBody={cardTranslateAnim => (
           <Animated.View style={[styles.modal, cardTranslateAnim]}>
             <View style={styles.closeButtonContainer}>
               <GreyRoundButton onPress={() => close()} />

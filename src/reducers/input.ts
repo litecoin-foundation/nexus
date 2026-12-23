@@ -12,7 +12,6 @@ interface IInputState {
     toDomain: string;
     label: string;
     amount: number;
-    fee: number | null;
   };
   convert: {
     regularAmount: string;
@@ -31,7 +30,6 @@ const initialState = {
     toDomain: '',
     label: '',
     amount: 0,
-    fee: null,
   },
   convert: {
     regularAmount: '',
@@ -50,7 +48,6 @@ export const updateSendAddress = createAction<string>(
 );
 export const updateSendDomain = createAction<string>('input/updateSendDomain');
 export const updateSendLabel = createAction<string>('input/updateSendLabel');
-// const updateSendFeeAction = createAction<number>('input/updateFeeAction');
 export const updateRegularAmountAction = createAction<string>(
   'input/updateRegularAmountAction',
 );
@@ -204,7 +201,6 @@ export const inputSlice = createSlice({
         toDomain: '',
         label: '',
         amount: 0,
-        fee: 0,
       },
       convert: {
         regularAmount: '',

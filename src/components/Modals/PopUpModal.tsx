@@ -61,12 +61,11 @@ const PopUpModal: React.FC<Props> = props => {
       <PlasmaModal
         isOpened={isVisible}
         close={close}
-        isFromBottomToTop={true}
         animDuration={250}
         gapInPixels={0}
         backSpecifiedStyle={styles.semiBlackBackground}
         disableBlur={disableBlur}
-        renderBody={(_, __, ___, ____, cardTranslateAnim) => (
+        renderBody={cardTranslateAnim => (
           <Animated.View style={[styles.modal, cardTranslateAnim]}>
             <View style={styles.titleContainer}>
               {title ? (
