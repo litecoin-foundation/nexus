@@ -81,7 +81,7 @@
     "react-native-linear-gradient": "2.8.3",
     "react-native-localize": "3.4.1",
     "react-native-mmkv": "4.3.1",
-    "react-native-nitro-bsx": "git+https://github.com/basicswap/react-native-nitro-bsx.git#86a2da07469cef317b286f414e4c095a55e18db7",
+    "react-native-nitro-bsx": "git+https://github.com/basicswap/react-native-nitro-bsx.git#ec8ea3630e4f7acf0a1e97a421e773e5aa8cb5c7",
     "react-native-nitro-jade": "0.0.2",
     "react-native-nitro-lndltc": "0.0.6",
     "react-native-nitro-modules": "0.35.4",
