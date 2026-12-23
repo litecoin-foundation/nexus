@@ -35,7 +35,6 @@ const screen = {
   width: 375,
   height: 667,
   isDeviceRotated: false,
-  testDeviceHeaderHeight: 0,
 };
 
 it('moves all hit targets with the row and keeps Sell untappable until the split', () => {

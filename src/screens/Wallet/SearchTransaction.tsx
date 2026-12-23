@@ -273,7 +273,6 @@ const SearchTransaction: React.FC<Props> = props => {
   const card = useDerivedValue(() =>
     getTopHalfCard(containerTop.value, SCREEN_HEIGHT, insets.top),
   );
-  const cardHeight = useDerivedValue(() => card.value.height);
 
   const containerStyle = useAnimatedStyle(() => ({
     transform: [{translateY: containerTop.value - bandHeight}],
@@ -425,9 +424,6 @@ const SearchTransaction: React.FC<Props> = props => {
           onBack={closeSearch}
           fadeStyle={headerFadeStyle}
           screenWidth={SCREEN_WIDTH}
-          screenHeight={SCREEN_HEIGHT}
-          online={online}
-          cardHeight={cardHeight}
           privateOnly={privateOnly}
           onTogglePrivate={togglePrivate}
           interactive={!isTxDetailModalOpened && !closing}
@@ -439,9 +435,7 @@ const SearchTransaction: React.FC<Props> = props => {
           isOpened={isTxDetailModalOpened}
           close={closeTxDetailModal}
           transaction={selectedTransaction}
-          // The shown list is filtered, so the store indices the pager walks
-          // would jump to transactions the filter hides: one card, exactly what
-          // isSwiperActive={false} gave the modal this replaced.
+          // Paging by store index would include transactions hidden by the filter.
           txsNum={1}
           setTransactionIndex={setTransactionIndex}
           swipeToPrevTx={noSwipe}

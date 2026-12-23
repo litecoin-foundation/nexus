@@ -40,7 +40,6 @@ const screenSize = {
   width: 375,
   height: 812,
   isDeviceRotated: false,
-  testDeviceHeaderHeight: 103,
 };
 
 const offer = (id: string, amount_receive: string) => ({

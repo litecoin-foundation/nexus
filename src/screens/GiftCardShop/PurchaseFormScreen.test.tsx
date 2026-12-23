@@ -87,7 +87,6 @@ it('keeps the segmented amounts selectable and the purchase button gated by the 
         width: 375,
         height: 667,
         isDeviceRotated: false,
-        testDeviceHeaderHeight: 80,
       }}>
       <PurchaseFormScreen
         navigation={{navigate: jest.fn()}}
@@ -132,7 +131,6 @@ it('keeps the custom amount directly editable and in sync with presets and valid
         width: 375,
         height: 667,
         isDeviceRotated: false,
-        testDeviceHeaderHeight: 80,
       }}>
       <PurchaseFormScreen
         navigation={{navigate: jest.fn()}}

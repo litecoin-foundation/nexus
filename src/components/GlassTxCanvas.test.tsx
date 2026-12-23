@@ -68,7 +68,6 @@ jest.mock('react-native-skia', () => ({
 }));
 jest.mock('./capsuleShadowImage', () => ({getCapsuleShadowImage: () => null}));
 jest.mock('./cardUnderlay', () => ({
-  useCardUnderlayValue: () => null,
   useNativeCardBackdrop: () => ({value: {filter: 'previous wallet card'}}),
 }));
 jest.mock('./GlassBalanceGraphics', () => ({
@@ -243,7 +242,6 @@ it('tracks the same header shift as the native form, including the scan notice a
     height: 850,
     width: 400,
     isDeviceRotated: false,
-    testDeviceHeaderHeight: 103,
   };
   const {root} = render(
     <ScreenSizeContext.Provider value={size}>

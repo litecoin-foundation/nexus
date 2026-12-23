@@ -27,7 +27,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {useSwapIcons} from './BasicSwap/SwapSkiaRows';
 import ProgressiveEdgeBlur from './ProgressiveEdgeBlur';
-import {useCardUnderlayValue, useNativeCardBackdrop} from './cardUnderlay';
+import {useNativeCardBackdrop} from './cardUnderlay';
 import {getCapsuleShadowImage} from './capsuleShadowImage';
 import {
   getShopListTop,
@@ -137,7 +137,7 @@ interface Props {
   mainSheetsTranslationY: SharedValue<number>;
   txListScrollY: SharedValue<number>;
   listHeaderOffset: SharedValue<number>;
-  // False while a card is open — the band shows the card's underlay instead.
+  // While a card is open, the bar samples its native texture.
   showTxList: boolean;
   showWallet: boolean;
   // Shop rows follow the animated bottom edge of the gradient header.
@@ -443,30 +443,8 @@ const GlassTxCanvas: React.FC<Props> = props => {
     interpolate(hideProgress.value, [0, 1], [1, 0], Extrapolation.CLAMP),
   );
 
-  // open card's skia content, drawn here so the glass refracts it live
-  const underlayEntry = useCardUnderlayValue();
   const nativeBackdrop = useNativeCardBackdrop();
-  const underlay = underlayEntry?.node ?? null;
-  const underlayCoversCard = underlayEntry?.coversCard === true;
   const cardTopInSheet = SCREEN_HEIGHT * DRAG_STRIP_HEIGHT_RATIO;
-  // card coordinates -> canvas coordinates
-  const underlayTransform = useDerivedValue(() => [
-    {translateY: mainSheetsTranslationY.value + cardTopInSheet - canvasTop},
-  ]);
-  // The plain underlay runs through the band once, including translucent
-  // content. Only the gradient-masked frost draws another copy.
-  const underlayClip = useDerivedValue(() => {
-    const top = Math.max(
-      0,
-      mainSheetsTranslationY.value + cardTopInSheet - canvasTop,
-    );
-    return Skia.XYWHRect(0, top, SCREEN_WIDTH, Math.max(0, bandBottom - top));
-  });
-  const underlayContent = underlay ? (
-    <Group opacity={cardSwapOpacity}>
-      <Group transform={underlayTransform}>{underlay}</Group>
-    </Group>
-  ) : null;
 
   // Reuse the shader builder and canvas blur; the prepared card texture only
   // needs its offset and opacity updated during transitions.
@@ -487,7 +465,7 @@ const GlassTxCanvas: React.FC<Props> = props => {
   // Keep the filter independent of the list sheet's animated translation
   // until it actually has a native texture to move.
   const nativeOffsetY = useDerivedValue(() =>
-    showWallet && !underlayCoversCard && nativeBackdrop.value
+    showWallet && nativeBackdrop.value
       ? (mainSheetsTranslationY.value + cardTopInSheet - canvasTop) * pixelRatio
       : 0,
   );
@@ -514,8 +492,7 @@ const GlassTxCanvas: React.FC<Props> = props => {
       return emptyGlassFilter;
     }
     const capsule = [x, y, width, height];
-    const snapshot =
-      showWallet && !underlayCoversCard ? nativeBackdrop.value : null;
+    const snapshot = showWallet ? nativeBackdrop.value : null;
     const opacity = snapshot
       ? Math.min(1, Math.max(0, cardSwapOpacity.value))
       : 0;
@@ -548,30 +525,22 @@ const GlassTxCanvas: React.FC<Props> = props => {
     ];
   });
 
-  // the glass needs opaque pixels beneath it: rows on the wallet, the card's
-  // underlay while a card is open. a full-card underlay gets a solid backing;
-  // rows bring theirs inside the fade so it never pops; partial underlays
-  // leave the band clear or they'd cover the native card sliding through it
-  const fullCardUnderlay = underlay !== null && underlayCoversCard;
+  // The rows carry their own background through the fade. Keep the band
+  // clear while a native card slides behind the bar.
   const sceneContent = (
     <>
       {!showWallet && (!swapForm || showShop) ? (
-        <Rect rect={bandClip} color={SHEET_BACKGROUND} />
-      ) : null}
-      {showWallet && fullCardUnderlay ? (
         <Rect rect={bandClip} color={SHEET_BACKGROUND} />
       ) : null}
       {!sliding && showTxList ? (
         <Group clip={walletClip} transform={walletMotion}>
           {rowsNode ? (
             <>
-              {!fullCardUnderlay ? (
-                <Rect
-                  rect={bandClip}
-                  color={SHEET_BACKGROUND}
-                  opacity={cardSwapOpacity}
-                />
-              ) : null}
+              <Rect
+                rect={bandClip}
+                color={SHEET_BACKGROUND}
+                opacity={cardSwapOpacity}
+              />
               <Group clip={listClip}>
                 <Group transform={contentTransform}>
                   {rowsNode}
@@ -621,14 +590,10 @@ const GlassTxCanvas: React.FC<Props> = props => {
           <Rect rect={swapClip} color={SHEET_BACKGROUND} opacity={swapCover} />
         </Group>
       ) : null}
-      {showWallet && underlayContent ? (
-        <Group clip={underlayClip}>{underlayContent}</Group>
-      ) : null}
     </>
   );
 
-  const hasContent =
-    !!swapForm || showShop || showTxList || (showWallet && !!underlayContent);
+  const hasContent = !!swapForm || showShop || showTxList;
   const styles = getStyles(SCREEN_WIDTH, canvasTop, bandBottom);
 
   return (

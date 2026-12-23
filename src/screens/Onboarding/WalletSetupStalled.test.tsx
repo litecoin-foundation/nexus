@@ -25,7 +25,6 @@ const size = {
   height: 812,
   width: 375,
   isDeviceRotated: false,
-  testDeviceHeaderHeight: 103,
 };
 
 const slice = (name: string, initialState: object) =>

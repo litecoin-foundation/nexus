@@ -63,7 +63,6 @@ const mockScreenSize = {
   width: 375,
   height: 812,
   isDeviceRotated: false,
-  testDeviceHeaderHeight: 103,
 };
 
 const mockNavigation = {

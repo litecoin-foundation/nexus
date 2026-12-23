@@ -23,7 +23,6 @@ import NativeCardBackdrop from './NativeCardBackdrop';
 
 export const SHEET_FOLD_ANIM_MS = 200;
 export const SHEET_TOP_RADIUS_RATIO = 0.03;
-export const CARD_SWAP_SETTLE_MS = 600;
 
 interface Props {
   txViewComponent: React.ReactNode;
@@ -34,7 +33,7 @@ interface Props {
   headerComponent: React.ReactNode;
   mainSheetsTranslationY: SharedValue<number>;
   mainSheetsTranslationYStart: SharedValue<number>;
-  // card swap fade, shared with the glass canvas's underlay copy
+  // The native card and the bar's backdrop fade together.
   cardOpacity: SharedValue<number>;
   folded: boolean;
   foldUnfold: (isFolded: boolean) => void;

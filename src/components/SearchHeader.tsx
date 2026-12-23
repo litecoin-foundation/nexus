@@ -1,24 +1,12 @@
 import React, {useContext, useMemo, useState} from 'react';
 import {Image, Pressable, StyleSheet, View} from 'react-native';
-import Animated, {SharedValue} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import {useTranslation} from 'react-i18next';
 
-import GlassHeaderSurface from './GlassHeaderSurface';
 import TranslateText from './TranslateText';
 import {GlassHeaderRects} from './glassSearchLayout';
 import {ScreenSizeContext} from '../context/screenSize';
 
-// The search screen's own header, the same arrangement NewMain has with
-// MainHeader: the navigator's header for this route stays mounted but blank,
-// and everything visible is drawn here. That is what lets the back button and
-// the private toggle be glass — they need to sit on rects the Skia canvas
-// knows about, which a navigator-supplied headerLeft/headerRight cannot do.
-//
-// Neither pill paints its own surface: GlassHeaderSurface, the first child
-// here, draws the lens under both, so the rest is icon, text and touch only.
-// The toggle, switched on, is the exception: it turns solid white.
-
-const ENABLE_GLASS = false;
 export const FLAT_PILL_COLOR = '#8FBCFB80';
 const ACTIVE_PILL_COLOR = '#ffffff';
 const ACTIVE_LABEL_COLOR = '#2C72FF';
@@ -36,9 +24,6 @@ interface Props {
   // detail sheet is up.
   fadeStyle: any;
   screenWidth: number;
-  screenHeight: number;
-  online: boolean;
-  cardHeight: SharedValue<number>;
   privateOnly: boolean;
   onTogglePrivate: () => void;
   interactive: boolean;
@@ -50,9 +35,6 @@ const SearchHeader: React.FC<Props> = props => {
     onBack,
     fadeStyle,
     screenWidth,
-    screenHeight,
-    online,
-    cardHeight,
     privateOnly,
     onTogglePrivate,
     interactive,
@@ -69,28 +51,10 @@ const SearchHeader: React.FC<Props> = props => {
   const toggleRight = rects.dropdown.x + rects.dropdown.width;
   const [toggleWidth, setToggleWidth] = useState(rects.dropdown.width);
   const toggleX = toggleRight - toggleWidth;
-  const glassRects = useMemo(
-    () => ({
-      ...rects,
-      dropdown: {...rects.dropdown, x: toggleX, width: toggleWidth},
-    }),
-    [rects, toggleX, toggleWidth],
-  );
-
   return (
     <Animated.View
       style={[styles.host, fadeStyle]}
       pointerEvents={interactive ? 'box-none' : 'none'}>
-      {ENABLE_GLASS ? (
-        <GlassHeaderSurface
-          screenWidth={screenWidth}
-          screenHeight={screenHeight}
-          online={online}
-          cardHeight={cardHeight}
-          rects={glassRects}
-        />
-      ) : null}
-
       <Pressable
         onPress={onBack}
         style={({pressed}) => [
@@ -102,7 +66,7 @@ const SearchHeader: React.FC<Props> = props => {
             height: rects.back.height,
             borderRadius: rects.back.height / 2,
           },
-          ENABLE_GLASS ? null : styles.flatPill,
+          styles.flatPill,
           pressed ? styles.pressed : null,
         ]}>
         <Image
@@ -147,11 +111,7 @@ const SearchHeader: React.FC<Props> = props => {
             height: rects.dropdown.height,
             borderRadius: rects.dropdown.height / 2,
           },
-          privateOnly
-            ? styles.activePill
-            : ENABLE_GLASS
-              ? null
-              : styles.flatPill,
+          privateOnly ? styles.activePill : styles.flatPill,
           pressed ? styles.pressed : null,
         ]}>
         <TranslateText
