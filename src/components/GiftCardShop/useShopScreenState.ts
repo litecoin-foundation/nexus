@@ -92,12 +92,6 @@ export const useShopScreenState = (params: Params): ShopScreenState => {
   const wishlistBrands = useAppSelector(
     (state: any) => state.nexusshopaccount.wishlistBrands,
   );
-  const wishlistLoading = useAppSelector(
-    (state: any) => state.nexusshopaccount.loading,
-  );
-  const reduxGiftCards = useAppSelector(
-    (state: any) => state.nexusshopaccount.giftCards,
-  );
   const loggedIn = !!(account && account.isLoggedIn);
   const shopUserEmail = account && account.email;
   const userCountry = account?.userCountry || getCountry();
@@ -192,8 +186,6 @@ export const useShopScreenState = (params: Params): ShopScreenState => {
     useState<PendingGiftCardPurchase[]>(pendingCardsCache);
   const [cardsLoading, setCardsLoading] = useState(!hadCards);
   const [cardsError, setCardsError] = useState<string | null>(null);
-  const reduxGiftCardsRef = useRef(reduxGiftCards);
-  reduxGiftCardsRef.current = reduxGiftCards;
   const hasCards = useRef(hadCards);
   useEffect(() => {
     brandsCache = brands;
@@ -217,19 +209,7 @@ export const useShopScreenState = (params: Params): ShopScreenState => {
       setPendingGiftCards(prev =>
         JSON.stringify(prev) === JSON.stringify(pending) ? prev : pending,
       );
-      // the drawer's stats read redux; preserve favoured like the old hook
-      dispatch(
-        setGiftCards(
-          cards.map(card => ({
-            ...card,
-            favoured:
-              reduxGiftCardsRef.current?.find(
-                (existing: GiftCard & {favoured?: boolean}) =>
-                  existing.id === card.id,
-              )?.favoured ?? false,
-          })),
-        ),
-      );
+      dispatch(setGiftCards(cards));
     } catch (err) {
       setCardsError(
         err instanceof Error ? err.message : 'Failed to fetch gift cards',
@@ -372,9 +352,7 @@ export const useShopScreenState = (params: Params): ShopScreenState => {
     loading:
       section === 'my-cards'
         ? cardsLoading
-        : section === 'wishlist'
-          ? wishlistLoading
-          : brandsLoading,
+        : section !== 'wishlist' && brandsLoading,
     error:
       section === 'my-cards'
         ? cardsError

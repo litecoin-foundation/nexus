@@ -73,7 +73,6 @@ const VerifyOTP: React.FC<VerifyOTPProps> = ({route}) => {
   const account = useAppSelector(
     (state: any) => state.nexusshopaccount.account,
   );
-  const [loading] = useState(false);
   const {uniqueId} = useAppSelector((state: any) => state.onboarding);
 
   const validateOtpCode = useCallback((code: string): boolean => {
@@ -301,8 +300,7 @@ const VerifyOTP: React.FC<VerifyOTPProps> = ({route}) => {
     setShowMaxAttemptsModal(false);
   }, []);
 
-  const isButtonDisabled =
-    loading || !validateOtpCode(otpCode) || failedAttempts >= 3;
+  const isButtonDisabled = !validateOtpCode(otpCode) || failedAttempts >= 3;
 
   const submitButton = useMemo(
     () => (
@@ -311,10 +309,9 @@ const VerifyOTP: React.FC<VerifyOTPProps> = ({route}) => {
         textDomain="nexusShop"
         onPress={() => handleVerifyOTP()}
         disabled={isButtonDisabled}
-        loading={loading}
       />
     ),
-    [isButtonDisabled, loading, handleVerifyOTP],
+    [isButtonDisabled, handleVerifyOTP],
   );
 
   const secondaryButton = useMemo(
@@ -325,10 +322,10 @@ const VerifyOTP: React.FC<VerifyOTPProps> = ({route}) => {
         onPress={handleSendOTP}
         seconds={resendCountdown}
         totalSeconds={RESEND_COOLDOWN_SECONDS}
-        disabled={loading || isResending}
+        disabled={isResending}
       />
     ),
-    [loading, isResending, handleSendOTP, resendCountdown],
+    [isResending, handleSendOTP, resendCountdown],
   );
 
   return (

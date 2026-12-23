@@ -82,19 +82,6 @@ export interface GiftCard {
   logo_url?: string;
 }
 
-export interface GiftCardInApp {
-  id: string;
-  brand: string;
-  redeemUrl?: string;
-  redeemCode?: string;
-  pin?: string;
-  faceValue: FaceValue;
-  expirationDate: string;
-  purchasedAt: string;
-  status: 'active' | 'redeemed' | 'cancelled' | 'expired';
-  favoured: boolean;
-}
-
 export interface PurchaseRequest {
   brand: string;
   amount: number;
@@ -199,12 +186,6 @@ export class GiftCardClient {
     return data.data as T;
   }
 
-  // NOTE: Deprecate unfiltered brands fetching since we have to make sure that
-  // users do not accidentally purchase giftcards for a wrong region
-  // async getBrands(): Promise<Brand[]> {
-  //   return this.request<Brand[]>('GET', '/api/gift-cards/brands');
-  // }
-
   async getBrandsFiltered(options?: {
     country?: string;
     currency?: string;
@@ -216,10 +197,6 @@ export class GiftCardClient {
       'GET',
       `/api/gift-cards/brands-filtered${query ? `?${query}` : ''}`,
     );
-  }
-
-  async getBrand(slug: string): Promise<Brand> {
-    return this.request<Brand>('GET', `/api/gift-cards/brands/${slug}`);
   }
 
   async initiatePurchase(
@@ -251,18 +228,6 @@ export class GiftCardClient {
       'GET',
       '/api/gift-cards/pending',
     );
-  }
-
-  async getGiftCard(id: string): Promise<GiftCard> {
-    return this.request<GiftCard>('GET', `/api/gift-cards/${id}`);
-  }
-
-  async markAsRedeemed(id: string): Promise<GiftCard> {
-    return this.request<GiftCard>('POST', `/api/gift-cards/${id}/redeem`);
-  }
-
-  async cancel(id: string): Promise<GiftCard> {
-    return this.request<GiftCard>('POST', `/api/gift-cards/${id}/cancel`);
   }
 
   async getWishlist(): Promise<string[]> {
@@ -359,18 +324,6 @@ export function validateAmount(
 
 export function isExpired(giftCard: GiftCard): boolean {
   return new Date(giftCard.expirationDate) < new Date();
-}
-
-export function daysUntilExpiration(giftCard: GiftCard): number {
-  const now = new Date();
-  const expiration = new Date(giftCard.expirationDate);
-  const diffTime = expiration.getTime() - now.getTime();
-  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-}
-
-export function formatAmount(amount: number, currency: string): string {
-  const symbol = fiatByCode[currency]?.symbol_native ?? currency + ' ';
-  return `${symbol}${amount.toFixed(2)}`;
 }
 
 export function formatCurrency(currency: string): string {

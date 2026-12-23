@@ -7,7 +7,6 @@ import {
   FlatList,
   Image,
   ScrollView,
-  ActivityIndicator,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -74,9 +73,6 @@ const ShopAccountDrawerContent: React.FC<
   );
   const wishlistBrands = useAppSelector(
     (state: any) => state.nexusshopaccount.wishlistBrands || [],
-  );
-  const loading = useAppSelector(
-    (state: any) => state.nexusshopaccount.loading,
   );
 
   const shopUserEmail = account && account.email;
@@ -174,17 +170,6 @@ const ShopAccountDrawerContent: React.FC<
   const logout = () => {
     dispatch(logoutFromNexusShop());
   };
-
-  // Loading state
-  if (loading) {
-    return (
-      <LinearGradient style={styles.container} colors={['#1162E6', '#0F55C7']}>
-        <SafeAreaView style={styles.loadingContainer} edges={['top', 'bottom']}>
-          <ActivityIndicator size="large" color="#FFFFFF" />
-        </SafeAreaView>
-      </LinearGradient>
-    );
-  }
 
   // Not logged in state
   if (!isLoggedIn || !account) {
@@ -361,11 +346,6 @@ const getStyles = (screenWidth: number, screenHeight: number) =>
       width: '100%',
       height: '100%',
       backgroundColor: 'transparent',
-    },
-    loadingContainer: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
     },
     errorContainer: {
       flex: 1,

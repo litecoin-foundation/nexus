@@ -4,12 +4,7 @@ import {Platform} from 'react-native';
 import {getCountry} from 'react-native-localize';
 import * as SecureStore from 'expo-secure-store';
 
-import {
-  GiftCard,
-  GiftCardInApp,
-  Brand,
-  createGiftCardClient,
-} from '../services/giftcards';
+import {GiftCard, Brand, createGiftCardClient} from '../services/giftcards';
 import {TURNSTILE_RESPONSE_FIELD} from '../components/turnstileConfig';
 import {fetchRaw} from '../utils/fetch';
 import {AppThunk} from './types';
@@ -25,9 +20,8 @@ interface IUserAccount {
 
 interface INexusShopAccount {
   account: IUserAccount | null;
-  giftCards: GiftCardInApp[];
+  giftCards: GiftCard[];
   wishlistBrands: Brand[];
-  loading: boolean;
   error: string | null;
   loginLoading: boolean;
   isCountryPickerOpen: boolean;
@@ -38,7 +32,6 @@ const initialState: INexusShopAccount = {
   account: null,
   giftCards: [],
   wishlistBrands: [],
-  loading: false,
   error: null,
   loginLoading: false,
   isCountryPickerOpen: false,
@@ -97,12 +90,6 @@ export const nexusShopAccountSlice = createSlice({
   name: 'nexusshopaccount',
   initialState,
   reducers: {
-    setAccountLoading: (state, action: PayloadAction<boolean>) => {
-      state.loading = action.payload;
-      if (action.payload) {
-        state.error = null;
-      }
-    },
     setLoginLoading: (state, action: PayloadAction<boolean>) => {
       state.loginLoading = action.payload;
       if (action.payload) {
@@ -111,12 +98,10 @@ export const nexusShopAccountSlice = createSlice({
     },
     setAccountError: (state, action: PayloadAction<string>) => {
       state.error = action.payload;
-      state.loading = false;
       state.loginLoading = false;
     },
     setAccount: (state, action: PayloadAction<IUserAccount>) => {
       state.account = action.payload;
-      state.loading = false;
       state.loginLoading = false;
       state.error = null;
     },
@@ -124,74 +109,13 @@ export const nexusShopAccountSlice = createSlice({
       state.account = null;
       state.giftCards = [];
       state.wishlistBrands = [];
-      state.loading = false;
       state.loginLoading = false;
       state.error = null;
       state.tosAgreed = false;
     },
-    resetAccount: state => {
-      state.account = null;
-      state.giftCards = [];
-      state.wishlistBrands = [];
-      state.loading = false;
-      state.loginLoading = false;
-      state.error = null;
-      state.tosAgreed = false;
-    },
-    resetWishlist: state => {
-      state.wishlistBrands = [];
-    },
-    setGiftCards: (state, action: PayloadAction<GiftCardInApp[]>) => {
+    setGiftCards: (state, action: PayloadAction<GiftCard[]>) => {
       state.giftCards = action.payload;
-      state.loading = false;
       state.error = null;
-    },
-    addGiftCard: (state, action: PayloadAction<GiftCardInApp>) => {
-      const existingIndex = state.giftCards.findIndex(
-        card => card.id === action.payload.id,
-      );
-      if (existingIndex !== -1) {
-        state.giftCards[existingIndex] = action.payload;
-      } else {
-        state.giftCards.push(action.payload);
-      }
-    },
-    updateGiftCardStatus: (
-      state,
-      action: PayloadAction<{
-        id: string;
-        status: 'active' | 'redeemed' | 'cancelled' | 'expired';
-      }>,
-    ) => {
-      const {id, status} = action.payload;
-      const giftCard = state.giftCards.find(card => card.id === id);
-      if (giftCard) {
-        giftCard.status = status;
-      }
-    },
-    removeGiftCard: (state, action: PayloadAction<string>) => {
-      state.giftCards = state.giftCards.filter(
-        card => card.id !== action.payload,
-      );
-    },
-    markAsFavoured: (state, action: PayloadAction<string>) => {
-      const giftCard = state.giftCards.find(card => card.id === action.payload);
-      if (giftCard) {
-        giftCard.favoured = !giftCard.favoured;
-      }
-    },
-    addToWishlist: (state, action: PayloadAction<Brand>) => {
-      const existingIndex = state.wishlistBrands.findIndex(
-        brand => brand.slug === action.payload.slug,
-      );
-      if (existingIndex === -1) {
-        state.wishlistBrands.push(action.payload);
-      }
-    },
-    removeFromWishlist: (state, action: PayloadAction<string>) => {
-      state.wishlistBrands = state.wishlistBrands.filter(
-        brand => brand.slug !== action.payload,
-      );
     },
     toggleWishlistBrand: (state, action: PayloadAction<Brand>) => {
       const existingIndex = state.wishlistBrands.findIndex(
@@ -226,40 +150,27 @@ export const nexusShopAccountSlice = createSlice({
       if (state.account) {
         state.account.isLoggedIn = true;
       }
-      state.loading = false;
       state.loginLoading = false;
       state.error = null;
     },
   },
   extraReducers: builder => {
     builder.addCase(createAction(PURGE), () => initialState);
-    // The whole store is persisted, transient flags included. Killing the app
-    // mid-request writes loginLoading: true to disk with nothing left to unset
-    // it, permanently disabling the sign-up button; a stale error would pop a
-    // warning modal on launch. Reset them as the slice comes back.
-    //
-    // The merge has to be done here rather than left to the reconciler:
-    // autoMergeLevel1 skips any key the reducer already touched, so returning a
-    // new object means this is the only chance to apply the persisted values.
+    // Only restore durable account data. A request interrupted on the last
+    // launch must not leave sign-up disabled or reopen an error or picker.
     builder.addCase(rehydrate, (state, action) => {
       const inbound = action.payload?.nexusshopaccount;
       if (!inbound) return state;
       return {
-        ...state,
-        ...inbound,
-        loading: false,
-        loginLoading: false,
-        error: null,
-        isCountryPickerOpen: false,
+        ...initialState,
+        account: inbound.account ?? null,
+        giftCards: inbound.giftCards ?? [],
+        wishlistBrands: inbound.wishlistBrands ?? [],
+        tosAgreed: inbound.tosAgreed ?? false,
       };
     });
   },
 });
-
-export const resetFromNexusShop = () => async (dispatch: any) => {
-  await SecureStore.deleteItemAsync('sessionToken');
-  dispatch(resetAccount());
-};
 
 export const logoutFromNexusShop = () => async (dispatch: any) => {
   await SecureStore.deleteItemAsync('sessionToken');
@@ -475,58 +386,12 @@ export const syncWishlistToggle =
     }
   };
 
-export const fetchUserGiftCards =
-  (uniqueId: string) => async (dispatch: any) => {
-    try {
-      dispatch(setAccountLoading(true));
-
-      const response = await fetchWithTimeout(
-        `${BASE_API_URL}/shop/giftcards/${uniqueId}`,
-        {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${uniqueId}`,
-          },
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to fetch gift cards');
-      }
-
-      const giftCards: GiftCard[] = data;
-      const giftCardsWithFavoured: GiftCardInApp[] = giftCards.map(card => ({
-        ...card,
-        favoured: false,
-      }));
-      dispatch(setGiftCards(giftCardsWithFavoured));
-    } catch (error) {
-      dispatch(
-        setAccountError(
-          error instanceof Error ? error.message : 'Failed to fetch gift cards',
-        ),
-      );
-    }
-  };
-
 export const {
-  setAccountLoading,
   setLoginLoading,
   setAccountError,
   setAccount,
   clearAccount,
-  resetAccount,
-  resetWishlist,
   setGiftCards,
-  addGiftCard,
-  updateGiftCardStatus,
-  removeGiftCard,
-  markAsFavoured,
-  addToWishlist,
-  removeFromWishlist,
   toggleWishlistBrand,
   setWishlistBrands,
   setUserCurrency,
