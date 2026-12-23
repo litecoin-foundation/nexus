@@ -82,8 +82,6 @@ import {emptyPicture, useSkiaList} from './SkiaList';
 // avoids shaping and rasterising a second copy inside the sheet. The rows
 // follow the sheet's translation on the UI thread, clipped to the list viewport.
 
-const GLASS_DARKEN = 0.6;
-
 // drawn past the screen bottom so layout rounding can't leave a hairline gap
 const BOTTOM_OVERSCAN = 4;
 
@@ -157,7 +155,7 @@ interface Props {
   pressScale: SharedValue<number>;
   // 0 resting, 1 hidden; drives the capsule, shadow and frost
   hideProgress: SharedValue<number>;
-  // Keep the bar's rim, thumb and icons in the same Graphite frame as the
+  // Keep the bar's thumb and icons in the same Graphite frame as the
   // underlying rows so the refraction and bar move together.
   barChrome?: React.ReactNode;
 }
@@ -530,7 +528,6 @@ const GlassTxCanvas: React.FC<Props> = props => {
       glassBlurChild,
       capsule,
       pixelRatio,
-      GLASS_DARKEN,
       nativeImage,
       opacity,
     );

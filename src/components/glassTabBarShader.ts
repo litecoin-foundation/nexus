@@ -7,7 +7,6 @@ import type {SkImageFilter, SkRuntimeShaderBuilder} from 'react-native-skia';
 export const glassTabBarShader = Skia.RuntimeEffect.Make(`
 uniform vec4 capsule;
 uniform float pixelRatio;
-uniform float darken;
 uniform float nativeOpacity;
 uniform shader blurredImage;
 uniform shader nativeImage;
@@ -37,7 +36,8 @@ vec3 lensColor(vec2 xy, vec2 gradient, float sd) {
   vec3 incident = vec3(0.0, 0.0, -1.0);
   vec3 refracted = refract(incident, normal, 1.0 / 1.5);
   float travel = thickness * (heightRatio + 8.0) / max(-refracted.z, 0.001);
-  vec2 samplePoint = (xy + refracted.xy * travel) * pixelRatio;
+  // Concentrate the bend near the rim so labels don't double across the face.
+  vec2 samplePoint = (xy + refracted.xy * travel * edge * edge) * pixelRatio;
   vec2 chroma = refracted.xy * 1.25 * pixelRatio;
   vec4 red = backgroundAt(samplePoint - chroma);
   vec4 green = backgroundAt(samplePoint);
@@ -52,8 +52,8 @@ vec4 main(vec2 fragCoord) {
   float radius = capsule.w * 0.5;
   // Distance to the capsule's centre segment also gives its exact normal;
   // no finite differences or repeated multi-box SDF evaluations are needed.
-  vec2 q = vec2(p.x - clamp(p.x, -capsule.z * 0.5 + radius,
-                                    capsule.z * 0.5 - radius), p.y);
+  float halfSpan = capsule.z * 0.5 - radius;
+  vec2 q = vec2(p.x - clamp(p.x, -halfSpan, halfSpan), p.y);
   float qLength = length(q);
   float sd = qLength - radius;
   float aa = 0.5 / pixelRatio;
@@ -63,17 +63,24 @@ vec4 main(vec2 fragCoord) {
   }
 
   vec2 gradient = q / max(qLength, 0.0001);
-  vec3 color = lensColor(xy, gradient, sd);
-  color = mix(color, vec3(1.0), 0.18) * darken;
-
+  vec3 backdrop = lensColor(xy, gradient, sd);
+  // Neutral smoked glass transmits the same share of the live backdrop
+  // across the whole lens, including its refracting edge.
+  vec3 color = mix(backdrop, vec3(0.22), 0.35);
   float depth = max(-sd, 0.0);
   color *= mix(0.90, 1.0, smoothstep(0.0, 10.0, depth));
-  // The white hairline is drawn with the same gradient as Send/Receive.
-  // Keep only a soft interior sheen here, bright along both flat edges and
-  // fading toward the cap equators, so there is no second competing rim.
+
+  // Light peaks where the long edges meet the caps and fades around the ends.
   float light = gradient.y * gradient.y;
-  float sheen = exp(-depth / 2.5);
-  color = mix(color, vec3(1.0), sheen * 0.035 * light);
+  // Keep at least one physical pixel of reflection on low-density screens.
+  float halfRim = max(0.35, aa);
+  float rimDistance = abs(depth - (0.3 + halfRim));
+  float rim = 1.0 - smoothstep(halfRim - aa, halfRim + aa, rimDistance);
+  float shoulder = smoothstep(halfSpan - 1.5 * radius, halfSpan, abs(p.x));
+  float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  float highlight = 0.05 + light * (0.06 + 0.78 * luma + 0.14 * shoulder);
+  float sheen = 0.065 * light * exp(-depth / 2.5);
+  color = mix(color, vec3(1.0), rim * highlight + sheen);
 
   // Transparent outside the lens: no rectangular passthrough can resample
   // the list or expose a crop boundary as a horizontal hairline.
@@ -86,7 +93,6 @@ export const makeGlassTabBarFilter = (
   blurChild: SkImageFilter,
   capsule: number[],
   pixelRatio: number,
-  darken: number,
   nativeImage: SkImageFilter,
   nativeOpacity: number,
 ): SkImageFilter => {
@@ -95,10 +101,8 @@ export const makeGlassTabBarFilter = (
   // flattening the capsule into two more arrays on each animated frame.
   builder.setUniform('capsule', capsule);
   builder.setUniform('pixelRatio', [pixelRatio]);
-  builder.setUniform('darken', [darken]);
   builder.setUniform('nativeOpacity', [nativeOpacity]);
-  // Refraction reaches ~72 points beyond an output pixel at the rim. Tell
-  // Skia to retain that input (the old filter declared a zero sample radius).
+  // Refraction reaches ~72 points beyond an output pixel at the rim.
   const filter = Skia.ImageFilter.MakeRuntimeShaderWithChildren(
     builder,
     80 * pixelRatio,

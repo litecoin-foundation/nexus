@@ -52,7 +52,6 @@ const drawTabBar = (canvas: SkCanvas, scale: number, image?: SkImage) => {
       Skia.ImageFilter.MakeBlur(sigma, sigma, TileMode.Clamp),
       [8, 48, 112, 40],
       scale,
-      0.6,
       image
         ? Skia.ImageFilter.MakeOffset(
             0,

@@ -16,11 +16,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
-  ColorMatrix,
+  BlendColor,
   FillType,
-  Group,
   Image,
-  LinearGradient,
   Path,
   PathOp,
   RoundedRect,
@@ -28,17 +26,12 @@ import {
   StrokeCap,
   StrokeJoin,
   useImage,
-  vec,
 } from 'react-native-skia';
-import type {SkImage, SkPath} from 'react-native-skia';
+import type {SkImage} from 'react-native-skia';
 
 import {basicswapMarkPath} from '../assets/icons/basicswapLogo';
 import GlassTxCanvas from './GlassTxCanvas';
 import type {GlassSwapFeed} from './glassChromeFeeds';
-import {
-  BORDER_GRADIENT_COLORS,
-  BORDER_GRADIENT_POSITIONS,
-} from './LiquidGlassBackdrop';
 import {GlassTxRowModels} from './GlassTxRows';
 import type {ShopRowModels} from './GiftCardShop/GlassShopRows';
 import type {ShopLogoImages} from './GiftCardShop/shopLogoImages';
@@ -59,7 +52,7 @@ import {ScreenSizeContext} from '../context/screenSize';
 
 // Screen-fixed tab bar. The glass itself is drawn by GlassTxCanvas, which sits
 // just below this overlay and owns every pixel the glass refracts; this
-// component is only the rim, thumb, icons and gestures on top of it.
+// component supplies the thumb, icons and gestures on top of it.
 
 type IconKind = 'wallet' | 'shop' | 'swap';
 
@@ -69,9 +62,7 @@ const SECTIONS: {kind: IconKind; disabled: boolean}[] = [
   {kind: 'swap', disabled: false},
 ];
 
-const WHITE_ICON_MATRIX = [
-  0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0,
-];
+const INACTIVE_ICON_OPACITY = 0.74;
 
 // bar exit / return timings
 const BAR_HIDE_MS = 250;
@@ -86,7 +77,7 @@ const PRESS_SLOP = 24;
 // Invisible padding on the touch view; the bar draws nothing here.
 const HIT_PAD_Y = 10;
 
-const buildWalletPaths = (cx: number, cy: number, s: number) => {
+const buildWalletPath = (cx: number, cy: number, s: number) => {
   const bodyW = s;
   const bodyH = s * 0.72;
   const r = s * 0.14;
@@ -98,18 +89,17 @@ const buildWalletPaths = (cx: number, cy: number, s: number) => {
   const claspCx = cx + bodyW * 0.26;
   const claspR = s * 0.09;
   // A stroke ignores the fill rule, so both states can share the geometry.
-  const wallet = Skia.PathBuilder.Make()
+  return Skia.PathBuilder.Make()
     .addRRect(rrect)
     .addCircle(claspCx, cy, claspR)
     .setFillType(FillType.EvenOdd)
     .detach();
-  return {filled: wallet, outline: wallet};
 };
 
 // BasicSwap's mark is a filled shape with lines about 5.5% of the icon, so it is
 // filled, thickened by a stroke round its edge to the stroked icons' 8.5% line,
 // and keeps that weight when selected.
-const buildSwapPaths = (cx: number, cy: number, size: number) => {
+const buildSwapPath = (cx: number, cy: number, size: number) => {
   const source = Skia.Path.MakeFromSVGString(basicswapMarkPath);
   const bounds = source.computeTightBounds();
   const scale = (size * 20) / 24 / bounds.height;
@@ -126,9 +116,7 @@ const buildSwapPaths = (cx: number, cy: number, size: number) => {
     cap: StrokeCap.Round,
     join: StrokeJoin.Round,
   });
-  const outline =
-    (edge && Skia.Path.MakeFromOp(mark, edge, PathOp.Union)) ?? mark;
-  return {filled: outline, outline, outlineFill: true};
+  return (edge && Skia.Path.MakeFromOp(mark, edge, PathOp.Union)) ?? mark;
 };
 
 interface TabIconProps {
@@ -145,21 +133,17 @@ interface TabIconProps {
 const TabIcon: React.FC<TabIconProps> = props => {
   const {kind, cx, cy, size, disabled, image, thumbCenter, slotSpacing} = props;
 
-  const paths = useMemo((): {
-    filled: SkPath | null;
-    outline: SkPath;
-    outlineFill?: boolean;
-  } => {
+  const path = useMemo(() => {
     if (kind === 'wallet') {
-      return buildWalletPaths(cx, cy, size);
+      return buildWalletPath(cx, cy, size);
     }
     if (kind === 'swap') {
-      return buildSwapPaths(cx, cy, size);
+      return buildSwapPath(cx, cy, size);
     }
-    return {filled: null, outline: Skia.Path.Make()};
+    return null;
   }, [kind, cx, cy, size]);
 
-  // The icon under the thumb shows filled; everywhere else the outline.
+  // The selected icon brightens to solid white. Wallet also fills in.
   const filledOpacity = useDerivedValue(() =>
     disabled
       ? 0
@@ -171,52 +155,43 @@ const TabIcon: React.FC<TabIconProps> = props => {
         ),
   );
   const outlineOpacity = useDerivedValue(() =>
-    disabled ? 0.35 : 1 - filledOpacity.value,
+    disabled ? 0.35 : (1 - filledOpacity.value) * INACTIVE_ICON_OPACITY,
   );
-  const iconOpacity = useDerivedValue(() => (disabled ? 0.35 : 1));
+  const iconOpacity = useDerivedValue(
+    () => outlineOpacity.value + filledOpacity.value,
+  );
 
-  if (kind === 'shop') {
+  if (!path) {
     return (
-      <Group opacity={iconOpacity}>
-        <Image
-          image={image ?? null}
-          x={cx - size / 2}
-          y={cy - size / 2}
-          width={size}
-          height={size}
-          fit="contain">
-          <ColorMatrix matrix={WHITE_ICON_MATRIX} />
-        </Image>
-      </Group>
+      <Image
+        image={image ?? null}
+        x={cx - size / 2}
+        y={cy - size / 2}
+        width={size}
+        height={size}
+        opacity={iconOpacity}
+        fit="contain">
+        <BlendColor color="white" mode="srcIn" />
+      </Image>
     );
+  }
+
+  if (kind === 'swap') {
+    return <Path path={path} color="white" opacity={iconOpacity} />;
   }
 
   return (
     <>
-      <Group opacity={outlineOpacity}>
-        <Path
-          path={paths.outline}
-          style={paths.outlineFill ? 'fill' : 'stroke'}
-          strokeWidth={size * 0.085}
-          strokeCap="round"
-          strokeJoin="round"
-          color="#ffffff"
-        />
-      </Group>
-      <Group opacity={filledOpacity}>
-        {paths.filled ? (
-          <Path path={paths.filled} style="fill" color="#ffffff" />
-        ) : (
-          <Path
-            path={paths.outline}
-            style="stroke"
-            strokeWidth={size * 0.16}
-            strokeCap="round"
-            strokeJoin="round"
-            color="#ffffff"
-          />
-        )}
-      </Group>
+      <Path
+        path={path}
+        style="stroke"
+        strokeWidth={size * 0.085}
+        strokeCap="round"
+        strokeJoin="round"
+        color="white"
+        opacity={outlineOpacity}
+      />
+      <Path path={path} color="white" opacity={filledOpacity} />
     </>
   );
 };
@@ -286,7 +261,7 @@ const LiquidGlassTabBar: React.FC<Props> = props => {
   const thumbWidth = SCREEN_WIDTH * THUMB_WIDTH_RATIO;
   const thumbHeight = SCREEN_HEIGHT * THUMB_HEIGHT_RATIO;
   const thumbInsetY = (barHeight - thumbHeight) / 2;
-  const iconSize = SCREEN_HEIGHT * 0.028;
+  const iconSize = SCREEN_HEIGHT * 0.025;
   const slotSpacing = barWidth / sections.length;
   const slotCenters = useMemo(
     () => sections.map((_, i) => slotSpacing * (i + 0.5)),
@@ -475,34 +450,30 @@ const LiquidGlassTabBar: React.FC<Props> = props => {
   }));
 
   const thumbX = useDerivedValue(() => thumbCenter.value - thumbWidth / 2);
+  // Fade the tracking pill with the existing press spring. At rest the
+  // selected icon sits directly on the glass.
+  const thumbOpacity = useDerivedValue(() =>
+    interpolate(
+      pressScale.value,
+      [1, PRESSED_SCALE],
+      [0, 0.16],
+      Extrapolation.CLAMP,
+    ),
+  );
 
   // Share a single surface with the refracted rows. GlassTxCanvas applies
-  // the capsule transform to the rim, thumb and icons together.
+  // the capsule transform to the thumb and icons together.
   const barChrome = useMemo(
     () => (
       <>
-        <RoundedRect
-          x={0.25}
-          y={0.25}
-          width={barWidth - 0.5}
-          height={barHeight - 0.5}
-          r={(barHeight - 0.5) / 2}
-          style="stroke"
-          strokeWidth={0.5}>
-          <LinearGradient
-            start={vec(0, 0)}
-            end={vec(0, barHeight)}
-            colors={BORDER_GRADIENT_COLORS}
-            positions={BORDER_GRADIENT_POSITIONS}
-          />
-        </RoundedRect>
         <RoundedRect
           x={thumbX}
           y={thumbInsetY}
           width={thumbWidth}
           height={thumbHeight}
           r={thumbHeight / 2}
-          color="rgba(0, 0, 0, 0.32)"
+          color="black"
+          opacity={thumbOpacity}
         />
         {sections.map((section, i) => (
           <TabIcon
@@ -520,9 +491,9 @@ const LiquidGlassTabBar: React.FC<Props> = props => {
       </>
     ),
     [
-      barWidth,
       barHeight,
       thumbX,
+      thumbOpacity,
       thumbInsetY,
       thumbWidth,
       thumbHeight,
