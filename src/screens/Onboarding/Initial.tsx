@@ -13,7 +13,7 @@ import {
   setExplorer,
   setLanguage,
 } from '../../reducers/settings';
-import {genSeed, getNeutrinoCache} from '../../reducers/onboarding';
+import {genSeed} from '../../reducers/onboarding';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 import GradientBackground from '../../components/GradientBackground';
@@ -46,11 +46,6 @@ const Initial = (props: Props) => {
     dispatch(
       setLanguage(getLocales()[0].languageCode, getLocales()[0].languageTag),
     );
-  }, [dispatch]);
-
-  // fetch neutrino cache!
-  useEffect(() => {
-    dispatch(getNeutrinoCache());
   }, [dispatch]);
 
   return (

@@ -148,9 +148,6 @@ const getInfo = (): AppThunk => async (dispatch, getState) => {
       peers: peers,
     };
 
-    // TODO: refactor required
-    // first get neutrino cache before initwallet
-    // then only calculate actual sync progress
     const {startingSyncTimestamp} = getState().info;
 
     // calculate synced in decimal

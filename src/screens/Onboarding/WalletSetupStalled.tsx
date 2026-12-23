@@ -19,7 +19,7 @@ const WalletSetupStalled: React.FC = () => {
   const {width, height} = useContext(ScreenSizeContext);
   const styles = getStyles(width, height);
 
-  const {task, beingRecovered, isOnboarded} = useAppSelector(
+  const {beingRecovered, isOnboarded} = useAppSelector(
     state => state.onboarding,
   );
   const {lndActive, walletState} = useAppSelector(state => state.lightning);
@@ -33,7 +33,7 @@ const WalletSetupStalled: React.FC = () => {
   }, []);
 
   const lines = [
-    `waiting ${seconds(now - walletSetupStartedAt())} · presync ${task}`,
+    `waiting ${seconds(now - walletSetupStartedAt())}`,
     `lnd active ${yesNo(lndActive)} · wallet state ${
       walletState === null ? 'none' : WalletState[walletState]
     } · onboarded ${yesNo(isOnboarded)}`,

@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useRef} from 'react';
 import {StyleSheet, Linking, View} from 'react-native';
 import type {StackNavigationProp} from '@react-navigation/stack';
 
@@ -39,22 +39,27 @@ const Loading: React.FC<Props> = props => {
 
   const dispatch = useAppDispatch();
   const passcodeSet = useAppSelector(state => state.authentication.passcodeSet);
-  const {onboarding, seedVerified} = useAppSelector(state => state.onboarding);
-  const isOnboarded = useAppSelector(state => state.onboarding.isOnboarded);
+  const {onboarding, seedVerified, isOnboarded} = useAppSelector(
+    state => state.onboarding,
+  );
+  const onboardedAtLaunch = useRef(isOnboarded);
 
-  // only start LND if wallet isOnboarded
   useEffect(() => {
     dispatch(resetLndState());
-    if (isOnboarded) {
-      // Run the one-shot neutrino → electrum migration BEFORE LND starts
-      // so the daemon comes up directly with the new electrum config and we
-      // never have to restart it mid-session.
-      (async () => {
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (!isOnboarded) return;
+
+    const initialize = async () => {
+      // Loading stays mounted behind Welcome, which starts LND during setup.
+      if (onboardedAtLaunch.current) {
         await dispatch(runElectrumMigrationIfNeeded());
         dispatch(startLnd());
-        dispatch(updateFiredAlertsFromApiServer());
-      })();
-    }
+      }
+      dispatch(updateFiredAlertsFromApiServer());
+    };
+    initialize();
   }, [dispatch, isOnboarded]);
 
   useEffect(() => {

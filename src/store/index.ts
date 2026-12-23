@@ -24,6 +24,12 @@ type SavedState = NonNullable<PersistedState> &
   Partial<ReturnType<typeof reducer>> & {
     cart?: unknown;
     giftcardcart?: unknown;
+    onboarding?: {
+      task?: unknown;
+      downloadProgress?: unknown;
+      unzipProgress?: unknown;
+      lastLoadedCachePart?: unknown;
+    };
   };
 
 const restoreState = async (saved?: SavedState) => {
@@ -33,6 +39,13 @@ const restoreState = async (saved?: SavedState) => {
   const restored = {...saved};
   delete restored.cart;
   delete restored.giftcardcart;
+  if (saved.onboarding) {
+    restored.onboarding = {...saved.onboarding};
+    delete restored.onboarding.task;
+    delete restored.onboarding.downloadProgress;
+    delete restored.onboarding.unzipProgress;
+    delete restored.onboarding.lastLoadedCachePart;
+  }
   if (!saved.settings) return restored;
 
   // Always take the symbol from the current list, even if the code is unchanged.

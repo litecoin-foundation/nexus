@@ -15,7 +15,6 @@ import {
 } from '../../reducers/settings';
 import {
   genSeed,
-  getNeutrinoCache,
   setSeedRecovery,
   unsetSeedRecovery,
 } from '../../reducers/onboarding';
@@ -58,11 +57,6 @@ const InitialWithSeed = (props: Props) => {
     dispatch(
       setLanguage(getLocales()[0].languageCode, getLocales()[0].languageTag),
     );
-  }, [dispatch]);
-
-  // fetch neutrino cache!
-  useEffect(() => {
-    dispatch(getNeutrinoCache());
   }, [dispatch]);
 
   const createNewSeed = async () => {
