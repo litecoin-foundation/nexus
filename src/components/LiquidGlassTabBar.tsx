@@ -16,20 +16,17 @@ import Animated, {
 } from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
-  BlendColor,
   FillType,
-  Image,
   Path,
   PathOp,
   RoundedRect,
   Skia,
   StrokeCap,
   StrokeJoin,
-  useImage,
 } from 'react-native-skia';
-import type {SkImage} from 'react-native-skia';
 
 import {basicswapMarkPath} from '../assets/icons/basicswapLogo';
+import {shopFilledPath, shopOutlinePath} from '../assets/icons/shopTab';
 import GlassTxCanvas from './GlassTxCanvas';
 import type {GlassSwapFeed} from './glassChromeFeeds';
 import {GlassTxRowModels} from './GlassTxRows';
@@ -96,6 +93,19 @@ const buildWalletPath = (cx: number, cy: number, s: number) => {
     .detach();
 };
 
+const buildShopPaths = (cx: number, cy: number, size: number) => {
+  const transform = Skia.Matrix();
+  transform.translate(cx - size / 2, cy - size / 2);
+  transform.scale(size / 24, size / 24);
+  const makePath = (data: string) =>
+    Skia.PathBuilder.Make()
+      .addPath(Skia.Path.MakeFromSVGString(data), transform)
+      .setFillType(FillType.EvenOdd)
+      .detach();
+
+  return {outline: makePath(shopOutlinePath), fill: makePath(shopFilledPath)};
+};
+
 // BasicSwap's mark is a filled shape with lines about 5.5% of the icon, so it is
 // filled, thickened by a stroke round its edge to the stroked icons' 8.5% line,
 // and keeps that weight when selected.
@@ -125,25 +135,25 @@ interface TabIconProps {
   cy: number;
   size: number;
   disabled: boolean;
-  image?: SkImage | null;
   thumbCenter: SharedValue<number>;
   slotSpacing: number;
 }
 
 const TabIcon: React.FC<TabIconProps> = props => {
-  const {kind, cx, cy, size, disabled, image, thumbCenter, slotSpacing} = props;
+  const {kind, cx, cy, size, disabled, thumbCenter, slotSpacing} = props;
 
-  const path = useMemo(() => {
-    if (kind === 'wallet') {
-      return buildWalletPath(cx, cy, size);
+  const {outline, fill} = useMemo(() => {
+    if (kind === 'shop') {
+      return buildShopPaths(cx, cy, size);
     }
-    if (kind === 'swap') {
-      return buildSwapPath(cx, cy, size);
-    }
-    return null;
+    const path =
+      kind === 'wallet'
+        ? buildWalletPath(cx, cy, size)
+        : buildSwapPath(cx, cy, size);
+    return {outline: path, fill: path};
   }, [kind, cx, cy, size]);
 
-  // The selected icon brightens to solid white. Wallet also fills in.
+  // Wallet and Shop fill in as the selected icon brightens to solid white.
   const filledOpacity = useDerivedValue(() =>
     disabled
       ? 0
@@ -161,29 +171,14 @@ const TabIcon: React.FC<TabIconProps> = props => {
     () => outlineOpacity.value + filledOpacity.value,
   );
 
-  if (!path) {
-    return (
-      <Image
-        image={image ?? null}
-        x={cx - size / 2}
-        y={cy - size / 2}
-        width={size}
-        height={size}
-        opacity={iconOpacity}
-        fit="contain">
-        <BlendColor color="white" mode="srcIn" />
-      </Image>
-    );
-  }
-
   if (kind === 'swap') {
-    return <Path path={path} color="white" opacity={iconOpacity} />;
+    return <Path path={fill} color="white" opacity={iconOpacity} />;
   }
 
   return (
     <>
       <Path
-        path={path}
+        path={outline}
         style="stroke"
         strokeWidth={size * 0.085}
         strokeCap="round"
@@ -191,7 +186,7 @@ const TabIcon: React.FC<TabIconProps> = props => {
         color="white"
         opacity={outlineOpacity}
       />
-      <Path path={path} color="white" opacity={filledOpacity} />
+      <Path path={fill} color="white" opacity={filledOpacity} />
     </>
   );
 };
@@ -244,7 +239,6 @@ const LiquidGlassTabBar: React.FC<Props> = props => {
   const insets = useSafeAreaInsets();
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
-  const shopIcon = useImage(require('../assets/icons/shop.png'));
   const sections = useMemo(
     () =>
       SECTIONS.map(section =>
@@ -483,7 +477,6 @@ const LiquidGlassTabBar: React.FC<Props> = props => {
             cy={barHeight / 2}
             size={iconSize}
             disabled={section.disabled}
-            image={section.kind === 'shop' ? shopIcon : null}
             thumbCenter={thumbCenter}
             slotSpacing={slotSpacing}
           />
@@ -500,7 +493,6 @@ const LiquidGlassTabBar: React.FC<Props> = props => {
       sections,
       slotCenters,
       iconSize,
-      shopIcon,
       thumbCenter,
       slotSpacing,
     ],
