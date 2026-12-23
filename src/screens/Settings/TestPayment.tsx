@@ -14,6 +14,25 @@ import fiat from '../../assets/fiat';
 
 import {ScreenSizeContext} from '../../context/screenSize';
 
+// Keep the development screen title out of the production language packs.
+const TITLES: Record<string, string> = {
+  de: 'Testzahlung einrichten',
+  en: 'Setup Test Payment',
+  es: 'Configurar pago de prueba',
+  fa: 'تنظیم پرداخت آزمایشی',
+  fr: 'Configurer le paiement test',
+  hi: 'परीक्षण भुगतान सेटअप करें',
+  id: 'Atur Pembayaran Uji',
+  it: 'Configura pagamento di prova',
+  lt: 'Nustatyti bandomąjį mokėjimą',
+  pl: 'Konfiguruj płatność testową',
+  ru: 'Настройка тестового платежа',
+  sq: 'Konfiguro pagesën provë',
+  ta: 'சோதனை கட்டணத்தை அமை',
+  tl: 'I-setup ang Test Payment',
+  zh: '设置测试支付',
+};
+
 const TEST_PAYMENT_ACTIVE: boolean[] = [true, false];
 const TEST_PAYMENT_METHODS: string[] = ['MOONPAY', 'ONRAMPER'];
 const ALL_COUNTRIES = [...new Set([...moonpayCountries, ...onramperCountries])];
@@ -26,19 +45,17 @@ const TestPayment: React.FC = () => {
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
   const {cardHeight} = useScreenHeaderLayout();
-  useFloatingScreenHeader({
-    titleKey: 'Setup Test Payment',
-    titleDomain: 'settingsTab',
-  });
   const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT, cardHeight);
 
   const {
+    languageCode,
     testPaymentActive,
     testPaymentKey,
     testPaymentMethod,
     testPaymentCountry,
     testPaymentFiat,
   } = useAppSelector(state => state.settings);
+  useFloatingScreenHeader({titleValue: TITLES[languageCode] ?? TITLES.en});
 
   const [selectedTPA, setSelectedTPA] = useState(testPaymentActive || false);
   const [selectedTPK, setSelectedTPK] = useState(testPaymentKey || false);

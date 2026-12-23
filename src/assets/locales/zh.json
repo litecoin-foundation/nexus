@@ -80,7 +80,6 @@
     "sent": "已发送",
     "from": "来自",
     "to": "收件人",
-    "time_date": "时间与日期",
     "network_fee": "交易费",
     "view_on_blockchain": "查看区块链",
     "bought": "已购买",
@@ -123,7 +122,6 @@
     "purchasing": "您正在购买",
     "rate": "汇率",
     "will_spend": "您会花费",
-    "fee_discount": "费用折扣",
     "continue_purchase": "继续购买",
     "back": "返回",
     "buy_blocked": "目前购买莱特币在您所在的国家/州不可用.",
@@ -183,7 +181,6 @@
   },
   "receiveTab": {
     "receive_ltc": "接收莱特币",
-    "receive_privately": "私下秘密接收",
     "regular_ltc": "普通 LTC",
     "private_ltc": "私密 LTC",
     "my_ltc_address": "我的莱特币地址",
@@ -288,8 +285,7 @@
     "tor_running": "运行中",
     "tor_stopped": "已停止",
     "tor_status_enabled": "已启用：",
-    "restart_required_message": "Tor设置已更改。请重启应用程序以使更改生效。",
-    "Setup Test Payment": "设置测试支付"
+    "restart_required_message": "Tor设置已更改。请重启应用程序以使更改生效。"
   },
   "convertTab": {
     "convert_button": "转换您的莱特币",

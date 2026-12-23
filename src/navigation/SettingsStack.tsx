@@ -22,8 +22,6 @@ import Support, {SupportArticleScreen} from '../screens/Settings/Support';
 import SupportChat from '../screens/Settings/SupportChat';
 import ResetWallet from '../screens/Settings/ResetWallet';
 import RescanWallet from '../screens/Settings/RescanWallet';
-import TestPayment from '../screens/Settings/TestPayment';
-import TestMigration from '../screens/Settings/TestMigration';
 import Tor from '../screens/Settings/Tor';
 import ExportElectrum from '../screens/Settings/ExportElectrum';
 import {
@@ -33,6 +31,21 @@ import {
 import {SettingsStackParamList} from './types';
 
 const Stack = createStackNavigator<SettingsStackParamList>();
+
+const debugScreens = __DEV__ ? (
+  <>
+    <Stack.Screen
+      name="TestPayment"
+      component={require('../screens/Settings/TestPayment').default}
+      options={FloatingScreenHeaderOptions}
+    />
+    <Stack.Screen
+      name="TestMigration"
+      component={require('../screens/Settings/TestMigration').default}
+      options={FloatingScreenHeaderOptions}
+    />
+  </>
+) : null;
 
 function SettingsStack() {
   return (
@@ -139,16 +152,7 @@ function SettingsStack() {
         component={RescanWallet}
         options={ScreenHeaderNavigationOptions}
       />
-      <Stack.Screen
-        name="TestPayment"
-        component={TestPayment}
-        options={FloatingScreenHeaderOptions}
-      />
-      <Stack.Screen
-        name="TestMigration"
-        component={TestMigration}
-        options={FloatingScreenHeaderOptions}
-      />
+      {debugScreens}
       <Stack.Screen
         name="Tor"
         component={Tor}

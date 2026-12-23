@@ -80,7 +80,6 @@
     "sent": "Gesendet",
     "from": "Von",
     "to": "An",
-    "time_date": "DATUM & UHRZEIT",
     "network_fee": "NETZWERK-GEBÜHREN",
     "view_on_blockchain": "Auf der Blockchain ansehen",
     "bought": "Gekauft",
@@ -123,7 +122,6 @@
     "purchasing": "Sie kaufen",
     "rate": "KURS",
     "will_spend": "Auszugeben",
-    "fee_discount": "GEBÜHRENRABATT",
     "continue_purchase": "Kauf fortsetzen",
     "back": "ZURÜCK",
     "buy_blocked": "Litecoin Kaufen ist in Ihrem Gebiet derzeit nicht verfügbar",
@@ -183,7 +181,6 @@
   },
   "receiveTab": {
     "receive_ltc": "Litecoin empfangen",
-    "receive_privately": "Privat empfangen",
     "regular_ltc": "Reguläres LTC",
     "private_ltc": "Privates LTC",
     "my_ltc_address": "MEINE LTC ADRESSE",
@@ -288,8 +285,7 @@
     "tor_running": "Läuft",
     "tor_stopped": "Gestoppt",
     "tor_status_enabled": "Aktiviert:",
-    "restart_required_message": "Tor-Einstellungen wurden geändert. Bitte starten Sie die App neu, damit die Änderungen wirksam werden.",
-    "Setup Test Payment": "Testzahlung einrichten"
+    "restart_required_message": "Tor-Einstellungen wurden geändert. Bitte starten Sie die App neu, damit die Änderungen wirksam werden."
   },
   "convertTab": {
     "convert_button": "Tauschen Sie Ihr LTC",

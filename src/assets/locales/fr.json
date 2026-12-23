@@ -80,7 +80,6 @@
     "sent": "Envoyé",
     "from": "De",
     "to": "À",
-    "time_date": "HEURE & DATE",
     "network_fee": "FRAIS DE RÉSEAU",
     "view_on_blockchain": "Voir sur la blockchain",
     "bought": "Acheté",
@@ -123,7 +122,6 @@
     "purchasing": "Vous achetez",
     "rate": "Taux",
     "will_spend": "Vous allez dépenser",
-    "fee_discount": "Remise sur les frais",
     "continue_purchase": "Continuer l'achat",
     "back": "Retour",
     "buy_blocked": "L'achat de Litecoin n'est actuellement pas disponible dans votre pays/état.",
@@ -183,7 +181,6 @@
   },
   "receiveTab": {
     "receive_ltc": "Recevoir du Litecoin",
-    "receive_privately": "Recevoir en privé",
     "regular_ltc": "LTC standard",
     "private_ltc": "LTC privé",
     "my_ltc_address": "MON ADRESSE LTC",
@@ -332,8 +329,7 @@
     "tor_running": "En cours d'exécution",
     "tor_stopped": "Arrêté",
     "tor_status_enabled": "Activé :",
-    "restart_required_message": "Les paramètres Tor ont été modifiés. Veuillez redémarrer l'application pour que les modifications prennent effet.",
-    "Setup Test Payment": "Configurer le paiement test"
+    "restart_required_message": "Les paramètres Tor ont été modifiés. Veuillez redémarrer l'application pour que les modifications prennent effet."
   },
   "convertTab": {
     "convert_button": "Convertir vos LTC",

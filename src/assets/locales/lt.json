@@ -80,7 +80,6 @@
     "sent": "Siųsti",
     "from": "Iš",
     "to": "Į",
-    "time_date": "LAIKAS & DATA",
     "network_fee": "TINKLO MOKESTIS",
     "view_on_blockchain": "Žvilgsnis į blokų grandinę",
     "bought": "Nupirkta",
@@ -123,7 +122,6 @@
     "purchasing": "Jūs perkate",
     "rate": "ĮKAINIS",
     "will_spend": "JŪS IŠLEISITE",
-    "fee_discount": "MOKESČIO NUOLAIDA",
     "continue_purchase": "Tęsti Pirkimą",
     "back": "ATGAL",
     "buy_blocked": "Pirkti Litecoin šiuo metu jūsų šalyje/valstybėje negalima.",
@@ -183,7 +181,6 @@
   },
   "receiveTab": {
     "receive_ltc": "Gauti Litecoin",
-    "receive_privately": "Gauti Privačiai",
     "regular_ltc": "Įprastas LTC",
     "private_ltc": "Privatus LTC",
     "my_ltc_address": "MANO LTC ADRESAS",
@@ -288,8 +285,7 @@
     "tor_running": "Veikia",
     "tor_stopped": "Sustabdyta",
     "tor_status_enabled": "Įjungta:",
-    "restart_required_message": "Tor nustatymai buvo pakeisti. Prašome paleisti programą iš naujo, kad pakeitimai įsigaliotų.",
-    "Setup Test Payment": "Nustatyti bandomąjį mokėjimą"
+    "restart_required_message": "Tor nustatymai buvo pakeisti. Prašome paleisti programą iš naujo, kad pakeitimai įsigaliotų."
   },
   "convertTab": {
     "convert_button": "Konvertuoti jūsų LTC",

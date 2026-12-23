@@ -80,7 +80,6 @@
     "sent": "भेजा गया",
     "from": "से",
     "to": "तक",
-    "time_date": "समय और तिथि",
     "network_fee": "नेटवर्क शुल्क",
     "view_on_blockchain": "ब्लॉकचेन पर देखें",
     "bought": "खरीदा",
@@ -123,7 +122,6 @@
     "purchasing": "आप खरीद रहे हैं",
     "rate": "दर",
     "will_spend": "आप खर्च करेंगे",
-    "fee_discount": "शुल्क छूट",
     "continue_purchase": "खरीद जारी रखें",
     "back": "वापस",
     "buy_blocked": "आपके देश/राज्य में लाइटकॉइन खरीदना वर्तमान में उपलब्ध नहीं है।",
@@ -183,7 +181,6 @@
   },
   "receiveTab": {
     "receive_ltc": "लाइटकॉइन प्राप्त करें",
-    "receive_privately": "गुप्त रूप से प्राप्त करें",
     "regular_ltc": "सामान्य LTC",
     "private_ltc": "निजी LTC",
     "my_ltc_address": "मेरा LTC पता",
@@ -288,8 +285,7 @@
     "tor_running": "चल रहा है",
     "tor_stopped": "रुक गया",
     "tor_status_enabled": "सक्षम:",
-    "restart_required_message": "Tor सेटिंग्स बदल गई हैं। परिवर्तनों को प्रभावी बनाने के लिए कृपया ऐप को पुनः आरंभ करें।",
-    "Setup Test Payment": "परीक्षण भुगतान सेटअप करें"
+    "restart_required_message": "Tor सेटिंग्स बदल गई हैं। परिवर्तनों को प्रभावी बनाने के लिए कृपया ऐप को पुनः आरंभ करें।"
   },
   "convertTab": {
     "convert_button": "अपने LTC को परिवर्तित करें",

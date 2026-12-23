@@ -80,7 +80,6 @@
     "sent": "Terkirim",
     "from": "Dari",
     "to": "Kepada",
-    "time_date": "WAKTU & TANGGAL",
     "network_fee": "BIAYA JARINGAN",
     "view_on_blockchain": "Lihat di Blockchain",
     "bought": "Dibeli",
@@ -123,7 +122,6 @@
     "purchasing": "Anda membeli",
     "rate": "TARIF",
     "will_spend": "ANDA AKAN MEMBAYAR",
-    "fee_discount": "DISKON BIAYA",
     "continue_purchase": "Lanjut Pembelian",
     "back": "KEMBALI",
     "buy_blocked": "Membeli Litecoin sedang tidak tersedia di negara/daerah Anda.",
@@ -183,7 +181,6 @@
   },
   "receiveTab": {
     "receive_ltc": "Terima Litecoin",
-    "receive_privately": "Terima Secara Privat",
     "regular_ltc": "LTC Reguler",
     "private_ltc": "LTC Privat",
     "my_ltc_address": "ALAMAT LTC SAYA",
@@ -288,8 +285,7 @@
     "tor_running": "Berjalan",
     "tor_stopped": "Berhenti",
     "tor_status_enabled": "Diaktifkan:",
-    "restart_required_message": "Pengaturan Tor telah diubah. Silakan restart aplikasi agar perubahan berlaku.",
-    "Setup Test Payment": "Atur Pembayaran Uji"
+    "restart_required_message": "Pengaturan Tor telah diubah. Silakan restart aplikasi agar perubahan berlaku."
   },
   "convertTab": {
     "convert_button": "Konversi LTC Anda",

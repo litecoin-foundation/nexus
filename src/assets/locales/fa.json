@@ -80,7 +80,6 @@
     "sent": "ارسال شده",
     "from": "از",
     "to": "به",
-    "time_date": "زمان و تاریخ",
     "network_fee": "کارمزد شبکه",
     "view_on_blockchain": "مشاهده در بلاک‌چین",
     "bought": "خریداری شده",
@@ -123,7 +122,6 @@
     "purchasing": "در حال خرید",
     "rate": "نرخ",
     "will_spend": "مبلغ قابل پرداخت",
-    "fee_discount": "تخفیف کارمزد",
     "continue_purchase": "ادامه خرید",
     "back": "بازگشت",
     "buy_blocked": "خرید لایت‌کوین در کشور/ایالت شما در حال حاضر امکان‌پذیر نیست.",
@@ -183,7 +181,6 @@
   },
   "receiveTab": {
     "receive_ltc": "دریافت لایت‌کوین",
-    "receive_privately": "دریافت به صورت خصوصی",
     "regular_ltc": "LTC عادی",
     "private_ltc": "LTC خصوصی",
     "my_ltc_address": "آدرس LTC من",
@@ -288,8 +285,7 @@
     "tor_running": "در حال اجرا",
     "tor_stopped": "متوقف شد",
     "tor_status_enabled": "فعال:",
-    "restart_required_message": "تنظیمات Tor تغییر کرده است. لطفاً برنامه را مجدداً راه‌اندازی کنید تا تغییرات اعمال شود.",
-    "Setup Test Payment": "تنظیم پرداخت آزمایشی"
+    "restart_required_message": "تنظیمات Tor تغییر کرده است. لطفاً برنامه را مجدداً راه‌اندازی کنید تا تغییرات اعمال شود."
   },
   "convertTab": {
     "convert_button": "تبدیل LTC شما",

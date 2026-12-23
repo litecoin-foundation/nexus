@@ -80,7 +80,6 @@
     "sent": "Nagpadala",
     "from": "Mula",
     "to": "Sa",
-    "time_date": "ORAS & PETSA",
     "network_fee": "NETWORK FEE",
     "view_on_blockchain": "Tingnan sa Blockchain",
     "bought": "Bumili",
@@ -123,7 +122,6 @@
     "purchasing": "Ikaw ay bumibili",
     "rate": "RATE",
     "will_spend": "IKAW AY GAGASTOS",
-    "fee_discount": "DISKWENTO SA BAYAD",
     "continue_purchase": "Ipagpatuloy ang pagbili",
     "back": "BUMALIK",
     "buy_blocked": "Bumili ng Litecoin ay kasalukuyang hindi magagamit sa iyong bansa/estado.",
@@ -183,7 +181,6 @@
   },
   "receiveTab": {
     "receive_ltc": "Tanggapin ang Litecoin",
-    "receive_privately": "Tanggapin nang pribado",
     "regular_ltc": "Regular na LTC",
     "private_ltc": "Pribadong LTC",
     "my_ltc_address": "AKING LTC ADDRESS",
@@ -288,8 +285,7 @@
     "tor_running": "Tumatakbo",
     "tor_stopped": "Tumigil",
     "tor_status_enabled": "Pinagana:",
-    "restart_required_message": "Nabago ang mga Tor settings. Pakirestart ang app para magkaroon ng epekto ang mga pagbabago.",
-    "Setup Test Payment": "I-setup ang Test Payment"
+    "restart_required_message": "Nabago ang mga Tor settings. Pakirestart ang app para magkaroon ng epekto ang mga pagbabago."
   },
   "convertTab": {
     "convert_button": "Palitan ang iyong LTC",

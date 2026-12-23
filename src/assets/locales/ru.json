@@ -80,7 +80,6 @@
     "sent": "Отправлено",
     "from": "От",
     "to": "Кому",
-    "time_date": "ВРЕМЯ и ДАТА",
     "network_fee": "КОМИССИЯ СЕТИ",
     "view_on_blockchain": "Посмотреть на Блокчейне",
     "bought": "Куплено",
@@ -123,7 +122,6 @@
     "purchasing": "Вы покупаете",
     "rate": "КУРС",
     "will_spend": "ВЫ ПОТРАТИТЕ",
-    "fee_discount": "СКИДКА НА КОМИССИЮ",
     "continue_purchase": "Продолжить Покупку",
     "back": "НАЗАД",
     "buy_blocked": "Покупка Litecoin в данный момент недоступна в вашем регионе.",
@@ -183,7 +181,6 @@
   },
   "receiveTab": {
     "receive_ltc": "Получить Litecoin",
-    "receive_privately": "Приватный Litecoin",
     "regular_ltc": "Обычный LTC",
     "private_ltc": "Приватный LTC",
     "my_ltc_address": "МОЙ LTC АДРЕС",
@@ -332,8 +329,7 @@
     "tor_running": "Работает",
     "tor_stopped": "Остановлен",
     "tor_status_enabled": "Включен:",
-    "restart_required_message": "Настройки Tor были изменены. Пожалуйста, перезапустите приложение, чтобы изменения вступили в силу.",
-    "Setup Test Payment": "Настройка тестового платежа"
+    "restart_required_message": "Настройки Tor были изменены. Пожалуйста, перезапустите приложение, чтобы изменения вступили в силу."
   },
   "convertTab": {
     "convert_button": "Конвертировать Litecoin",

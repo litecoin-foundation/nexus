@@ -80,7 +80,6 @@
     "sent": "Sent",
     "from": "From",
     "to": "To",
-    "time_date": "TIME & DATE",
     "network_fee": "NETWORK FEE",
     "view_on_blockchain": "View on Blockchain",
     "bought": "Bought",
@@ -123,7 +122,6 @@
     "purchasing": "You are purchasing",
     "rate": "RATE",
     "will_spend": "YOU WILL SPEND",
-    "fee_discount": "FEE DISCOUNT",
     "continue_purchase": "Continue Purchase",
     "back": "BACK",
     "buy_blocked": "Buy Litecoin is currently not available in your country/state.",
@@ -183,7 +181,6 @@
   },
   "receiveTab": {
     "receive_ltc": "Receive Litecoin",
-    "receive_privately": "Receive Privately",
     "regular_ltc": "Regular LTC",
     "private_ltc": "Private LTC",
     "my_ltc_address": "MY LTC ADDRESS",
@@ -353,8 +350,7 @@
     "tor_restart_tor_failed_title": "Unable to Connect to Tor",
     "tor_restart_tor_failed": "Tor could not connect. Your wallet and connection settings are unchanged. If Tor is blocked in your region, try connecting to a VPN first.",
     "tor_restart_failed_title": "Wallet Restart Failed",
-    "tor_restart_failed": "The wallet could not restart safely. Please close and reopen Nexus Wallet to try again.",
-    "Setup Test Payment": "Setup Test Payment"
+    "tor_restart_failed": "The wallet could not restart safely. Please close and reopen Nexus Wallet to try again."
   },
   "convertTab": {
     "convert_button": "Convert your LTC",

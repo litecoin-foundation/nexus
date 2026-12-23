@@ -80,7 +80,6 @@
     "sent": "Dërguar",
     "from": "Nga",
     "to": "Në",
-    "time_date": "KOHA & DATA",
     "network_fee": "TARIFË E RRJETIT",
     "view_on_blockchain": "Shiko në Blockchain",
     "bought": "Blerë",
@@ -123,7 +122,6 @@
     "purchasing": "Po blen",
     "rate": "KURSI",
     "will_spend": "TI DO TË SHPENZOSH",
-    "fee_discount": "ZBRITJE NË TARIFË",
     "continue_purchase": "Vazhdo me Blerjen",
     "back": "KALO",
     "buy_blocked": "Blerja e Litecoin-it aktualisht nuk disponohet në vendin/shtetin tuaj.",
@@ -183,7 +181,6 @@
   },
   "receiveTab": {
     "receive_ltc": "Merr Litecoin",
-    "receive_privately": "Merr Privatisht",
     "regular_ltc": "LTC i Rregullt",
     "private_ltc": "LTC Privat",
     "my_ltc_address": "ADRESA IME E LTC",
@@ -288,8 +285,7 @@
     "tor_running": "Duke funksionuar",
     "tor_stopped": "Ndalur",
     "tor_status_enabled": "Aktivizuar:",
-    "restart_required_message": "Cilësimet e Tor janë ndryshuar. Ju lutem rianiseni aplikacionin që ndryshimet të hyjnë në fuqi.",
-    "Setup Test Payment": "Konfiguro pagesën provë"
+    "restart_required_message": "Cilësimet e Tor janë ndryshuar. Ju lutem rianiseni aplikacionin që ndryshimet të hyjnë në fuqi."
   },
   "convertTab": {
     "convert_button": "Konverto LTC-në tënde",
