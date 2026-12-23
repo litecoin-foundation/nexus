@@ -8,7 +8,6 @@ import {getCountry} from 'react-native-localize';
 import {WalletState} from 'react-native-nitro-lndltc';
 
 import {
-  CARD_ROW_HEIGHT_RATIO,
   GlassCard,
   GlassCardHairline,
   GlassCardRow,
@@ -38,9 +37,6 @@ import CustomSafeAreaView from '../../components/CustomSafeAreaView';
 import {ScreenSizeContext} from '../../context/screenSize';
 
 const SHEET_HEIGHT_RATIO = 0.38;
-// TODO: off until it's confirmed whether the quote's fee already has the discount
-// taken off, which a separate discount row would then take off twice
-const DISCOUNT_VIEW_ENABLED = false;
 
 type RootStackParamList = {
   ConfirmBuy: {
@@ -77,22 +73,12 @@ const ConfirmBuy: React.FC<Props> = props => {
     baseCurrencyAmount,
     networkFeeAmount,
     feeAmount,
-    discount,
   } = quote;
-
-  const hasDiscount = DISCOUNT_VIEW_ENABLED && discount > 0;
-  const sheetHeightRatio =
-    SHEET_HEIGHT_RATIO + (hasDiscount ? CARD_ROW_HEIGHT_RATIO : 0);
 
   const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} =
     useContext(ScreenSizeContext);
   const insets = useSafeAreaInsets();
-  const styles = getStyles(
-    SCREEN_WIDTH,
-    SCREEN_HEIGHT,
-    insets.bottom,
-    sheetHeightRatio,
-  );
+  const styles = getStyles(SCREEN_WIDTH, SCREEN_HEIGHT, insets.bottom);
   const fixedBottomStyle = useFixedBottomStyle();
   const {rects, paddingHorizontal} = useScreenHeaderLayout();
   const headerFadeStyle = useScreenHeaderArrival();
@@ -102,7 +88,6 @@ const ConfirmBuy: React.FC<Props> = props => {
   const [hasBeenMounted, setHasBeenMounted] = useState(false);
   const [hasNavigatedBack, setHasNavigatedBack] = useState(false);
   const [buyTxid, setBuyTxid] = useState<string>('');
-  const [buyTxStatus, setBuyTxStatus] = useState<string>('');
   const [wasSuccessful, setWasSuccessful] = useState<boolean>(false);
 
   const walletState = useAppSelector(state => state.lightning!.walletState);
@@ -194,21 +179,13 @@ const ConfirmBuy: React.FC<Props> = props => {
         setWasSuccessful(true);
 
         const parsedQueryString = parseQueryString(route.params.queryString);
-        if (parsedQueryString) {
-          if (parsedQueryString.hasOwnProperty('transactionId')) {
-            setBuyTxid(parsedQueryString.transactionId);
-          }
-          if (parsedQueryString.hasOwnProperty('transactionStatus')) {
-            setBuyTxStatus(parsedQueryString.transactionStatus);
-          }
+        if (parsedQueryString?.hasOwnProperty('transactionId')) {
+          setBuyTxid(parsedQueryString.transactionId);
         }
       }
     }
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [route.params]);
-
-  // NOTE: Removed beforeRemove listener that was causing navigation issues
-  // The listener was preventing proper back navigation and causing infinite loops
 
   const SuccessScreen = (
     <>
@@ -331,17 +308,6 @@ const ConfirmBuy: React.FC<Props> = props => {
                   titleTextKey="network_fee"
                   value={`${currencySymbol}${networkFeeAmount.toFixed(2)}`}
                 />
-                {hasDiscount ? (
-                  <>
-                    <GlassCardHairline />
-                    <GlassCardRow
-                      titleTextKey="fee_discount"
-                      titleDomain="buyTab"
-                      value={`-${currencySymbol}${discount.toFixed(2)}`}
-                      valueColor="#1ebc73"
-                    />
-                  </>
-                ) : null}
               </GlassCard>
               <GlassCard>
                 <GlassCardRow
@@ -372,7 +338,6 @@ const getStyles = (
   screenWidth: number,
   screenHeight: number,
   bottomInset: number,
-  sheetHeightRatio: number,
 ) =>
   StyleSheet.create({
     container: {
@@ -384,7 +349,7 @@ const getStyles = (
     },
     aboveSheet: {
       bottom:
-        screenHeight * sheetHeightRatio +
+        screenHeight * SHEET_HEIGHT_RATIO +
         (Platform.OS === 'android' ? bottomInset : 0),
     },
     safeArea: {
@@ -396,7 +361,7 @@ const getStyles = (
     },
     bottomSheetContainer: {
       width: '100%',
-      height: screenHeight * sheetHeightRatio,
+      height: screenHeight * SHEET_HEIGHT_RATIO,
       backgroundColor: SHEET_BACKGROUND,
       borderTopLeftRadius: screenHeight * SHEET_TOP_RADIUS_RATIO,
       borderTopRightRadius: screenHeight * SHEET_TOP_RADIUS_RATIO,

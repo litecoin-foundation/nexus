@@ -251,7 +251,6 @@ export const checkFlexaCustomer =
 
 const getMoonpayBuyQuoteData = (
   currencyCode: string,
-  torEnabled: boolean,
   cryptoAmount?: number,
   fiatAmount?: number,
 ) => {
@@ -308,140 +307,42 @@ const getMoonpayBuyQuoteData = (
   });
 };
 
-const getOnramperBuyQuoteData = (
-  currencyCode: string,
-  cryptoAmount?: number,
-  fiatAmount?: number,
-  countryCode?: string,
-) => {
-  return new Promise<IBuyQuoteAndLimits>(async (resolve, reject) => {
-    // TODO: uncomment and test when it's working on onramper's end
-    // const countryCodeUrl = countryCode ? `?country=${countryCode}` : '';
-    // const url =
-    //   `https://api.onramper.com/quotes/${currencyCode}/ltc_litecoin` +
-    //   `?amount=${cryptoAmount}` +
-    //   countryCodeUrl;
-
-    try {
-      // const res = await fetch(url, {
-      //   method: 'GET',
-      //   headers: {
-      //     'Content-Type': 'application/json',
-      //     accept: 'application/json',
-      //     Authorization: ONRAMPER_PUBLIC_KEY,
-      //   },
-      // });
-
-      // if (!res.ok) {
-      //   const error = await res.json();
-      //   reject(error);
-      // }
-
-      // const data = await res.json();
-      // resolve(data);
-
-      // resolve(null);
-      resolve(emptyBuyQuoteAndLimits);
-    } catch (error: any) {
-      reject(error);
-    }
-  });
-};
-
-const getBuyQuote = (
-  isMoonpayCustomer: boolean,
-  isOnramperCustomer: boolean,
-  currencyCode: string,
-  torEnabled: boolean,
-  cryptoAmount?: number,
-  fiatAmount?: number,
-  countryCode?: string,
-) => {
-  return new Promise<IBuyQuoteAndLimits>(async resolve => {
-    let quote: IBuyQuoteAndLimits = {
-      ltcAmount: 0,
-      ltcPrice: 0,
-      totalAmount: 0,
-      baseCurrencyAmount: 0,
-      networkFeeAmount: 0,
-      feeAmount: 0,
-      discount: 0,
-      buyLimits: null,
-    };
-
-    try {
-      if (isMoonpayCustomer) {
-        quote = await getMoonpayBuyQuoteData(
-          currencyCode,
-          torEnabled,
-          cryptoAmount,
-          fiatAmount,
-        );
-      } else if (isOnramperCustomer) {
-        quote = await getOnramperBuyQuoteData(
-          currencyCode,
-          cryptoAmount,
-          fiatAmount,
-          countryCode,
-        );
-      }
-
-      resolve(quote);
-    } catch (error: any) {
-      // Instead of rejecting we reset quotes to indicate
-      // that it's not fetched while not breaking math
-      resolve(emptyBuyQuoteAndLimits);
-    }
-  });
-};
-
 export const setBuyQuote =
   (cryptoAmount?: number, fiatAmount?: number): AppThunkBuyQuote =>
   async (dispatch, getState) => {
-    return new Promise<IBuyQuoteAndLimits>(async resolve => {
-      const {isMoonpayCustomer, isOnramperCustomer} = getState().buy!;
-      const {
-        testPaymentActive,
-        testPaymentCountry,
-        testPaymentFiat,
-        torEnabled,
-      } = getState().settings!;
+    const {isMoonpayCustomer} = getState().buy!;
+    const {
+      testPaymentActive,
+      testPaymentFiat,
+      currencyCode: preferredCurrency,
+    } = getState().settings!;
+    const currencyCode = testPaymentActive
+      ? testPaymentFiat
+      : preferredCurrency;
+    const quote = isMoonpayCustomer
+      ? await getMoonpayBuyQuoteData(
+          currencyCode,
+          cryptoAmount,
+          fiatAmount,
+        ).catch(() => emptyBuyQuoteAndLimits)
+      : emptyBuyQuoteAndLimits;
 
-      const currencyCode = testPaymentActive
-        ? testPaymentFiat
-        : getState().settings!.currencyCode;
-      const countryCode = testPaymentActive ? testPaymentCountry : getCountry();
+    dispatch(
+      setProceedToGetLimitsAction({
+        proceedToGetBuyLimits: quote.buyLimits
+          ? false
+          : getState().buy!.proceedToGetBuyLimits,
+        proceedToGetSellLimits: getState().buy!.proceedToGetSellLimits,
+      }),
+    );
 
-      let quote: any = await getBuyQuote(
-        isMoonpayCustomer,
-        isOnramperCustomer,
-        currencyCode,
-        torEnabled,
-        cryptoAmount,
-        fiatAmount,
-        countryCode,
-      );
+    if (quote.buyLimits) {
+      dispatch(setBuyLimitsAction(quote.buyLimits));
+    }
 
-      // if quote does return limits update proceedToGetBuyLimits notification boolean
-      dispatch(
-        setProceedToGetLimitsAction({
-          proceedToGetBuyLimits: quote.buyLimits
-            ? false
-            : getState().buy!.proceedToGetBuyLimits,
-          proceedToGetSellLimits: getState().buy!.proceedToGetSellLimits,
-        }),
-      );
+    dispatch(setBuyQuoteAction(quote));
 
-      // set sell limits if available
-      if (quote.buyLimits) {
-        dispatch(setBuyLimitsAction(quote.buyLimits));
-      }
-
-      // set quote
-      dispatch(setBuyQuoteAction(quote));
-
-      resolve(quote);
-    });
+    return quote;
   };
 
 const getMoonpaySellQuoteData = (
@@ -502,84 +403,42 @@ const getMoonpaySellQuoteData = (
   });
 };
 
-const getSellQuote = (
-  isMoonpayCustomer: boolean,
-  isOnramperCustomer: boolean,
-  currencyCode: string,
-  cryptoAmount: number,
-) => {
-  return new Promise<ISellQuoteAndLimits>(async resolve => {
-    let quote: ISellQuoteAndLimits = {
-      ltcAmount: 0,
-      ltcPrice: 0,
-      totalAmount: 0,
-      fiatAmount: 0,
-      networkFeeAmount: 0,
-      feeAmount: 0,
-      sellLimits: null,
-    };
-
-    try {
-      if (isMoonpayCustomer) {
-        quote = await getMoonpaySellQuoteData(currencyCode, cryptoAmount);
-      } else if (isOnramperCustomer) {
-        // not supported by onramper
-        // quote = await getOnramperSellQuoteData(
-        //   currencyCode,
-        //   cryptoAmount,
-        //   countryCode,
-        // );
-      }
-
-      resolve(quote);
-    } catch (error: any) {
-      // Instead of rejecting we reset quotes to indicate
-      // that it's not fetched while not breaking math
-      resolve(emptySellQuoteAndLimits);
-    }
-  });
-};
-
 export const setSellQuote =
   (cryptoAmount: number): AppThunkSellQuote =>
   async (dispatch, getState) => {
-    return new Promise<ISellQuoteAndLimits>(async resolve => {
-      const {isMoonpayCustomer, isOnramperCustomer} = getState().buy!;
-      const {testPaymentActive, testPaymentFiat} = getState().settings!;
+    const {isMoonpayCustomer} = getState().buy!;
+    const {
+      testPaymentActive,
+      testPaymentFiat,
+      currencyCode: preferredCurrency,
+    } = getState().settings!;
+    const currencyCode = testPaymentActive
+      ? testPaymentFiat
+      : preferredCurrency;
+    const quote = isMoonpayCustomer
+      ? await getMoonpaySellQuoteData(currencyCode, cryptoAmount).catch(
+          () => emptySellQuoteAndLimits,
+        )
+      : emptySellQuoteAndLimits;
 
-      const currencyCode = testPaymentActive
-        ? testPaymentFiat
-        : getState().settings!.currencyCode;
+    dispatch(
+      setProceedToGetLimitsAction({
+        proceedToGetBuyLimits: getState().buy!.proceedToGetBuyLimits,
+        proceedToGetSellLimits: quote.sellLimits
+          ? false
+          : getState().buy!.proceedToGetSellLimits,
+      }),
+    );
 
-      const quote: ISellQuoteAndLimits = await getSellQuote(
-        isMoonpayCustomer,
-        isOnramperCustomer,
-        currencyCode,
-        cryptoAmount,
-      );
+    if (quote.sellLimits) {
+      dispatch(setSellLimitsAction(quote.sellLimits));
+    }
 
-      // if quote does return limits update proceedToGetSellLimits notification boolean
-      dispatch(
-        setProceedToGetLimitsAction({
-          proceedToGetBuyLimits: getState().buy!.proceedToGetBuyLimits,
-          proceedToGetSellLimits: quote.sellLimits
-            ? false
-            : getState().buy!.proceedToGetSellLimits,
-        }),
-      );
+    if (isMoonpayCustomer) {
+      dispatch(setSellQuoteAction(quote));
+    }
 
-      // set sell limits if available
-      if (quote.sellLimits) {
-        dispatch(setSellLimitsAction(quote.sellLimits));
-      }
-
-      // set quote
-      if (isMoonpayCustomer) {
-        dispatch(setSellQuoteAction(quote));
-      }
-
-      resolve(quote);
-    });
+    return quote;
   };
 
 export const checkBuySellProviderCountry =
@@ -710,19 +569,6 @@ const checkOnramperAllowed = (): AppThunk => async (dispatch, getState) => {
     },
   };
 
-  // ONRAMPER_TEST_PUBLIC_KEY returns forbidden res
-  // const req = {
-  //   method: 'GET',
-  //   headers: {
-  //     'Content-Type': 'application/json',
-  //     accept: 'application/json',
-  //     Authorization:
-  //       testPaymentActive && testPaymentKey
-  //         ? ONRAMPER_TEST_PUBLIC_KEY
-  //         : ONRAMPER_PUBLIC_KEY,
-  //   },
-  // };
-
   try {
     const res = await fetch(supportedForBuying, req);
     if (res.ok) {
@@ -809,23 +655,7 @@ export const getMoonpayLimits = (): AppThunk => async (dispatch, getState) => {
 };
 
 const getOnramperLimits = (): AppThunk => async dispatch => {
-  // set limits when possible
-  // TODO: get actual limits when it's working on onramper's end
-  // const buyLimits = {
-  //   minBuyAmount: 10,
-  //   maxBuyAmount: 10000,
-  //   minLTCBuyAmount: 0.1,
-  //   maxLTCBuyAmount: 100,
-  // };
-  // dispatch(setBuyLimitsAction(buyLimits));
-  // const sellLimits = {
-  //   minLTCSellAmount: 0.01,
-  //   maxLTCSellAmount: 999,
-  // };
-  // dispatch(setSellLimitsAction(sellLimits));
-
-  // set proceedToGetLimits if there's no general limits
-  // NOTE: limits can be set after getting a quote
+  // Onramper handles limits during checkout.
   dispatch(
     setProceedToGetLimitsAction({
       proceedToGetBuyLimits: true,
