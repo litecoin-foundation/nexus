@@ -5,6 +5,7 @@ import Animated, {SharedValue, useAnimatedStyle} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import GlassTabButton from './Buttons/GlassTabButton';
+import TradeIcon from './Buttons/TradeIcon';
 import {ScreenSizeContext} from '../context/screenSize';
 import {
   getNewMainSheetPoints,
@@ -25,7 +26,7 @@ const TAB_CONFIGS = [
     textKey: 'buy',
     imageSource: require('../assets/icons/buy-icon.png'),
     foldedTextKey: 'trade',
-    foldedImageSource: require('../assets/icons/convert-icon.png'),
+    FoldedIcon: TradeIcon,
     lateSplitContent: true,
   },
   {
@@ -141,7 +142,7 @@ const GlassTabSelector: React.FC<Props> = props => {
           textKey={config.textKey}
           imageSource={config.imageSource}
           foldedTextKey={config.foldedTextKey}
-          foldedImageSource={config.foldedImageSource}
+          FoldedIcon={config.FoldedIcon}
           hideFoldedContent={config.hideFoldedContent}
           lateSplitContent={config.lateSplitContent}
           pointerEvents={config.hideFoldedContent && folded ? 'none' : 'auto'}

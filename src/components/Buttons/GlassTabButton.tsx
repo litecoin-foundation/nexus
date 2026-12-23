@@ -33,7 +33,7 @@ interface Props {
   textKey: string;
   imageSource: ImageSourcePropType;
   foldedTextKey?: string;
-  foldedImageSource?: ImageSourcePropType;
+  FoldedIcon?: React.ComponentType<{size: number}>;
   hideFoldedContent?: boolean;
   lateSplitContent?: boolean;
   pointerEvents?: 'auto' | 'none';
@@ -53,7 +53,7 @@ const GlassTabButton: React.FC<Props> = props => {
     textKey,
     imageSource,
     foldedTextKey,
-    foldedImageSource,
+    FoldedIcon,
     hideFoldedContent,
     lateSplitContent,
     pointerEvents,
@@ -143,10 +143,11 @@ const GlassTabButton: React.FC<Props> = props => {
                 animatedFoldedContent,
                 hideFoldedContent ? styles.hidden : null,
               ]}>
-              <Image
-                source={foldedImageSource ?? imageSource}
-                style={styles.icon}
-              />
+              {FoldedIcon ? (
+                <FoldedIcon size={styles.icon.width} />
+              ) : (
+                <Image source={imageSource} style={styles.icon} />
+              )}
               <TranslateText
                 textKey={foldedTextKey ?? textKey}
                 domain="main"
