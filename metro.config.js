@@ -1,7 +1,6 @@
 const {getDefaultConfig, mergeConfig} = require('@react-native/metro-config');
 const fs = require('fs');
 const path = require('path');
-const withStorybook = require('@storybook/react-native/metro/withStorybook');
 
 /**
  * Metro configuration
@@ -49,13 +48,4 @@ const config = {
   watchFolders: MBSX_LINKED ? [MBSX] : [],
 };
 
-// module.exports = mergeConfig(getDefaultConfig(__dirname), config);
-const finalConfig = mergeConfig(defaultConfig, config);
-
-module.exports = withStorybook(finalConfig, {
-  // Set to false to remove storybook specific options
-  // you can also use a env variable to set this
-  enabled: false,
-  // Path to your storybook config
-  configPath: path.resolve(__dirname, './.storybook'),
-});
+module.exports = mergeConfig(defaultConfig, config);

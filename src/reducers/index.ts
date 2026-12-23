@@ -15,8 +15,6 @@ import alerts from './alerts';
 import settings from './settings';
 import deeplinks from './deeplinks';
 import errors from './errors';
-import cart from './cart';
-import giftcardcart from './giftcardcart';
 import nexusshopaccount from './nexusshopaccount';
 import popupschedule from './popupschedule';
 import wallets from './wallets';
@@ -40,8 +38,6 @@ export default combineReducers({
   settings,
   deeplinks,
   errors,
-  cart,
-  giftcardcart,
   nexusshopaccount,
   popupschedule,
   wallets,

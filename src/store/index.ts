@@ -21,10 +21,19 @@ import {clearTransactionCache, getTransactions} from '../reducers/transaction';
 import {clearSupportSession} from '../services/support';
 
 type SavedState = NonNullable<PersistedState> &
-  Partial<ReturnType<typeof reducer>>;
+  Partial<ReturnType<typeof reducer>> & {
+    cart?: unknown;
+    giftcardcart?: unknown;
+  };
 
-const restoreCurrency = async (saved?: SavedState) => {
-  if (!saved?.settings) return saved;
+const restoreState = async (saved?: SavedState) => {
+  if (!saved) return saved;
+
+  // Redux Persist also rehydrates keys whose reducers have been removed.
+  const restored = {...saved};
+  delete restored.cart;
+  delete restored.giftcardcart;
+  if (!saved.settings) return restored;
 
   // Always take the symbol from the current list, even if the code is unchanged.
   const settings = {
@@ -36,7 +45,7 @@ const restoreCurrency = async (saved?: SavedState) => {
       settings.testPaymentFiat,
     ).currencyCode;
   }
-  const restored = {...saved, settings};
+  restored.settings = settings;
   if (settings.currencyCode === saved.settings.currencyCode) return restored;
 
   // Use the new currency's cached LTC rate until fresh quotes arrive.
@@ -78,7 +87,7 @@ const restoreCurrency = async (saved?: SavedState) => {
 const persistConfig = {
   key: 'root',
   storage,
-  migrate: restoreCurrency,
+  migrate: restoreState,
   timeout: 0,
   // mbsx holds a live message log and a running flag that describes the native
   // core right now. Rehydrating either would report a core that is not running.

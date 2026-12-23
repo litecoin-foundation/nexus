@@ -150,12 +150,10 @@ export type SettingsStackParamList = {
   WalletAddresses: undefined;
   ChangePincode: undefined;
   Seed: undefined;
-  RootKey: undefined;
   About: undefined;
   Currency: undefined;
   Explorer: undefined;
   Language: undefined;
-  Products: undefined;
   Scan: {
     returnRoute: string;
     returnScreen?: string;

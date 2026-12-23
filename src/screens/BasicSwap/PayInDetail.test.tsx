@@ -24,8 +24,6 @@ jest.mock('react-native-qrcode-svg', () => ({value}: {value: string}) => {
   return null;
 });
 
-jest.mock('../../components/Buttons/HeaderButton', () => () => null);
-
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: () => void | (() => void)) => {
     const {useEffect} = require('react');

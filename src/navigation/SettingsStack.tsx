@@ -7,7 +7,6 @@ import Explorer from '../screens/Settings/Explorer';
 import Language from '../screens/Settings/Language';
 import ChangePincode from '../screens/Settings/ChangePincode';
 import Seed from '../screens/Settings/Seed';
-import RootKey from '../screens/Settings/RootKey';
 import About from '../screens/Settings/About';
 import Currency from '../screens/Settings/Currency';
 import Scan, {ScanNavigationOptions} from '../screens/Scan';
@@ -25,7 +24,6 @@ import ResetWallet from '../screens/Settings/ResetWallet';
 import RescanWallet from '../screens/Settings/RescanWallet';
 import TestPayment from '../screens/Settings/TestPayment';
 import TestMigration from '../screens/Settings/TestMigration';
-import Products from '../screens/Settings/Products';
 import Tor from '../screens/Settings/Tor';
 import ExportElectrum from '../screens/Settings/ExportElectrum';
 import {
@@ -72,11 +70,6 @@ function SettingsStack() {
         options={ScreenHeaderNavigationOptions}
       />
       <Stack.Screen
-        name="RootKey"
-        component={RootKey}
-        options={ScreenHeaderNavigationOptions}
-      />
-      <Stack.Screen
         name="About"
         component={About}
         options={ScreenHeaderNavigationOptions}
@@ -95,11 +88,6 @@ function SettingsStack() {
         name="Language"
         component={Language}
         options={FloatingScreenHeaderOptions}
-      />
-      <Stack.Screen
-        name="Products"
-        component={Products}
-        options={ScreenHeaderNavigationOptions}
       />
       <Stack.Screen
         name="Scan"

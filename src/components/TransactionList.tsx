@@ -296,7 +296,7 @@ const TransactionList = forwardRef((props: Props, ref) => {
     return leadingGap ? <View style={leadingGap}>{cell}</View> : cell;
   };
 
-  // DashboardButton is 110, txTitleContainer is screenHeight * 0.07 in Main component
+  // Reserve 110 points for the dashboard controls and 7% for the title.
   // Gap in SearchTransaction component is 200 + 30 padding
   const scrollContainerHeight =
     folded !== undefined

@@ -21,7 +21,6 @@ jest.mock('@react-native-clipboard/clipboard', () => ({
 }));
 jest.mock('../../services/basicswap/network', () => ({getNetwork: () => 'regtest'}));
 jest.mock('../../utils/haptic', () => ({triggerLightFeedback: jest.fn()}));
-jest.mock('../../components/Buttons/HeaderButton', () => () => null);
 jest.mock('../../services/basicswap', () => ({
   abandonSwap: jest.fn(),
   getSwapInfo: jest.fn(),

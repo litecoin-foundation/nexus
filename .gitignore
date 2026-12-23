@@ -39,7 +39,6 @@ Lndmobile.aar
 .vscode/ipch
 shim.js
 /ios/Pods/
-storyLoader.js
 android/app/release/
 ios/Nexus.xcworkspace
 lndmobile-*-v*.tar.gz

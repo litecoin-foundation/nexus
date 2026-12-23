@@ -18,7 +18,6 @@ import {
 } from '../../services/basicswap';
 
 jest.mock('../../components/BasicSwap/useKeyboardHeight', () => ({useKeyboardHeight: () => 0}));
-jest.mock('../../components/Buttons/HeaderButton', () => () => null);
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({addListener: () => () => {}, navigate: jest.fn()}),
   useFocusEffect: (effect: () => void | (() => void)) =>

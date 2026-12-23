@@ -23,7 +23,6 @@ jest.mock('@react-native-clipboard/clipboard', () => ({
 }));
 jest.mock('../../services/basicswap/network', () => ({getNetwork: () => 'mainnet'}));
 jest.mock('../../utils/haptic', () => ({triggerLightFeedback: jest.fn()}));
-jest.mock('../../components/Buttons/HeaderButton', () => () => null);
 jest.mock('../../services/basicswap', () => ({
   isGone: (rv: {error?: string}) => rv.error === 'Swap request not found',
   acceptOffer: jest.fn(() => Promise.resolve({})),
