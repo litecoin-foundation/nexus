@@ -35,7 +35,6 @@ const getDomain = (url: string) => {
 
 interface Props {
   url: string;
-  isLoading: boolean;
   onRefresh: () => void;
   cardHeight: number;
   rects: GlassHeaderRects;
@@ -43,7 +42,7 @@ interface Props {
 }
 
 const WebPageHeader: React.FC<Props> = props => {
-  const {url, isLoading, onRefresh, cardHeight, rects, fadeStyle} = props;
+  const {url, onRefresh, cardHeight, rects, fadeStyle} = props;
 
   const navigation = useNavigation();
   const goBack = useCallback(() => navigation.goBack(), [navigation]);
@@ -96,11 +95,7 @@ const WebPageHeader: React.FC<Props> = props => {
           ]}>
           <Image
             style={styles.icon}
-            source={
-              isLoading
-                ? require('../assets/images/close-white.png')
-                : require('../assets/images/refresh.png')
-            }
+            source={require('../assets/images/refresh.png')}
           />
         </ScreenHeaderPill>
 

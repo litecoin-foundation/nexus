@@ -52,18 +52,16 @@ const WebPage: React.FC<Props> = props => {
 
   const [ableToGoBack, setCanGoBack] = useState(false);
   const [ableToGoForward, setCanGoForward] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [currentUrl, setCurrentUrl] = useState('');
 
   const {observeURL, returnRoute} = route.params || {};
 
   const handleEvent = useCallback(
     (syntheticEvent: WebViewNavigationEvent | WebViewErrorEvent) => {
-      const {canGoBack, canGoForward, loading} = syntheticEvent.nativeEvent;
+      const {canGoBack, canGoForward} = syntheticEvent.nativeEvent;
 
       setCanGoBack(canGoBack);
       setCanGoForward(canGoForward);
-      setIsLoading(loading);
     },
     [],
   );
@@ -195,7 +193,6 @@ const WebPage: React.FC<Props> = props => {
       ) : null}
       <WebPageHeader
         url={currentUrl || route.params.uri}
-        isLoading={isLoading}
         onRefresh={handleRefresh}
         cardHeight={cardHeight}
         rects={rects}
